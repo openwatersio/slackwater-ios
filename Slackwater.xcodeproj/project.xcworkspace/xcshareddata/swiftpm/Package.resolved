@@ -33,7 +33,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/openwatersio/slackwater",
       "state" : {
-        "revision" : "1b81919a655ba2ddc0d8f3967a940e8d51f81b58"
+        "revision" : "108f451781ba1ac3a38e0bce9a117d70929c5c9f"
       }
     },
     {
