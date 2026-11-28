@@ -114,14 +114,21 @@ import SlackwaterKit
     func testAnOffWindowAlertsAtEachSlack() throws {
         // Off has no window to open, so the rule fires at the slack itself, named Slack (#821).
         let (station, position) = try load("current:noaa/ACT1616")
-        guard case .current(let engine, _, _) = station else { return XCTFail("expected a current station") }
+        guard case .current(let predictor, _, _) = station, let engine = predictor as? CurrentStation else {
+            return XCTFail("expected a harmonic current station")
+        }
         let rule = AlertRule(stationID: "current:noaa/ACT1616", trigger: .slackWindowOpens)
         let found = alertOccurrences(rule, station: station, position: position, from: now, to: week, threshold: 0)
-        let slacks = engine.events(from: now, to: week).filter { $0.kind == .slack && $0.time >= now && $0.time <= week }
+        let slacks = engine.eventsByDay(from: now, to: week).filter { $0.kind == .slack && $0.time >= now && $0.time <= week }
 
         XCTAssertFalse(found.isEmpty)
         XCTAssertTrue(found.allSatisfy { $0.noWindow && $0.end == nil })
         XCTAssertEqual(found.map(\.event), slacks.map { alertMinute($0.time) })
+
+        // A ten-minute reschedule exercises the Pollock Rip slack near the minute boundary.
+        let later = now.addingTimeInterval(600)
+        let rescheduled = alertOccurrences(rule, station: station, position: position, from: later, to: week, threshold: 0)
+        XCTAssertEqual(rescheduled.map(\.key), found.filter { $0.event >= later }.map(\.key))
     }
 
     func testTemporarilyTurningOffAOnceWindowDoesNotRetargetItToSlack() throws {

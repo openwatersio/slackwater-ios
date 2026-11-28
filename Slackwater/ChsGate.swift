@@ -53,10 +53,11 @@ struct DerivedGateCardState {
 
 extension DerivedGateRecord {
     func cardState(at now: Date) -> DerivedGateCardState {
+        let predictor = engineGate
         // ±30h guarantees bracketing slacks exist, like the other cards.
-        let slacks = engineGate.slacks(from: now.addingTimeInterval(-30 * 3600),
-                                       to: now.addingTimeInterval(30 * 3600))
-        return DerivedGateCardState(phase: engineGate.phase(at: now, slacks: slacks),
+        let slacks = predictor.slacks(from: now.addingTimeInterval(-30 * 3600),
+                                     to: now.addingTimeInterval(30 * 3600))
+        return DerivedGateCardState(phase: predictor.phase(at: now, slacks: slacks),
                                     nextSlack: slacks.first { $0.time > now })
     }
 }

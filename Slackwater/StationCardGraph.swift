@@ -403,20 +403,21 @@ extension DerivedGateRecord {
     func cardGraph(at now: Date) -> StationCardGraph {
         let start = now.addingTimeInterval(-StationCardGraph.backWindow)
         let end = now.addingTimeInterval(StationCardGraph.forwardWindow)
-        let slacks = engineGate.slacks(from: start.addingTimeInterval(-StationCardGraph.swing),
-                                       to: end.addingTimeInterval(StationCardGraph.swing))
+        let predictor = engineGate
+        let slacks = predictor.slacks(from: start.addingTimeInterval(-StationCardGraph.swing),
+                                     to: end.addingTimeInterval(StationCardGraph.swing))
         var points: [StationCardGraph.Point] = []
         var t = start
         while t <= end {
-            points.append(.init(time: t, value: engineGate.schematicSigned(at: t, slacks: slacks)))
+            points.append(.init(time: t, value: predictor.schematicSigned(at: t, slacks: slacks)))
             t = t.addingTimeInterval(StationCardGraph.sampleStep)
         }
         let extremes = zip(slacks, slacks.dropFirst()).compactMap { pair -> StationCardGraph.Extreme? in
             let (a, b) = pair
             let time = a.time.addingTimeInterval(b.time.timeIntervalSince(a.time) / 2)
             guard time >= start, time <= end else { return nil }
-            let value = engineGate.schematicSigned(at: time, slacks: slacks)
-            let flow = engineGate.phase(at: time, slacks: slacks)
+            let value = predictor.schematicSigned(at: time, slacks: slacks)
+            let flow = predictor.phase(at: time, slacks: slacks)
             return .init(time: time, value: value, valueText: nil,
                          spokenText: flow.word, timeText: cardTime(time, gate.tz),
                          high: flow == .flood, flow: flow)
