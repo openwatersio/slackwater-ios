@@ -16,8 +16,9 @@ let PIN_TIDE_FALLBACK_WINDOW = TIDE_NEXT_TURN_REACH
 /// Exact direction via the same search `cardState(at:)` uses. nil only if it
 /// comes up empty — draw neutral rather than default "rising" the way the
 /// card does; a wrong colour is worse than an admitted grey.
-func tidePinRising(_ record: TideStationRecord, at now: Date, window: TimeInterval) -> Bool? {
-    let next = record.engineStation.extremes(from: now, to: now.addingTimeInterval(window))
+func tidePinRising(_ record: TideStationRecord, at now: Date, window: TimeInterval,
+                   station: (any TidePredicting)? = nil) -> Bool? {
+    let next = (station ?? record.engineStation).extremes(from: now, to: now.addingTimeInterval(window))
         .first { $0.time > now }
     return next.map { $0.kind == .high }
 }
@@ -49,17 +50,18 @@ private let constituentSpeed: [String: Double] = [   // degrees/hour
 /// GOTCHA kept on purpose: the engine's `makeTimeline` snaps to the `step`
 /// grid, so the pair is a 30-minute window *straddling* `now` (at 12:29 that
 /// is 12:00 and 12:30) — which is what the sweep measured and trusts.
-func tidePinRisingHybrid(_ record: TideStationRecord, at now: Date) -> Bool? {
+func tidePinRisingHybrid(_ record: TideStationRecord, at now: Date,
+                         station prepared: (any TidePredicting)? = nil) -> Bool? {
+    let station = prepared ?? record.engineStation
     // A subordinate has no cheap path: its curve is only defined by its
     // extremes, so the exact search is the only search. Thousands of them at a
     // fraction of a millisecond each is why the budget is per CAMERA and not
     // per catalog (`testPinSourceBuildsForTheCameraNotTheWorld`).
-    let fallback = { tidePinRising(record, at: now, window: PIN_TIDE_FALLBACK_WINDOW) }
+    let fallback = { tidePinRising(record, at: now, window: PIN_TIDE_FALLBACK_WINDOW, station: station) }
     if record.isSubordinate { return fallback() }
     let rangeProxy = record.constituents.reduce(0.0) { $0 + $1.amplitude * (constituentSpeed[$1.name] ?? 0) }
     guard rangeProxy > 0 else { return fallback() }  // no M2/K1-class amplitude — don't divide by it
-    let pts = record.engineStation.heights(from: now, to: now.addingTimeInterval(PIN_TIDE_DIFF_DT),
-                                           step: PIN_TIDE_DIFF_DT)
+    let pts = station.heights(from: now, to: now.addingTimeInterval(PIN_TIDE_DIFF_DT), step: PIN_TIDE_DIFF_DT)
     guard pts.count >= 2 else { return fallback() }
     let delta = pts[1].height - pts[0].height
     guard abs(delta) / rangeProxy >= PIN_TIDE_DIFF_THRESHOLD, abs(delta) >= PIN_TIDE_TURN_FLOOR_M else { return fallback() }

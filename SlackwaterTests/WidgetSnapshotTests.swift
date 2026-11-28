@@ -467,14 +467,15 @@ import SlackwaterKit
         let j = try XCTUnwrap(turns.indices.dropLast().first { turns[$0].kind == .low && turns[$0 + 1].kind == .high })
         let midRise = turns[j].time.addingTimeInterval(turns[j + 1].time.timeIntervalSince(turns[j].time) / 2)
 
+        // Friday Harbor’s bundled model uses NOAA’s Schureman corrections.
         let atNow = record.cardState(at: now)
-        XCTAssertEqual(atNow.height, 0.22391628222278115, accuracy: 1e-9)
+        XCTAssertEqual(atNow.height, 0.22252398568014353, accuracy: 1e-9)
         XCTAssertFalse(atNow.rising)
         let falling = record.cardState(at: midFall)
-        XCTAssertEqual(falling.height, 1.8871727883826148, accuracy: 1e-9)
+        XCTAssertEqual(falling.height, 1.8906905342983604, accuracy: 1e-9)
         XCTAssertFalse(falling.rising)
         let rising = record.cardState(at: midRise)
-        XCTAssertEqual(rising.height, 1.241705327886569, accuracy: 1e-9)
+        XCTAssertEqual(rising.height, 1.2415248503316292, accuracy: 1e-9)
         XCTAssertTrue(rising.rising)
     }
 
