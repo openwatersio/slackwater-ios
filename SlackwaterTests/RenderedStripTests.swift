@@ -659,9 +659,6 @@ final class RenderedStripTests: XCTestCase {
     private var friday: TideStationRecord {
         TideStationRecord.all.first { $0.id == TideStationRecord.fridayHarborID }!
     }
-    private var avonmouth: TideStationRecord {
-        TideStationRecord.all.first { $0.name == "Avonmouth" }!
-    }
     private var boston: TideStationRecord {
         TideStationRecord.all.first { $0.name == "Boston" }!
     }
@@ -677,10 +674,8 @@ final class RenderedStripTests: XCTestCase {
     /// #95: the tide fill carries |dh/dt| on an absolute ramp. The strip has to
     /// keep drawing — the rate stops replaced a fixed gradient, and an empty
     /// stops array renders a hollow track. Two stations because one picture
-    /// proves nothing: Friday Harbor sits low on the ramp and Avonmouth
-    /// (Severn, 13.7 ft/hr peak) near the top, so between them they exercise
-    /// both ends of the ramp rather than one colour twice.
-    ///
+    /// proves nothing: Friday Harbor sits low on the ramp and Severn Bridge
+    /// exercises the upper end.
     @MainActor
     func testTideRateRampDrawsOnQuietAndExtremeStations() throws {
         let now = appNow()
@@ -688,9 +683,17 @@ final class RenderedStripTests: XCTestCase {
         XCTAssertLessThan(floor, drawnStripInk,
                           "day chrome alone must stay under the threshold — \(floor)")
 
-        for station in [friday, avonmouth] {
+        let severnBridge = try XCTUnwrap(TideStationRecord.all.first {
+            $0.id == "ticon/severn_bridge-ssc-gbr-cco"
+        })
+        let upperRamp = try XCTUnwrap(tideMovementRampAnchorsMHr.last)
+        for station in [friday, severnBridge] {
             let tl = TimelineData.build(tide: station, current: nil, now: now,
                                         anchor: todayLocal(station.tz))
+            if station.id == severnBridge.id {
+                let peakRate = try XCTUnwrap(tl.tideRates.map { abs($0.rate) }.max())
+                XCTAssertGreaterThanOrEqual(peakRate, upperRamp)
+            }
             let image = try XCTUnwrap(stripImage(tl))
             let ink = inkFraction(image)
             XCTAssertGreaterThan(ink, drawnStripInk,
