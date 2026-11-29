@@ -10552,6 +10552,101 @@
         }
       }
     },
+    "Slackwater can't predict beyond this point" : {
+      "comment" : "Replaces the line under the timeline when the selected time is the last moment the source's predictions cover. A fog emoji sits before it, outside the text.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater kan ikke forudsige ud over dette punkt"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater kann über diesen Punkt hinaus nichts vorhersagen"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater no puede predecir más allá de este punto"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater ei pysty ennustamaan tämän pisteen jälkeen"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater ne peut pas prédire au-delà de ce point"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ní féidir le Slackwater tuar a dhéanamh thar an bpointe seo"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chan urrainn do Slackwater ro-innse a dhèanamh seachad air a' phuing seo"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater non può fare previsioni oltre questo punto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwaterはこれより先を予測できません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater는 이 지점 이후를 예측할 수 없습니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater kan ikke forutsi utover dette punktet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater kan niet verder voorspellen dan dit punt"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Slackwater não consegue prever além deste ponto"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Slackwater não consegue prever para além deste ponto"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater kan inte förutsäga bortom den här punkten"
+          }
+        }
+      }
+    },
     "Slackwater is independent and open source. Premium is how it keeps going." : {
       "comment" : "Premium sheet footnote: buying Premium is what pays for the app's development.",
       "localizations" : {
