@@ -9,10 +9,7 @@ private func alertSampleGrid(_ t: Date) -> Date {
     Date(timeIntervalSince1970: (t.timeIntervalSince1970 / 600).rounded(.down) * 600)
 }
 
-/// An instant floored to its minute — the resolution every alert title and body reads in, and
-/// the one that keeps an occurrence the same instant from one reschedule to the next: the
-/// engine's event search can land a second apart between runs, and the calendar identifies an
-/// event by its content.
+/// Floor alert instants to the precision used in the notification and its calendar identity.
 func alertMinute(_ t: Date) -> Date {
     Date(timeIntervalSince1970: (t.timeIntervalSince1970 / 60).rounded(.down) * 60)
 }
@@ -41,7 +38,11 @@ func slackWindowOpenings(_ station: any CurrentPredicting, from: Date, to: Date,
                          threshold: Double) -> [(event: Date, end: Date?, noWindow: Bool, observedThrough: Date?, openingObserved: Bool)] {
     let start = alertSampleGrid(from).addingTimeInterval(-21_600), stop = to.addingTimeInterval(21_600)
     let points = station.speeds(from: start, to: stop, step: 600)
-    let events = currentEventsMatchingWater(points, events: station.events(from: start, to: stop), station: station)
+    // A fixed UTC-day search keeps nodal refreshes stable when an alert is rescheduled.
+    let predictions = (station as? CurrentStation).map { harmonic in
+        harmonic.eventsByDay(from: start, to: stop).filter { $0.time >= start && $0.time <= stop }
+    } ?? station.events(from: start, to: stop)
+    let events = currentEventsMatchingWater(points, events: predictions, station: station)
     let windows = currentWindows(points, events: events, threshold: threshold)
     let openings: [(event: Date, end: Date?, noWindow: Bool, observedThrough: Date?, openingObserved: Bool)] = windows.compactMap { window in
         if window.start == window.end {

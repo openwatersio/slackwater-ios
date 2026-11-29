@@ -1,12 +1,12 @@
 {
-  "originHash" : "84f95f4e7f1e8a1feca641bdd8957502be1a66144f29adc360025708dfd394e6",
+  "originHash" : "b918080cf23a52aed8b2f5a29cf08f012e070e08b5f1a31b74e5ad518a3dfbbb",
   "pins" : [
     {
       "identity" : "slackwater",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/openwatersio/slackwater",
       "state" : {
-        "revision" : "adfa60ae3aa6f5127d2bff7136b087de1773346a"
+        "revision" : "108f451781ba1ac3a38e0bce9a117d70929c5c9f"
       }
     }
   ],

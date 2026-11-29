@@ -121,15 +121,14 @@ Every trigger reads a producer that exists today:
 
 | Trigger | Source |
 |---|---|
-| `.slackWindowOpens` | `CurrentPredicting.events()` and `speeds(step: 600)` over the span ±6 h feed SlackwaterKit's `currentWindows`. One occurrence is produced at each run's opening, including a same-direction lull. An uncovered true slack remains an occurrence with `noWindow`. |
+| `.slackWindowOpens` | Stable UTC-day events for harmonic currents, and the station's own events for subordinates and online windows, feed SlackwaterKit's `currentWindows` with ten-minute speed samples over the span ±6 h. One occurrence is produced at each run's opening, including a same-direction lull. An uncovered true slack remains an occurrence with `noWindow`. |
 | `.slack` | `DerivedSlackStation.slacks(from:to:)` |
 | `.currentPeak` | `events()` filtered to `.maxFlood` or `.maxEbb` |
 | `.tideExtreme` | `TidePredicting.extremes()` filtered by kind. `ofDay`: the query reaches a day past either end and keeps the lowest low (highest high) of each station-local calendar day, so a mixed tide's lower low is judged against its whole day, not the range |
 | `.tideCrossing` | `TidePredicting.heights(step: 600)`, linearly interpolated at each crossing of `heightM` in the rule's direction |
 | `.eclipse` | `visibleEclipses(from:to:observer:)`, at `WindowEclipse.start` |
 
-Every instant is floored to its minute, so two runs that find an event a second apart name the
-same occurrence and the same `key`.
+Every alert instant is floored to the displayed minute, which also identifies the occurrence in its `key`.
 
 `sun` keeps an occurrence when its `event` falls inside a span of that window at the station's
 position: `sunWindowSpans` (`SunWindows.swift`), which the Sun sheet's rows read too. Daylight is

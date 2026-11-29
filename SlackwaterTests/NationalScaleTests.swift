@@ -342,12 +342,13 @@ import SlackwaterKit
         var nearTurnLags = 0
         var mismatches: [String] = []
         for record in TideStationRecord.all {
+            let station = record.engineStation
             for now in checkTimes {
-                let baseline = record.cardState(at: now).rising
-                guard let hybrid = tidePinRisingHybrid(record, at: now) else { continue }
+                let baseline = record.cardState(at: now, station: station).rising
+                guard let hybrid = tidePinRisingHybrid(record, at: now, station: station) else { continue }
                 resolved += 1
                 guard hybrid != baseline else { continue }
-                let turnNearby = !record.engineStation.extremes(
+                let turnNearby = !station.extremes(
                     from: now.addingTimeInterval(-PIN_TIDE_DIFF_DT),
                     to: now.addingTimeInterval(PIN_TIDE_DIFF_DT)).isEmpty
                 if turnNearby {
