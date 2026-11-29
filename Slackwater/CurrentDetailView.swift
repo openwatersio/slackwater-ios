@@ -214,17 +214,17 @@ struct CurrentDetailView: View {
         DetailFooter(stationID: record.itemId, scrubTime: scrubTime, tz: tz) {
             if record.isChs {
                 // Same register as the CHS tide footer (TideDetailView).
-                Text("Downloaded from CHS (IWLS), then fitted and computed on this device. These are not CHS-published predictions. Flood sets \(Int(record.floodDirection.rounded()))°T.")
+                Text("Downloaded from CHS (IWLS), then fitted and computed on this device. These are not CHS-published predictions. Flood direction \(Int(record.floodDirection.rounded()))°T.")
                     .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
                     .multilineTextAlignment(.center)
             } else if let ref = record.referenceRecord {
                 // A different accuracy class: NOAA's table offsets against the
                 // reference's events, with a drawn curve between them.
-                Text("\(subordinateCurrentFooter(stationName: record.name, referenceName: ref.name)). Flood sets \(Int(record.floodDirection.rounded()))°T.")
+                Text("\(subordinateCurrentFooter(stationName: record.name, referenceName: ref.name)). Flood direction \(Int(record.floodDirection.rounded()))°T.")
                     .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
                     .multilineTextAlignment(.center)
             } else {
-                Text("NOAA harmonic current prediction. Flood sets \(Int(record.floodDirection.rounded()))°T. Speeds use \(speedUnit == "kn" ? "knots" : speedUnitLabel(speedUnit)).")
+                Text("NOAA harmonic current prediction. Flood direction \(Int(record.floodDirection.rounded()))°T. Speeds use \(speedUnit == "kn" ? "knots" : speedUnitLabel(speedUnit)).")
                     .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
             }
         }
@@ -238,8 +238,10 @@ struct CurrentDetailView: View {
             StationDetailRow("Station", record.id)
             StationDetailRow("Position", formatCoord(lat: record.latitude, lon: record.longitude))
             StationDetailRow("Time zone", record.timezone)
-            StationDetailRow("Flood sets", "\(Int(record.floodDirection.rounded()))°T")
-            StationDetailRow("Ebb sets", "\(Int(record.ebbDirection.rounded()))°T")
+            // Localized here, unlike the rows around them: the other
+            // platforms read these labels from the catalog (#977).
+            StationDetailRow(String(localized: "Flood direction", comment: "Station details row label on a current's detail. The value beside it is the direction the flood current flows toward, in degrees true."), "\(Int(record.floodDirection.rounded()))°T")
+            StationDetailRow(String(localized: "Ebb direction", comment: "Station details row label on a current's detail. The value beside it is the direction the ebb current flows toward, in degrees true."), "\(Int(record.ebbDirection.rounded()))°T")
             // Z0 belongs to a harmonic fit. A subordinate has no fit of its
             // own — its record carries no meaningful mean flow to report.
             if !record.isSubordinate {

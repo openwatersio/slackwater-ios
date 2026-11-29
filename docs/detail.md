@@ -351,9 +351,9 @@ The footer starts with "Predictions — not for navigation" in small uppercase, 
 | Other tide (TICON-4, Kartverket, LINZ, DMI, Japan Coast Guard, Japan Meteorological Agency) | "<datum> chart datum. Harmonic constants from <publisher>." DMI and both Japanese agencies use their full source and editing notices. JMA also credits the TICON-4 gauge positions. The publisher comes from the station database's `source.name`. |
 | Canadian tide | "<datum> chart datum. Downloaded from CHS (IWLS), then fitted and computed on this device. These are not CHS-published predictions." |
 | Canadian tide, preview showing (§12.1.1) | "Official CHS tide predictions, downloaded to this device. Heights are above LLWLT chart datum." Station details' Prediction reads "Official CHS predictions". |
-| NOAA current | "NOAA harmonic current prediction. Flood sets N°T. Speeds use <unit>." |
-| NOAA subordinate current | "NOAA subordinate station: <reference>'s slacks and maxima, corrected by published offsets. Flood sets N°T." The reference name is omitted when it is the station's own name. |
-| Canadian current | "Downloaded from CHS (IWLS), then fitted and computed on this device. These are not CHS-published predictions. Flood sets N°T." |
+| NOAA current | "NOAA harmonic current prediction. Flood direction N°T. Speeds use <unit>." |
+| NOAA subordinate current | "NOAA subordinate station: <reference>'s slacks and maxima, corrected by published offsets. Flood direction N°T." The reference name is omitted when it is the station's own name. |
+| Canadian current | "Downloaded from CHS (IWLS), then fitted and computed on this device. These are not CHS-published predictions. Flood direction N°T." |
 | Derived gate | "Slackwater estimates <gate> slack times from high and low water at <port>, using a cruising rule of thumb. CHS does not publish current predictions for this pass." |
 | Online gate | "CHS-published predictions downloaded <date>. Not computed on this device." |
 
@@ -368,7 +368,7 @@ A menu, "Concerns or Feedback", offers "Station is in the wrong place", "Station
 A disclosure, "Station details", collapsed by default and at least 44 units tall. Its rows are label and value:
 
 - **Tide:** Datum, with the note "Heights are measured from chart datum. A negative value predicts less water than the charted depth."; Station; Position; Time zone; Reference with its distance, for a subordinate; Prediction; and Data downloaded, for Canadian stations.
-- **Current:** Station, Position, Time zone, Flood sets, Ebb sets (°T); Mean flow ("None measured" below 0.05, otherwise speed toward flood or ebb), with the note "Mean flow is the net drift remaining after the tide averages out." for non-subordinates; Reference; Prediction; Time offsets and Speed ratios for a subordinate; Fit window and Data downloaded for Canadian gates.
+- **Current:** Station, Position, Time zone, Flood direction, Ebb direction (°T); Mean flow ("None measured" below 0.05, otherwise speed toward flood or ebb), with the note "Mean flow is the net drift remaining after the tide averages out." for non-subordinates; Reference; Prediction; Time offsets and Speed ratios for a subordinate; Fit window and Data downloaded for Canadian gates.
 - **Derived gate:** Gate, Position, Time zone, Reference, Slack lags ("N min after <port> high · M min after low"), Prediction ("Estimated slack times only. No speed prediction is available for this pass."), and the note "The curve between slack times is a guide, not a speed measurement. Only its zero crossings represent predicted times."
 - **Online gate:** Gate, Position, Time zone, Reference when paired, Prediction ("CHS-published predictions downloaded for offline use; not computed on this device"), On-device fit unavailable, and Downloaded ("<date>, covers to <date>").
 

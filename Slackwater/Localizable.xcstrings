@@ -482,6 +482,107 @@
         }
       }
     },
+    "%@. Flood direction %lld°T." : {
+      "comment" : "Provenance footer under a NOAA subordinate current's detail. The first value is the sentence naming the reference station; the number is the direction the flood current flows toward, in degrees true.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Flodstrømmens retning %2$lld°T."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Flutstromrichtung %2$lld°T."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@. Flood direction %2$lld°T."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Dirección del flujo %2$lld°T."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Nousuvirtauksen suunta %2$lld°T."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Direction du flot %2$lld°T."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Treo na tuile %2$lld°T."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Comhair an lìonaidh %2$lld°T."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Direzione del flusso %2$lld°T."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@。上げ潮流の流向は%2$lld°Tです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. 창조류 방향은 %2$lld°T입니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Retning for inngående strøm %2$lld°T."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Richting vloedstroom %2$lld°T."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Direção da enchente %2$lld°T."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Direção da enchente %2$lld°T."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. Flodströmmens riktning %2$lld°T."
+          }
+        }
+      }
+    },
     "%lld stations" : {
       "comment" : "Settings calendar subscription count; used when multiple places are subscribed or a single place name is unavailable.",
       "localizations" : {
@@ -3042,6 +3143,101 @@
         }
       }
     },
+    "Downloaded from CHS (IWLS), then fitted and computed on this device. These are not CHS-published predictions. Flood direction %lld°T." : {
+      "comment" : "Provenance footer under a Canadian current's detail. The number is the direction the flood current flows toward, in degrees true.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hentet fra CHS (IWLS), derefter tilpasset og beregnet på denne enhed. Disse prognoser er ikke offentliggjort af CHS. Flodstrømmens retning %lld°T."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von CHS (IWLS) geladen, dann auf diesem Gerät angepasst und berechnet. Diese Vorhersagen werden nicht von CHS veröffentlicht. Flutstromrichtung %lld°T."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargado de CHS (IWLS), ajustado y calculado en este dispositivo. No son predicciones publicadas por CHS. Dirección del flujo %lld°T."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ladattu CHS:stä (IWLS), sitten sovitettu ja laskettu tällä laitteella. Nämä eivät ole CHS:n julkaisemia ennusteita. Nousuvirtauksen suunta %lld°T."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données téléchargées de CHS (IWLS), puis ajustées et calculées sur cet appareil. Ces prévisions ne sont pas publiées par CHS. Direction du flot %lld°T."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Íoslódáilte ó CHS (IWLS), ansin feistithe agus ríomhtha ar an ngléas seo. Ní tuartha a d’fhoilsigh CHS iad seo. Treo na tuile %lld°T."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Air a luchdadh a-nuas o CHS (IWLS), an uairsin air a mhodaladh is air obrachadh a-mach air an uidheam seo. Chan e ro-innsean foillsichte CHS a tha annta. Comhair an lìonaidh %lld°T."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dati scaricati da CHS (IWLS), poi adattati e calcolati su questo dispositivo. Non sono previsioni pubblicate da CHS. Direzione del flusso %lld°T."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CHS（IWLS）からダウンロードしたデータにこのデバイスでモデルを当てはめ、計算しています。CHSが公開する予測値ではありません。上げ潮流の流向は%lld°Tです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CHS (IWLS)에서 다운로드한 후 이 기기에서 모델을 맞추고 계산합니다. CHS가 발표한 예측이 아닙니다. 창조류 방향은 %lld°T입니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lastet ned fra CHS (IWLS), deretter tilpasset og beregnet på denne enheten. Dette er ikke prognoser publisert av CHS. Retning for inngående strøm %lld°T."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gedownload van CHS (IWLS), daarna aangepast en berekend op dit apparaat. Deze voorspellingen zijn niet door CHS gepubliceerd. Richting vloedstroom %lld°T."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados baixados do CHS (IWLS), depois ajustados e calculados neste dispositivo. Estas previsões não são publicadas pelo CHS. Direção da enchente %lld°T."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados descarregados do CHS (IWLS), depois ajustados e calculados neste dispositivo. Estas previsões não são publicadas pelo CHS. Direção da enchente %lld°T."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hämtat från CHS (IWLS), sedan anpassat och beräknat på den här enheten. Dessa prognoser är inte publicerade av CHS. Flodströmmens riktning %lld°T."
+          }
+        }
+      }
+    },
     "Draw them in the sky above the chart as they stand at the selected time, and mark sunrise and sunset under each day. Off keeps the sky's day and night colors." : {
       "comment" : "Settings footnote under the sun, moon and stars switch.",
       "localizations" : {
@@ -3513,6 +3709,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Varje stapel är en dags starkaste %@. Springflod följer ny- och fullmåne."
+          }
+        }
+      }
+    },
+    "Ebb direction" : {
+      "comment" : "Station details row label on a current's detail. The value beside it is the direction the ebb current flows toward, in degrees true.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ebbestrømmens retning"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ebbstromrichtung"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección del reflujo"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laskuvirtauksen suunta"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direction du jusant"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treo na haife"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comhair an tràghaidh"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direzione del riflusso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下げ潮流の流向"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "낙조류 방향"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retning for utgående strøm"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richting ebstroom"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direção da vazante"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direção da vazante"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ebbströmmens riktning"
           }
         }
       }
@@ -4463,6 +4754,101 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Flod %@, ebb %@"
+          }
+        }
+      }
+    },
+    "Flood direction" : {
+      "comment" : "Station details row label on a current's detail. The value beside it is the direction the flood current flows toward, in degrees true.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flodstrømmens retning"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flutstromrichtung"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección del flujo"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nousuvirtauksen suunta"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direction du flot"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treo na tuile"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comhair an lìonaidh"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direzione del flusso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上げ潮流の流向"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창조류 방향"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retning for inngående strøm"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richting vloedstroom"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direção da enchente"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direção da enchente"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flodströmmens riktning"
           }
         }
       }
@@ -7376,6 +7762,107 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Måndetaljer"
+          }
+        }
+      }
+    },
+    "NOAA harmonic current prediction. Flood direction %lld°T. Speeds use %@." : {
+      "comment" : "Provenance footer under a NOAA harmonic current's detail. The number is the direction the flood current flows toward, in degrees true; the value is the speed unit.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA's harmoniske strømprognose. Flodstrømmens retning %1$lld°T. Hastigheder bruger %2$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harmonische NOAA-Strömungsvorhersage. Flutstromrichtung %1$lld°T. Geschwindigkeiten in %2$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "NOAA harmonic current prediction. Flood direction %1$lld°T. Speeds use %2$@."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Predicción armónica de corrientes de NOAA. Dirección del flujo %1$lld°T. Las velocidades usan %2$@."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA:n harmoninen virtausennuste. Nousuvirtauksen suunta %1$lld°T. Nopeuksien yksikkö on %2$@."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prévision harmonique de courant NOAA. Direction du flot %1$lld°T. Vitesses exprimées en %2$@."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuar armónach srutha NOAA. Treo na tuile %1$lld°T. Luasanna i %2$@."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ro-innse seirmeach NOAA air an t-sruth. Comhair an lìonaidh %1$lld°T. Tha na luathasan ann an %2$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previsione armonica di corrente NOAA. Direzione del flusso %1$lld°T. Le velocità usano %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAAの調和解析による潮流予測。上げ潮流の流向は%1$lld°Tです。流速の単位は%2$@です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA 조화 조류 예측. 창조류 방향은 %1$lld°T입니다. 속도 단위는 %2$@입니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harmonisk strømprognose fra NOAA. Retning for inngående strøm %1$lld°T. Hastighetene bruker %2$@."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harmonische NOAA-stroomvoorspelling. Richting vloedstroom %1$lld°T. Snelheden in %2$@."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previsão harmônica de correntes NOAA. Direção da enchente %1$lld°T. As velocidades usam %2$@."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previsão harmónica de correntes NOAA. Direção da enchente %1$lld°T. As velocidades usam %2$@."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA:s harmoniska strömprognos. Flodströmmens riktning %1$lld°T. Hastigheter använder %2$@."
           }
         }
       }
@@ -20849,107 +21336,6 @@
         }
       }
     },
-    "%@. Flood sets %lld°T." : {
-      "comment" : "Tide and current interface text. Placeholders are runtime values shown in context.",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Flodstrømmen sætter %lld°T."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@. Flutstrom setzt nach %2$lld°T."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@. Flood sets %2$lld°T."
-          }
-        },
-        "es-ES" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. La corriente de flujo se establece a %lld°T."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Nousuvirtauksen suunta on %lld°T."
-          }
-        },
-        "fr-CA" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@. Le flot porte au %2$lld°T."
-          }
-        },
-        "ga" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@. Téann an tuile i dtreo %2$lld°T."
-          }
-        },
-        "gd" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@. Tha an lìonadh a' ruith gu %2$lld°T."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@. Il flusso dirige verso %2$lld°T."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@。上げ潮流の流向は%2$lld°Tです。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. 창조류 방향은 %lld°T입니다."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@. Inngående strøm setter mot %2$lld°T."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@. De vloedstroom zet naar %2$lld°T."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@. A enchente segue para %2$lld°T."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@. A enchente segue para %2$lld°T."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Flodströmmen sätter %lld°T."
-          }
-        }
-      }
-    },
     "%@'s tide predictions aren't on this device yet. Downloading Canadian current predictions…" : {
       "comment" : "Station download explanation. The value is a reference-station name.",
       "localizations" : {
@@ -31865,101 +32251,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hämta för användning offline"
-          }
-        }
-      }
-    },
-    "Downloaded from CHS (IWLS), then fitted and computed on this device. These are not CHS-published predictions. Flood sets %lld°T." : {
-      "comment" : "Offline-download interface text. Placeholders are runtime values shown in context.",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hentet fra CHS (IWLS), derefter tilpasset og beregnet på denne enhed. Disse prognoser er ikke offentliggjort af CHS. Flodstrømmen sætter %lld°T."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Von CHS (IWLS) geladen, dann auf diesem Gerät angepasst und berechnet. Diese Vorhersagen werden nicht von CHS veröffentlicht. Flutstrom setzt nach %lld°T."
-          }
-        },
-        "es-ES" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descargado de CHS (IWLS), ajustado y calculado en este dispositivo. No son predicciones publicadas por CHS. La corriente de flujo se establece a %lld°T."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ladattu CHS:stä (IWLS), sitten sovitettu ja laskettu tällä laitteella. Nämä eivät ole CHS:n julkaisemia ennusteita. Nousuvirtauksen suunta on %lld°T."
-          }
-        },
-        "fr-CA" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Données téléchargées de CHS (IWLS), puis ajustées et calculées sur cet appareil. Ces prévisions ne sont pas publiées par CHS. Le flot porte au %lld°T."
-          }
-        },
-        "ga" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Íoslódáilte ó CHS (IWLS), ansin feistithe agus ríomhtha ar an ngléas seo. Ní tuartha a d’fhoilsigh CHS iad seo. Téann an tuile i dtreo %lld°T."
-          }
-        },
-        "gd" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Air a luchdadh a-nuas o CHS (IWLS), an uairsin air a mhodaladh is air obrachadh a-mach air an uidheam seo. Chan e ro-innsean foillsichte CHS a tha annta. Tha an lìonadh a' ruith gu %lld°T."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dati scaricati da CHS (IWLS), poi adattati e calcolati su questo dispositivo. Non sono previsioni pubblicate da CHS. Il flusso dirige verso %lld°T."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CHS（IWLS）からダウンロードしたデータにこのデバイスでモデルを当てはめ、計算しています。CHSが公開する予測値ではありません。上げ潮流の流向は%lld°Tです。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CHS (IWLS)에서 다운로드한 후 이 기기에서 모델을 맞추고 계산합니다. CHS가 발표한 예측이 아닙니다. 창조류 방향은 %lld°T입니다."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lastet ned fra CHS (IWLS), deretter tilpasset og beregnet på denne enheten. Dette er ikke prognoser publisert av CHS. Inngående strøm setter mot %lld°T."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gedownload van CHS (IWLS), daarna aangepast en berekend op dit apparaat. Deze voorspellingen zijn niet door CHS gepubliceerd. De vloedstroom zet naar %lld°T."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dados baixados do CHS (IWLS), depois ajustados e calculados neste dispositivo. Estas previsões não são publicadas pelo CHS. A enchente segue para %lld°T."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dados descarregados do CHS (IWLS), depois ajustados e calculados neste dispositivo. Estas previsões não são publicadas pelo CHS. A enchente segue para %lld°T."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hämtat från CHS (IWLS), sedan anpassat och beräknat på den här enheten. Dessa prognoser är inte publicerade av CHS. Flodströmmen sätter %lld°T."
           }
         }
       }
@@ -45219,107 +45510,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingen hastighet"
-          }
-        }
-      }
-    },
-    "NOAA harmonic current prediction. Flood sets %lld°T. Speeds use %@." : {
-      "comment" : "Tide and current interface text. Placeholders are runtime values shown in context.",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NOAA's harmoniske strømprognose. Flodstrømmen sætter %lld°T. Hastigheder bruger %@."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Harmonische NOAA-Strömungsvorhersage. Flutstrom setzt nach %1$lld°T. Geschwindigkeiten in %2$@."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "NOAA harmonic current prediction. Flood sets %1$lld°T. Speeds use %2$@."
-          }
-        },
-        "es-ES" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Predicción armónica de corrientes de NOAA. La corriente de flujo se establece a %1$lld°T. Las velocidades usan %2$@."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NOAA:n harmoninen virtausennuste. Nousuvirtauksen suunta on %lld°T. Nopeuksien yksikkö on %@."
-          }
-        },
-        "fr-CA" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prévision harmonique de courant NOAA. Le flot porte au %1$lld°T. Vitesses exprimées en %2$@."
-          }
-        },
-        "ga" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tuar armónach srutha NOAA. Téann an tuile i dtreo %1$lld°T. Luasanna i %2$@."
-          }
-        },
-        "gd" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ro-innse seirmeach NOAA air an t-sruth. Tha an lìonadh a' ruith gu %1$lld°T. Tha na luathasan ann an %2$@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Previsione armonica di corrente NOAA. Il flusso dirige verso %1$lld°T. Le velocità usano %2$@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NOAAの調和解析による潮流予測。上げ潮流の流向は%1$lld°T。流速の単位は%2$@です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NOAA 조화 조류 예측. 창조류 방향은 %lld°T입니다. 속도 단위는 %@입니다."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Harmonisk strømprognose fra NOAA. Inngående strøm setter mot %1$lld°T. Hastighetene bruker %2$@."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Harmonische NOAA-stroomvoorspelling. De vloedstroom zet naar %1$lld°T. Snelheden in %2$@."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Previsão harmônica de correntes NOAA. A enchente segue para %1$lld°T. As velocidades usam %2$@."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Previsão harmónica de correntes NOAA. A enchente segue para %1$lld°T. As velocidades usam %2$@."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NOAA:s harmoniska strömprognos. Flodströmmen sätter %lld°T. Hastigheter använder %@."
           }
         }
       }
