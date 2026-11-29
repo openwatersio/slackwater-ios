@@ -45,7 +45,7 @@ Three rules hold across every kind:
 | Canadian derived gate | Derived-gate detail | Waiting page for its reference port |
 | Station with no predictions | Unavailable page (§13) | — |
 
-Opening a Canadian station that needs a download moves its download to the front of the queue and clears an earlier failure. The page must replace itself with the real detail as soon as the data arrives, without the person navigating again. A refined model or a changed slack threshold rebuilds the open page while keeping the selected instant (scrubber §17, scenario 35).
+Opening a Canadian station that needs a download moves its download to the front of the queue and clears an earlier failure. The page must replace itself with the real detail as soon as the data arrives, without the person navigating again. A refined model or a changed slack threshold rebuilds the open page while keeping the selected instant (scrubber §17, scenario 38).
 
 Opening any page in this table except the unavailable page records the station in Recents (list §5.6).
 
@@ -231,7 +231,7 @@ The anchor is today's midnight when a page opens. It moves:
 | Kind | Rows |
 |---|---|
 | Tide | Highs and lows, each with its height |
-| Current | Slacks with no value; maximum flood and ebb with speed and set |
+| Current | Slacks with no value; maximum flood and ebb with speed and direction |
 | Online gate | As current |
 | Derived gate | Slacks only, with no value |
 
@@ -281,8 +281,8 @@ Daylight duration totals the elapsed time above the horizon between that day’s
 |---|---|---|
 | High | ↑ HIGH | Navy on high teal `#2DD4BF` |
 | Low | ↓ LOW | Navy on low amber `#FBBF24` |
-| Flood | Set arrow, set (compass point or bearing), FLOOD | Navy on flood `#4A9FD8` |
-| Ebb | Set arrow, set (compass point or bearing), EBB | Navy on ebb `#E8A33D` |
+| Flood | Direction arrow, direction (compass point or bearing), FLOOD | Navy on flood `#4A9FD8` |
+| Ebb | Direction arrow, direction (compass point or bearing), EBB | Navy on ebb `#E8A33D` |
 | Slack | Opposed arrows, SLACK | Navy on go `#88B868` |
 | Lunar eclipse | 🌘 ECLIPSE | Foam on umbra `#6B2A18` |
 | Solar eclipse | Sun, SOLAR ECLIPSE | Foam on umbra `#6B2A18` |
@@ -446,7 +446,7 @@ A station the catalog lists without predictions opens this page: the header with
 
 ## 14. Alerts
 
-On tide, current, and derived-gate pages, a quiet "Set an alert" line sits under the scrubber; a press held on the scrubber parks that moment and the line names it, and the line's tap opens the alert sheet (scrubber §6.5.1; alerts.md §7). The online gate, and a Canadian tide station still in preview, offer no alerts: no line, no press, and no VoiceOver "Set an alert" action.
+On tide, current, and derived-gate pages, a quiet "Set an alert" line sits under the scrubber; a press held on the scrubber parks that moment and the line names it, and the line's tap opens the alert sheet (scrubber §6.5.1; alerts.md §7). The online gate, and a Canadian tide station still in preview, offer no alerts: no line, no press, and no VoiceOver "Set an alert" action. Where the selected instant lies beyond the prediction, the line's place carries the end-of-prediction notice instead (scrubber §12.6).
 
 ## 15. Sharing a moment
 

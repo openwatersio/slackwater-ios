@@ -196,7 +196,7 @@ Reference typography:
 |---|---|
 | Lead value | 44, medium, rounded, tabular digits, scaled with the large title |
 | Lead unit | title level 2, light |
-| Lead state | footnote; the word medium, its glyph and set point semibold |
+| Lead state | footnote; the word medium, its glyph and compass point semibold |
 | Lead time | caption, tabular digits |
 | Pill text | caption, semibold, tabular digits, capped at the first accessibility size |
 | Turn/peak value | 18, semibold, tabular digits |
@@ -341,7 +341,7 @@ The lead prints the station-local date and clock without a weekday or relative d
 
 The lead is a centred column overlaid at the top of the strip, and it takes no touches (§6.3): 12 units of top padding, then the state row (word and glyph 6 apart; set arrow and set 4 apart), the value row, then the date and time row, with 4 units between rows. The eyebrow row is footnote semibold. Its state word is medium weight at 85% of the chrome ink, except a fast tide's rate (§9.1). The value, its unit, and the clock line use the chrome ink at full opacity, except that a provisional value and its unit use the attention colour (§9.2). The clock line is caption size with tabular digits.
 
-VoiceOver reads the lead as one combined element: the state word, the set (compass point or bearing) on a measured current wherever the lead shows one (§9.2), including at slack while the water still crosses the channel, the value without a provisional `~` (§9.2), and the unit. The eyebrow glyph is hidden from VoiceOver, because the word and the set already say what it shows and a set arrow's symbol name is its unrotated one. The date and clock are its value, with the padding figure space removed.
+VoiceOver reads the lead as one combined element: the state word, the direction (compass point or bearing) on a measured current wherever the lead shows one (§9.2), including at slack while the water still crosses the channel, the value without a provisional `~` (§9.2), and the unit. The eyebrow glyph is hidden from VoiceOver, because the word and the direction already say what it shows and a direction arrow's symbol name is its unrotated one. The date and clock are its value, with the padding figure space removed.
 
 ### 9.1 Tide lead
 
@@ -375,13 +375,13 @@ The state is:
 - `Minimum flood` or `Minimum ebb` within one second of a same-direction lull; or
 - `Flooding` / `Ebbing` otherwise, by the sign of the major-axis speed; an exact zero outside slack reads `Flooding`.
 
-A set is shown as a true-bearing arrow (`arrow.up` rotated to the bearing) and as one of 16 compass points, or as a three-digit true bearing (`225°`) when the person chooses degrees in Settings. Every reading of the set, spoken or shown, follows that choice; the station's fixed flood and ebb bearings in Station details stay in degrees true. The set is the direction of SlackwaterKit's current vector at `selectedTime`; on a station with no vector data, positive velocity selects the station's flood bearing and negative velocity selects its ebb bearing. Outside slack the arrow and set use the flood colour or ebb colour by the major-axis sign. At a true zero-current `Slack` the lead shows the slack glyph and claims no set. A major-axis crossing with nonzero cross-flow remains moving water, with its full speed and set. When a rotating current has no known set, the lead keeps its full speed, omits the phase word, and shows a circular symbol instead of a bearing. VoiceOver reads the speed and unit without an inferred phase or set.
+A direction is shown as a true-bearing arrow (`arrow.up` rotated to the bearing) and as one of 16 compass points, or as a three-digit true bearing (`225°`) when the person chooses degrees in Settings. Every reading of the direction, spoken or shown, follows that choice; the station's fixed flood and ebb bearings in Station details stay in degrees true. The direction is the direction of SlackwaterKit's current vector at `selectedTime`; on a station with no vector data, positive velocity selects the station's flood bearing and negative velocity selects its ebb bearing. Outside slack the arrow and direction use the flood colour or ebb colour by the major-axis sign. At a true zero-current `Slack` the lead shows the slack glyph and claims no direction. A major-axis crossing with nonzero cross-flow remains moving water, with its full speed and direction. When a rotating current has no known direction, the lead keeps its full speed, omits the phase word, and shows a circular symbol instead of a bearing. VoiceOver reads the speed and unit without an inferred phase or direction.
 
 On the phone, a provisional or bounded model prefixes numeric values and water commentary events with `~` in visible text, and uses the attention colour for the value, its unit, and the whole set group (arrow and set, or the slack glyph). Sunrise and sunset commentary never receives a provisional prefix. VoiceOver never reads the `~`, which it would speak as the word “tilde”: the lead, the strip's value, and the commentary's accessible label omit it, and the bound notice under the strip says how far slack can differ from CHS's prediction. A bounded full model has no download status or progress. Provenance is outside this spec.
 
 ### 9.3 Derived-gate lead
 
-A derived gate knows phase and slack times but no speed or set bearing. Its lead contains the state (`Flooding`, `Ebbing`, or `Slack`), a glyph (`arrow.forward` for flooding, `arrow.backward` for ebbing, or the slack glyph) in the flood, ebb, or go colour, and selected time. It must not display a numeric value, unit, compass point, or true-bearing arrow. VoiceOver reads the phase word, with the date and clock as the value; the glyph is hidden from VoiceOver as in §9, and there is no number or unit to read.
+A derived gate knows phase and slack times but no speed or direction bearing. Its lead contains the state (`Flooding`, `Ebbing`, or `Slack`), a glyph (`arrow.forward` for flooding, `arrow.backward` for ebbing, or the slack glyph) in the flood, ebb, or go colour, and selected time. It must not display a numeric value, unit, compass point, or true-bearing arrow. VoiceOver reads the phase word, with the date and clock as the value; the glyph is hidden from VoiceOver as in §9, and there is no number or unit to read.
 
 The lead reads `Slack` within 12 minutes of a derived slack. Otherwise it reads `Flooding` when the next slack is a high-water slack and `Ebbing` when it is a low-water slack. Past the last slack it reads the phase that follows it: ebb after a high-water slack, flood after a low-water slack. With no derived slacks loaded it reads `Slack`.
 
@@ -426,7 +426,7 @@ The marks above represent SF Symbols, not translated glyphs, drawn between the l
 | Max flood, Max ebb, Minimum flood, Minimum ebb | None |
 | Sunrise, Sunset | `sunrise`, `sunset` |
 
-Current maximum and minimum commentary have no symbol. The current reading and curve show bearing arrows where a set bearing is available.
+Current maximum and minimum commentary have no symbol. The current reading and curve show bearing arrows where a direction bearing is available.
 
 The accessible button label preserves the complete relationship and uses localized full-duration units, for example `High tide in 28 minutes`, `Maximum ebb current in 42 minutes`, or `Minimum ebb current in 4 hours, 36 minutes`, and never carries a provisional `~` (§9.2). The decorative symbol is hidden from accessibility.
 
@@ -523,7 +523,9 @@ Draw a seven-unit paper (`#FCFCFC`) absolute-now dot on the curve only when now 
 
 The base curve is 2.5 units wide with round caps and joins. Dashed reference lines are one unit wide at 35% foam opacity with a `[1, 3]` dash pattern. They span the whole strip width and draw above fills and shading, beneath the curve.
 
-A tide high's reading hangs below its dot and a low's above it, whatever the turn's height; a current max's reading hangs below a velocity crest and above a velocity trough — toward the zero line for a true flood or ebb maximum. A relaxation extremum, where the flow slackens without reversing, is still a max flood or max ebb by the sign convention, but its crest or trough points the other way, and hanging its reading by shape rather than kind keeps it off the readings of the true maxima that can sit under an hour away on either side. A flat approach falls back to the kind's side. Each is centred on the event's x. The glyph sits nearest the curve and the value beyond it: the glyph's centre is 15 units from the turn or peak (23 − 8) and the value's centre 30 units (23 + 7). The glyph is 12 units, semibold for a to-bar glyph and bold for a set arrow; the value is 18 units semibold with tabular digits.
+A measured current draws threshold lines instead of a zero line (current-charts §7.2 to §7.4): a solid pair at plus and minus the slack-window speed, one unit wide in graph blue at 75% opacity, with the same span and layering as a dashed reference line. The pair carries no label; the strip has no axis labels, and the threshold prints in the lead and in Settings. Where the lines land is the reading: near the plot edges the whole day is inside the limit, pinched toward the centre the window is a knife edge. No zero line draws with them, since the pair's centre is zero. With the slack-window speed off there is no pair, and the dashed zero reference line draws in its place. A tide track and a derived gate keep their own reference marks (§13.1, §13.3).
+
+A tide high's reading hangs below its dot and a low's above it, whatever the turn's height; a current max's reading hangs below a velocity crest and above a velocity trough — toward the zero line for a true flood or ebb maximum. A relaxation extremum, where the flow slackens without reversing, is still a max flood or max ebb by the sign convention, but its crest or trough points the other way, and hanging its reading by shape rather than kind keeps it off the readings of the true maxima that can sit under an hour away on either side. A flat approach falls back to the kind's side. Each is centred on the event's x. The glyph sits nearest the curve and the value beyond it: the glyph's centre is 15 units from the turn or peak (23 − 8) and the value's centre 30 units (23 + 7). The glyph is 12 units, semibold for a to-bar glyph and bold for a direction arrow; the value is 18 units semibold with tabular digits.
 
 Absolute event times live beneath the plot. On detail strips, current slack and window-opening times use go green at 14 units, regular weight, matching the slack marks. Maximum ebb and flood times use a separate row 20 units lower, at 12 units, medium weight, in foam at 70% opacity. Omit that row when there are no maximum events. Tide high and low times use their respective curve colors at the same size and weight as detail slack times. Cards retain their compact time typography but take the same inks: a tide card's high and low times in high teal and low amber, a current card's slack times in go green. Sort candidate times within each row first. If the next label would fall less than 64 horizontal units after the last retained label, keep the earlier label and omit the later one. The event still exists and remains magnetic.
 
@@ -541,8 +543,8 @@ These sRGB values are the portable reference palette:
 | Graph line | `#38BDF8` | Base water curve, and a measured current's slack window |
 | High | `#2DD4BF` | Tide high |
 | Low | `#FBBF24` | Tide low, and the tide fill below chart datum |
-| Flood | `#4A9FD8` | Flood set glyph and derived flood glyph in the lead, and the schedule's flood pill |
-| Ebb | `#E8A33D` | Ebb set glyph and derived ebb glyph in the lead, and the schedule's ebb pill |
+| Flood | `#4A9FD8` | Flood direction glyph and derived flood glyph in the lead, and the schedule's flood pill |
+| Ebb | `#E8A33D` | Ebb direction glyph and derived ebb glyph in the lead, and the schedule's ebb pill |
 | Go | `#88B868` | A measured-current zero instant and a derived gate's known slack instant |
 | Beyond window | `#F5C96B` | A measured current's curve outside its slack windows; the magnitude ramp's first stop |
 | Neutral unknown | `#5888A8` | Unknown or unavailable state: map pin, unavailable-station card and page, Unfavorite swipe action |
@@ -570,6 +572,14 @@ Interpolate piecewise in sRGB and clamp beyond the ends. Geometry auto-fits per 
 ### 12.5 Alert markers
 
 Each moment one of the host's alert rules is for gets a marker: a 1.5-unit hairline through the plot, from 8 units below the pad's top to the plot floor, and a filled bell (`bell.fill`, 9 pt semibold) centred one unit below the pad's top, in the gap between the pill row and the plot box. Both are foam, like the strip's labels: the line at 55%, the bell at 90%. Not green, which inside the plot is slack evidence (§12.4), and not the sun colour, which is the sun chrome; the bell says what the line is. Markers draw after the tracks and before the day chrome. Nothing marks the reminder time or a slack window's close: the line and the bell say "an alert, here", and the alert line below the strip says what. The moments are the host's: it resolves them from the rule store against the loaded window (`alertMoments`, `Slackwater/AlertLine.swift`) off the main actor whenever the rules or the window's edges change (`AlertMomentRequest`; a republish that moves neither costs nothing), and hands them to the strip through the environment (`stripAlertMoments`). The request carries the slack-window speed too, since it moves where a window opens. The query is the loaded window, except that a one-time rule is resolved over the six hours either side of its own minute whatever the window: it picks the occurrence nearest its minute from what its range returns, so a range cut short of the one meant would hand the rule to a neighbour inside the window where the press sat well off its event (a current strip parks on the slack while the occurrence is the window's opening). Two rules on one minute give one marker. The strip draws the moments inside the loaded window whose marker touches each tile (`alertMarkerXs`), reaching half a bell past a tile's edge but never past the window's, so a bell astride a seam is drawn whole, half by each tile, and nothing is drawn for a moment the window does not hold: a slack window already open at the window's left edge has its opening, and so its marker, before it. A list card, an online gate and the watch hand none and draw none. A return from an alert's Live Activity lands the centerline on its moment, under the marker (docs/alerts.md §5.3).
+
+### 12.6 Confidence fog and the end of prediction
+
+Confidence shows as fog (current-charts §11): a wash in the canvas colour drawn after the tracks and the alert markers and before the day chrome, so the sky, the day names and the sun chrome stay crisp over it. The fog is clear where the prediction is as good as its source gets and thickens to full, 85% canvas opacity, where the prediction ends. It never changes the curve's colour, width or shape, and the past fade (§12.2) applies beneath it unchanged.
+
+*Open: what drives the fog on each source, where it starts and how it thickens. The bounded model's timing bound, the online window's last sample and distance from now are the candidates.*
+
+Where the fog is full under the selected instant, the alert line (§6.5.1, [alerts](alerts.md) §7.1) becomes the end-of-prediction notice: an emoji and one sentence, `🌫️ Slackwater can't predict beyond this point`, in the alert line's place and type. The notice replaces the alert control rather than joining it, and the press and the VoiceOver "Set an alert" action park nothing there. Moving the selection back under clear or thinning fog restores the alert line. A host with no alert line shows the notice in the same place. VoiceOver reads the sentence; the emoji is decorative.
 
 ## 13. Track variants
 
@@ -610,7 +620,7 @@ Draw in this order:
 1. opaque canvas colour from the curve to the plot floor;
 2. a zero-anchored blue fill;
 3. daylight/night shading beneath the curve;
-4. the dashed zero reference line;
+4. the threshold lines, or the dashed zero reference line with the slack-window speed off (§12.3);
 5. the base curve and its magnitude thread;
 6. measured slack windows: each window drawn as a stroke, and none shorter than a turn dot;
 7. measured slack marks over them: the shortest slack stroke centred on each zero instant;
@@ -637,7 +647,7 @@ Current maxima are drawn as context rather than as marks at every station; the r
 
 - no peak dot;
 - hang the absolute speed, without unit, below a velocity crest and above a trough, following the curve's approach with flood/ebb sign as the flat-approach fallback;
-- place a true-bearing set arrow nearest the curve; and
+- place a true-bearing direction arrow nearest the curve; and
 - use foam rather than flood/ebb hue for both value and arrow.
 
 The first event-time row contains each drawn window's opening and each zero instant outside every drawn window. When a merged window contains multiple zero instants, print those exact slack times instead of its opening, so a continuous window whose opening is off-screen still has useful times. These times use go green, with the usual past fade. The same selection applies to station cards at their own scale. Detail strips print maximum ebb and flood times on a separate gray row below slack times, independently thinned, at a reach: a harmonic or fitted station whose model peak for its year stays under the make-way anchor (current-charts §1, §5.4.1). At a narrows, and at every online or derived gate, the row is omitted and the maxima stay in the schedule. Maximum times remain magnetic at every station. Cards omit maximum times.
@@ -650,7 +660,7 @@ A derived gate uses the current plot box with a normalized ±1 phase shape: a ha
 - keep the blue curve and past/future split;
 - mark each known slack with a five-unit go-colour dot with a 2.5-unit clear halo on the zero line, and its thinned axis time;
 - fit the loaded shape (±1 × 1.05) without the visible-span governor;
-- omit the dashed zero reference line, magnitude thread, speed values, set arrows, measured slack windows, and green duration runs; and
+- omit the dashed zero reference line, magnitude thread, speed values, direction arrows, measured slack windows, and green duration runs; and
 - expose no numeric value in the lead.
 
 The dots claim known times only. The shape's height and fill must never be interpreted as a speed or passed through the speed ramp. Only the crossings are timing claims.
@@ -702,7 +712,7 @@ The intended scrubber must be usable without seeing or directly dragging the can
 Expose one adjustable timeline control with:
 
 - label: the track type, `Tide timeline` for a tide strip and `Current timeline` for a measured or derived current strip (the watch labels its strip with the station name);
-- value: the lead state, then the magnitude and spoken unit when known, then the set on a measured current wherever the lead shows one (§9.2), then the station-local month, day, time, and time-zone abbreviation of the instant under the centreline. The phone joins the reading and the dated time with a comma. Neither speaks a provisional `~` (§9.2). The watch's value leads with the station-local month, day, time, and time-zone abbreviation, then the state, the value and spoken unit, and the set when known, joined with spaces;
+- value: the lead state, then the magnitude and spoken unit when known, then the direction on a measured current wherever the lead shows one (§9.2), then the station-local month, day, time, and time-zone abbreviation of the instant under the centreline. The phone joins the reading and the dated time with a comma. Neither speaks a provisional `~` (§9.2). The watch's value leads with the station-local month, day, time, and time-zone abbreviation, then the state, the value and spoken unit, and the direction when known, joined with spaces;
 - increment/decrement actions that move later/earlier by five minutes; and
 - named actions for next and previous magnetic target when the platform supports custom actions (`Next event`, `Previous event`), plus `Set an alert` on a detail strip whose host can alert (§6.5.1).
 
@@ -764,7 +774,7 @@ An adopted scale glides over 300 ms with smoothstep easing, carrying the drawn c
 
 ## 17. Conformance scenarios
 
-These scenarios define the minimum behavior shared by all platforms. Scenario 38 applies only where a posture change rebuilds the page.
+These scenarios define the minimum behavior shared by all platforms. Scenario 41 applies only where a posture change rebuilds the page.
 
 ### Opening and manipulation
 
@@ -799,35 +809,40 @@ These scenarios define the minimum behavior shared by all platforms. Scenario 38
 20. **Different current peaks:** Equal speeds have equal thread colours across stations; a 6 kn and 12 kn peak do not both become local “maximum red.”
 21. **Derived gate:** The lead has no number or bearing, the shape has blue zero-fading fill beneath its positive half only and no speed thread, and only known slack instants get green dots, each with its time in the event-time row; there is no dashed zero line.
 22. **Past/future:** A graph with now in view has a 35%-opacity past stroke and full-strength future stroke split exactly at the absolute-now dot.
+23. **Threshold lines:** A measured current with the slack-window speed on draws the solid blue pair at plus and minus that speed and no zero line; turning the speed off removes the pair and draws the dashed zero line. The pair moves when the speed changes and carries no label.
+24. **Hodograph:** A rotary station's detail offers the curve and the hodograph; without Premium the switch opens the Premium sheet and the curve stays. The hodograph's threshold circle, selected vector and stops agree with the strip's window edges and instants, and a major-axis crossing is no stop in either view.
+25. **End of prediction:** Where the fog is full under the selected instant, the alert line reads the end-of-prediction notice and parks no alert; a selection back under clear fog restores the alert line.
 
 ### Accessibility
 
-23. **Adjustable value:** A non-touch increment changes selected time by five minutes and announces a dated, station-local lead value, with the set on a measured current wherever the lead shows one (§9.2) and no provisional `~`; the next- and previous-event actions park exactly on a magnetic target, or at the nearest reachable centre when the target lies within half a viewport of the content edge.
-24. **Direct controls:** Commentary and Now meet semantic target sizes and expose their visible meaning without requiring the canvas labels.
-25. **No-colour reading:** High/low, current direction, slack, magnitude, and schematic unknown remain distinguishable in greyscale.
-26. **Larger text:** At the largest accessibility size the lead value and its pad grow together, the plot and chrome rows move down without overprinting, and commentary and Now share one row.
+26. **Adjustable value:** A non-touch increment changes selected time by five minutes and announces a dated, station-local lead value, with the direction on a measured current wherever the lead shows one (§9.2) and no provisional `~`; the next- and previous-event actions park exactly on a magnetic target, or at the nearest reachable centre when the target lies within half a viewport of the content edge.
+27. **Direct controls:** Commentary and Now meet semantic target sizes and expose their visible meaning without requiring the canvas labels.
+28. **No-colour reading:** High/low, current direction, slack, magnitude, and schematic unknown remain distinguishable in greyscale.
+29. **Larger text:** At the largest accessibility size the lead value and its pad grow together, the plot and chrome rows move down without overprinting, and commentary and Now share one row.
 
 ### Continuous browsing and host integration
 
-27. **Chunk seam:** Browse several weeks in both directions, including a DST transition. No sample gap, duplicated event, broken night band, or selected-time jump appears. Left-edge changes wait for motion to stop.
-28. **Scale:** A new visible peak can expand the plot with a 300 ms glide; ordinary chunk churn leaves it stable. Curve and riding dot share each frame's scale, and Reduce Motion adopts directly.
-29. **Plot tap:** A tap selects its moment or a magnetic target strictly within 4.5 units and rides to a reachable centre time, holding left-edge chunk publishes until it lands.
-30. **Date or sun tap:** A tap nearer the drawn date than any sun time stops motion and opens the picker where the host can change dates; a sun tap centres that event. With the sun, moon and stars switch off, every day-row tap is the date's.
-31. **Sun commentary:** Sunrise or sunset wins over a later water event, has no provisional tilde, and advances after landing. A fast run's peak is a water stop like any other. With the switch off, the commentary names only water stops.
-32. **Dated lead:** Crossing midnight changes the displayed local date. A one-digit hour occupies the same clock width as a two-digit hour.
-33. **Foreground return:** A home selection follows refreshed now; a selection away from the old now stays where the person left it. Either way, when the refreshed now falls on a new station-local day, the Today, Tomorrow, and Yesterday labels move with it.
-34. **Far destination:** A shared link opens at its requested instant, and a picked week at station-local noon of the picked day unless the selection already lies inside that week's window, with data on both sides. A picked day, link, or Now within seven days of travel rides there; over seven days it lands without travel. Now restores the current schedule.
-35. **Model replacement:** A refined CHS model or changed slack threshold refreshes the graph and readout while preserving the selected instant.
-36. **Slack caps:** Window and green runs replace the underlying stroke, including in the past, and only their ends against the yellow curve have separation gaps; a green run joins its window's blue with none. Fill and sky remain intact.
-37. **Solar eclipse:** At a locally visible partial eclipse, the sun has a bite and the moon remains visible, and greater obscuration darkens the backdrop. The strip marks greatest eclipse with the same small `🌘` a lunar eclipse gets, and greatest eclipse is the eclipse's only magnetic target; its other contacts are not.
-38. **Fold:** Unfolding after scrubbing lands on the folded instant, including one weeks from now; folding while home lands on refreshed now. Both directions keep the chosen schedule week. A schedule in the upper half of the viewport returns to view after its data loads; a glimpse at the bottom leaves the chart in view. Scrolling while data loads cancels the pending schedule restoration.
-39. **Reach row:** A harmonic or fitted current whose model peak for its year stays under the make-way anchor draws the maximum-time row; one whose peak reaches it, and every online or derived gate, omits the row. Picking another week or scrolling across springs changes neither.
+30. **Chunk seam:** Browse several weeks in both directions, including a DST transition. No sample gap, duplicated event, broken night band, or selected-time jump appears. Left-edge changes wait for motion to stop.
+31. **Scale:** A new visible peak can expand the plot with a 300 ms glide; ordinary chunk churn leaves it stable. Curve and riding dot share each frame's scale, and Reduce Motion adopts directly.
+32. **Plot tap:** A tap selects its moment or a magnetic target strictly within 4.5 units and rides to a reachable centre time, holding left-edge chunk publishes until it lands.
+33. **Date or sun tap:** A tap nearer the drawn date than any sun time stops motion and opens the picker where the host can change dates; a sun tap centres that event. With the sun, moon and stars switch off, every day-row tap is the date's.
+34. **Sun commentary:** Sunrise or sunset wins over a later water event, has no provisional tilde, and advances after landing. A fast run's peak is a water stop like any other. With the switch off, the commentary names only water stops.
+35. **Dated lead:** Crossing midnight changes the displayed local date. A one-digit hour occupies the same clock width as a two-digit hour.
+36. **Foreground return:** A home selection follows refreshed now; a selection away from the old now stays where the person left it. Either way, when the refreshed now falls on a new station-local day, the Today, Tomorrow, and Yesterday labels move with it.
+37. **Far destination:** A shared link opens at its requested instant, and a picked week at station-local noon of the picked day unless the selection already lies inside that week's window, with data on both sides. A picked day, link, or Now within seven days of travel rides there; over seven days it lands without travel. Now restores the current schedule.
+38. **Model replacement:** A refined CHS model or changed slack threshold refreshes the graph and readout while preserving the selected instant.
+39. **Slack caps:** Window and green runs replace the underlying stroke, including in the past, and only their ends against the yellow curve have separation gaps; a green run joins its window's blue with none. Fill and sky remain intact.
+40. **Solar eclipse:** At a locally visible partial eclipse, the sun has a bite and the moon remains visible, and greater obscuration darkens the backdrop. The strip marks greatest eclipse with the same small `🌘` a lunar eclipse gets, and greatest eclipse is the eclipse's only magnetic target; its other contacts are not.
+41. **Fold:** Unfolding after scrubbing lands on the folded instant, including one weeks from now; folding while home lands on refreshed now. Both directions keep the chosen schedule week. A schedule in the upper half of the viewport returns to view after its data loads; a glimpse at the bottom leaves the chart in view. Scrolling while data loads cancels the pending schedule restoration.
+42. **Reach row:** A harmonic or fitted current whose model peak for its year stays under the make-way anchor draws the maximum-time row; one whose peak reaches it, and every online or derived gate, omits the row. Picking another week or scrolling across springs changes neither.
 
 ## 18. Known iOS deviations from the intended contract
 
 This section lists implementation gaps, not behavior to copy to another platform.
 
 The iOS reference draws the maximum-time row at every current with maxima, rather than only at a reach (§13.2). It has no narrows or reach classification yet.
+
+The iOS reference draws the dashed zero line on every measured current and no threshold lines (§12.3, §13.2). It has no hodograph view (current-charts §10), no confidence fog and no end-of-prediction notice (§12.6).
 
 The watch place page does not relabel Today, Tomorrow and Yesterday when its `now` is refreshed (§4.1): `returnToNow` jumps the store without calling `setNow`, so the labels stay with the day the page opened while the now dot moves.
 
