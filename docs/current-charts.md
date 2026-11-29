@@ -46,7 +46,7 @@ drawn.
 - `< 0` — **ebb**, toward the station's published ebb bearing, which is near but not always the flood's reciprocal (Dodd Narrows floods at 355° and ebbs at 155°)
 - `0` — the slack instant
 
-Sign is phase, never magnitude. Magnitude is drift; the flood axis is the direction.
+Sign is phase, never magnitude. Magnitude is the water's speed; the flood axis is a fixed bearing, and the direction is where the water flows at the instant read.
 
 The chart draws the along-axis component only. The readings beside it (the lead, the list card, the widget, the complication and the watch) show the full vector's speed and direction from the kit, with the published flood or ebb bearing chosen by sign where a station has no minor-axis data. Cross-axis flow is read, not drawn. Scrubber §9.2 holds the reading rule. The map pin uses the full vector speed for its colour and reading and the vector direction for its arrow; a one-axis or subordinate station uses its published flood or ebb bearing.
 
@@ -246,7 +246,7 @@ absolute times belong; the chart is not a table.
 
 ### 5.4 Peaks are context at a narrows and events at a reach
 
-**No dot, at either.** At a narrows a peak or trough is context — what the window is measured against — and a dot would make it a point of interest, which is the tide-chart reading this whole chart exists to undo. The speed and the **true bearing arrow** for the set hang below a velocity crest and above a trough, following the curve's approach, styled as context, not as the event.
+**No dot, at either.** At a narrows a peak or trough is context — what the window is measured against — and a dot would make it a point of interest, which is the tide-chart reading this whole chart exists to undo. The speed and the **true bearing arrow** for the direction hang below a velocity crest and above a trough, following the curve's approach, styled as context, not as the event.
 
 At a reach the peak is the event (§1). What makes it one is its **time on the axis** (§5.4.1, §5.5), not a focal point on the curve: the ramp's colour already carries the magnitude and the label already carries the speed, so a dot would spend a channel on a fact two others hold (§6.4). The speed label and arrow keep their place.
 
@@ -273,7 +273,7 @@ the readout has three homes and they will drift.
 Times that leave the chart do not leave the product — the schedule table keeps
 its absolute column.
 
-On the detail strip, maximum and minimum ebb and flood times sit on a quiet gray row below the green slack times. Each row thins crowded labels independently. This turning-point row draws under the reach reading and is omitted under the narrows reading (§5.4.1), and whenever the current has no turning events. Same-direction minima keep their speed and set labels on the strip and station-card curve; the lead, commentary, and schedule name them as minima. Day names and dates follow the event times, with sunrise and sunset sharing the date row and no sun dots while Settings shows them (scrubber §14). Eclipse glyphs sit below the sun times.
+On the detail strip, maximum and minimum ebb and flood times sit on a quiet gray row below the green slack times. Each row thins crowded labels independently. This turning-point row draws under the reach reading and is omitted under the narrows reading (§5.4.1), and whenever the current has no turning events. Same-direction minima keep their speed and direction labels on the strip and station-card curve; the lead, commentary, and schedule name them as minima. Day names and dates follow the event times, with sunrise and sunset sharing the date row and no sun dots while Settings shows them (scrubber §14). Eclipse glyphs sit below the sun times.
 
 Where two labels would collide, **measure the rendered text; never estimate
 widths** — a hardcoded estimate stops being true the moment the font changes.
@@ -364,7 +364,7 @@ Reduce Motion problem attached.
 
 ### 6.5 The ramp states commitment, not hazard
 
-The ramp says how far the water has the boat, never whether that is good. A 3 kn current the boat cannot make way against is a fact whether it is with the boat or against it: with it, there is still no turning back. Whether that commitment is the plan or the problem depends on the route, the wind and the sea state, which the chart does not know, so it never colours a current as favorable or adverse. The set stated beside the lobe (§6.4) is what lets the reader decide that for themselves.
+The ramp says how far the water has the boat, never whether that is good. A 3 kn current the boat cannot make way against is a fact whether it is with the boat or against it: with it, there is still no turning back. Whether that commitment is the plan or the problem depends on the route, the wind and the sea state, which the chart does not know, so it never colours a current as favorable or adverse. The direction stated beside the lobe (§6.4) is what lets the reader decide that for themselves.
 
 Prose about the ramp, in the spec and in the app's reading text, keeps to the same claim: what the boat can do, not what the reader should do.
 
@@ -396,9 +396,10 @@ The axis stays signed, so the zero line reads as the slack boundary and the
 `+`/`−` are load-bearing. Ticks are symmetric and speak the reader's selected
 unit while the curve keeps its physics in knots. Where a surface draws axis
 ticks, the ±threshold value is labelled as its own pair and excluded from the
-round ticks so it never prints twice; the detail strip has no axis labels and
-draws the pair unlabelled, since the threshold prints in the lead and in
-Settings (§3, [scrubber](scrubber.md) §13.2).
+round ticks so it never prints twice. The detail strip has no axis labels and
+draws the pair unlabelled: the threshold is the reader's own number, set in
+Settings, and §3 prints it once beside the window's duration
+([scrubber](scrubber.md) §12.3).
 
 ### 7.2 Lines, not a filled region
 
@@ -471,8 +472,8 @@ of the crossing, widened to hold the slack instant when the event search puts it
 because crossings are interpolated rather than looked up among the samples —
 this is why §4.1's interpolation rule is not an optimisation.
 
-**8.4 A shallow excursion mid-window.** Two windows, one run, one summary
-(§4.2). Do not merge in the predicate.
+**8.4 A shallow excursion mid-window.** Two windows, drawn and walked as two
+(§4.2). Do not merge in the predicate, and do not summarise them in the readout.
 
 **8.5 A local max that never crosses zero.** An extremes finder will hand you a
 local maximum in the middle of an ebb. That is the ebb weakening, not a turn,
@@ -541,14 +542,20 @@ Neither kind has a model to class it by (§1). A derived gate draws no maxima, s
 
 At an open-water station the direction sweeps through 360° over a cycle rather than reversing between two bearings. **A signed scalar along a flood axis is not a simplification there, it is false**: there is no axis, and "negative" names nothing.
 
-Everyone gets the strip. It stays rectilinear on the major axis, and the readings carry the vector: speed and direction come from the kit's minor-axis prediction on the bundled NOAA harmonic records that carry minor-axis constants. At a major-axis crossing with nonzero cross-flow the lead keeps the water's speed and direction without calling it slack, and the strip draws no slack mark there. Slack on a rotary station is the full vector at zero, which the cycle may never reach.
+A station is **rotary** when its model's cross-axis flow is a real fraction of its along-axis flow, not merely present: most bundled NOAA harmonic records carry minor-axis constants, and a reversing channel such as Golden Gate publishes a small cross-flow without the direction ever leaving its two reciprocal arcs. The class is decided once per station from the model, like the reach and narrows reading (§1), over the same calendar year the model is built for and with that year's nodal corrections, wherever the reach reading is computed: the ratio of that year's strongest cross-axis speed to its strongest along-axis speed. So every platform classes a station alike, nothing changes as the reader scrolls, and a station near the cutoff changes class only when its model is replaced. An online gate's sampled vectors are a different data kind: it has no cycle model, keeps the strip, and is not rotary here.
 
-Premium adds the **hodograph** as a second view of the same water ([premium](premium.md)). On a rotary station's detail the person switches between the curve and the hodograph, and the choice is remembered. The hodograph is the tip of the current vector traced over the cycle on a compass frame, north up:
+*Open: the ratio. It must leave Golden Gate reversing and make an open-water station whose direction sweeps the compass rotary; the bundle generator can report the ratio for every shipped record.*
+
+At a reversing station with a small cross-flow the strip's curve is still a projection, and its threshold lines (scrubber §12.3) are drawn against that projection while the windows are measured on the full speed. The window stroke is the window; the lines say how far the along-axis flow is from the limit, and the two can differ by at most the cross-flow at that instant, which near slack can be most of a 0.5 kn threshold even at a reversing channel. That is the honest reading of a reversing channel; the ratio above bounds the cross-flow's share of the day, not its share at any one instant.
+
+Everyone gets the correct reading and the strip. The strip stays rectilinear on the major axis, and the readings carry the vector: the lead, the card, the table and the schedule show the full speed and direction from the kit's minor-axis prediction. At a major-axis crossing with nonzero cross-flow the lead keeps the water's speed and direction without calling it slack, and the strip draws no slack mark there. Slack on a rotary station is the full vector at zero, which the cycle may never reach. The strip's threshold lines do not draw at a rotary station (scrubber §12.3): there the curve is a projection of water that may never cross the axis, and a pair on it would claim a boundary the curve cannot show.
+
+Premium adds the **hodograph** as a second view of the same water, because it is a chart control, not a correction: the readings are already right everywhere, and the default chart gets no worse ([premium](premium.md)). On a rotary station's detail the person switches between the curve and the hodograph. The choice is one preference for every rotary station, stored and synced like the reading preferences in Settings, and it stays stored when Premium lapses while the strip shows. A build without Premium has no switch. The hodograph is the tip of the current vector traced over the cycle on a compass frame, north up:
 
 - The path is the reading. Its shape says how the water turns, and its distance from the origin is speed, on rings at whole units of the reader's speed unit.
 - Hour marks sit along the path, labelled with the hour of the cycle.
 - The comfort threshold is a circle on the origin in the window blue. The path is blue inside the circle and takes the speed ramp outside it (§6), and go green marks only a true zero vector.
-- The selected instant is a vector from the origin to the path, and moving the selection moves it along the path. The commentary stops and magnetic targets are the strip's instants: window entry and exit are the circle crossings, maxima the farthest points. A major-axis crossing is not among them.
+- The selected instant is a vector from the origin to the path, and moving the selection moves it along the path. The commentary stops and magnetic targets are the strip's own instants, shown where they fall on the path: window entry and exit, which are the circle crossings because windows are measured on the full speed, and the strip's maxima, which are major-axis extremes and need not be the path's farthest points. A major-axis crossing is not among them.
 
 The table (§13) stays under both views and is the accessible reading; its direction column is named "Direction". The hourly arrow ring was considered and dropped: it reads at a glance but gives a selected instant nowhere to sit.
 
@@ -562,7 +569,7 @@ Prediction quality is not uniform: bundled harmonic models, on-demand official f
 
 The chart itself gets harder to see as confidence drops: **fog**. A translucent wash in the canvas colour lies over the curve, its fill and its marks and thickens as confidence falls, so the drawing sinks into the ground without changing shape or colour. Desaturation, a softening curve and a widening band were considered. Desaturation reads as the past fade, softening reads as a rendering fault, and a band widens with the timing bound but says nothing about a source that is weak for another reason.
 
-Fog alone looks like a broken chart, so **the end of prediction is stated in words**. Where the fog reaches full, the alert line under the strip becomes a notice instead of the alert control: an emoji and one sentence saying that Slackwater cannot predict beyond this point ([scrubber](scrubber.md) §12.6). The reader then knows the app is working and the data has run out. Bounded, provisional and final sources stay distinguishable in text (§9, [CHS data model](chs-data-model.md) §4); the fog never carries that distinction alone.
+Fog alone looks like a broken chart, so **the end of prediction is stated in words**. A source's prediction ends where its data does: an online gate at the last sample CHS has published, known only when a full-span fetch came back short and its retries are spent ([scrubber](scrubber.md) §4.2), and a Canadian tide preview at its last sample. A constituent-backed model has no end. When the selection stops at that edge, the alert line's row under the strip becomes a notice instead of the alert control: an emoji and one sentence saying that Slackwater cannot predict beyond this point ([scrubber](scrubber.md) §12.6). The reader then knows the app is working and the data has run out. Bounded, provisional and final sources stay distinguishable in text (§9, [CHS data model](chs-data-model.md) §4); the fog never carries that distinction alone.
 
 ---
 
@@ -763,6 +770,9 @@ scrubber §18 holds the detail strip's own list. Fixing one should remove it her
   no view switch.
 - **No fog and no end-of-prediction notice** (§11, scrubber §12.6). The strip draws every sample
   at full strength to the edge of its data, and the alert line never changes into a notice.
+- **"Set" still reaches people** (§10, detail §8.6 and §10.1, list §6.2). The printed current
+  table's column, the Station details rows and provenance footers, and the spoken card reading
+  still say set; the documents say direction.
 - **Slack is an instant.** `slackCoreThresholdKn` is 0 and the kit returns no duration at a
   zero threshold. The go colour uses the one-second reading rule and a fixed-width stroke for
   each zero instant (`SlackWindow.swift`), as scrubber §13.2 describes. The maximum-detail sheet
