@@ -45,7 +45,7 @@ Three rules hold across every kind:
 | Canadian derived gate | Derived-gate detail | Waiting page for its reference port |
 | Station with no predictions | Unavailable page (§13) | — |
 
-Opening a Canadian station that needs a download moves its download to the front of the queue and clears an earlier failure. The page must replace itself with the real detail as soon as the data arrives, without the person navigating again. A refined model or a changed slack threshold rebuilds the open page while keeping the selected instant (scrubber §17, scenario 35).
+Opening a Canadian station that needs a download moves its download to the front of the queue and clears an earlier failure. The page must replace itself with the real detail as soon as the data arrives, without the person navigating again. A refined model or a changed slack threshold rebuilds the open page while keeping the selected instant (scrubber §17, scenario 38).
 
 Opening any page in this table except the unavailable page records the station in Recents (list §5.6).
 
@@ -231,7 +231,7 @@ The anchor is today's midnight when a page opens. It moves:
 | Kind | Rows |
 |---|---|
 | Tide | Highs and lows, each with its height |
-| Current | Slacks with no value; maximum flood and ebb with speed and set |
+| Current | Slacks with no value; maximum flood and ebb with speed and direction |
 | Online gate | As current |
 | Derived gate | Slacks only, with no value |
 
@@ -281,8 +281,8 @@ Daylight duration totals the elapsed time above the horizon between that day’s
 |---|---|---|
 | High | ↑ HIGH | Navy on high teal `#2DD4BF` |
 | Low | ↓ LOW | Navy on low amber `#FBBF24` |
-| Flood | Set arrow, set (compass point or bearing), FLOOD | Navy on flood `#4A9FD8` |
-| Ebb | Set arrow, set (compass point or bearing), EBB | Navy on ebb `#E8A33D` |
+| Flood | Direction arrow, direction (compass point or bearing), FLOOD | Navy on flood `#4A9FD8` |
+| Ebb | Direction arrow, direction (compass point or bearing), EBB | Navy on ebb `#E8A33D` |
 | Slack | Opposed arrows, SLACK | Navy on go `#88B868` |
 | Lunar eclipse | 🌘 ECLIPSE | Foam on umbra `#6B2A18` |
 | Solar eclipse | Sun, SOLAR ECLIPSE | Foam on umbra `#6B2A18` |
@@ -308,7 +308,7 @@ With Premium, the tap opens a sheet titled "Printable tables": a Week and Month 
 
 Weeks and months change on the detail, through the week-range bar (§9), not in the sheet.
 
-The page has a header with the place name (and the month and year on a month page), the region, the time zone abbreviation or both when daylight saving changes inside the span ("PST/PDT"), the units, the datum for a tide, the source by name with the station's ID ("NOAA 9449880", or the publisher the tide database names, such as "Kartverket ANX"; a Canadian place prints "CHS" alone, since the app holds no CHS station code; a derived gate prints "Estimated from <port> tides" with its reference port's name, since CHS publishes no current predictions for it and the slack times are Slackwater's estimate), and, for a current, the flood and ebb sets. The week page lists every schedule event, eclipses included, one line each under a day heading with sunrise and sunset: Time, Event, then Height for a tide, Speed and Set for a current, and nothing more for a derived gate. An eclipse row's time is its start, its Event reads "Lunar eclipse (peak 3:12 AM)" or "Solar eclipse (peak …)", and its value columns hold "—". An eclipse that starts on a week's last day and peaks after midnight still prints on that day. The month page has one row per day: High and Low for a tide; Slack, Max flood and Max ebb for a current; Slack for a derived gate; an eclipse is noted on its day's row. Same-direction current minima are listed as notes on the month row with their name, time, and speed, keeping them out of the maximum columns. A current month's rows print a size smaller than the rest of the page so a usual month fits one sheet, and a busy cell wraps between its times, never inside one, so the table stays within the page's width. An event between sunset and the next sunrise is shaded light grey-blue. The footer carries the station's share link (the same link the header's share button sends), the print date, and "Predictions are not observations. Not for navigation."
+The page has a header with the place name (and the month and year on a month page), the region, the time zone abbreviation or both when daylight saving changes inside the span ("PST/PDT"), the units, the datum for a tide, the source by name with the station's ID ("NOAA 9449880", or the publisher the tide database names, such as "Kartverket ANX"; a Canadian place prints "CHS" alone, since the app holds no CHS station code; a derived gate prints "Estimated from <port> tides" with its reference port's name, since CHS publishes no current predictions for it and the slack times are Slackwater's estimate), and, for a current, the flood and ebb directions. The week page lists every schedule event, eclipses included, one line each under a day heading with sunrise and sunset: Time, Event, then Height for a tide, Speed and Direction for a current, and nothing more for a derived gate. An eclipse row's time is its start, its Event reads "Lunar eclipse (peak 3:12 AM)" or "Solar eclipse (peak …)", and its value columns hold "—". An eclipse that starts on a week's last day and peaks after midnight still prints on that day. The month page has one row per day: High and Low for a tide; Slack, Max flood and Max ebb for a current; Slack for a derived gate; an eclipse is noted on its day's row. Same-direction current minima are listed as notes on the month row with their name, time, and speed, keeping them out of the maximum columns. A current month's rows print a size smaller than the rest of the page so a usual month fits one sheet, and a busy cell wraps between its times, never inside one, so the table stays within the page's width. An event between sunset and the next sunrise is shaded light grey-blue. The footer carries the station's share link (the same link the header's share button sends), the print date, and "Predictions are not observations. Not for navigation."
 
 The preview is the PDF itself, on Letter where the locale measures in US units and on A4 elsewhere, with 36-point margins. Share writes it to a file named "<place> – Week.pdf" or "<place> – Month.pdf" and opens the system share sheet, which offers Print, Save to Files, Mail and AirDrop. A preview, a printout and a saved file are the same pages. A month is built off the main thread, with a progress indicator in the preview until it is ready. The header's own share button is unchanged and still sends only the link (§15).
 
@@ -374,7 +374,7 @@ A disclosure, "Station details", collapsed by default and at least 44 units tall
 
 ## 11. Nearby
 
-A "Nearby" heading with the series filter shared with the list (list §5.2), then the six nearest stations in that series as regular station cards (list §6), with their reading, curve, or download state. A current card's reading is the water's full speed and its set from SlackwaterKit, the published flood or ebb bearing for the speed's sign on a station without cross-flow constants (list §6.2). Below each card are its kind and provider, and the distance with a 16-point compass direction from this station. Kinds show the series and provider, such as "Tide · NOAA", "Tide · JMA", "Current · NOAA", or "Current · CHS". A 220-unit map frames those stations with this station marked; tapping the map away from a pin opens the full map.
+A "Nearby" heading with the series filter shared with the list (list §5.2), then the six nearest stations in that series as regular station cards (list §6), with their reading, curve, or download state. A current card's reading is the water's full speed and its direction from SlackwaterKit, the published flood or ebb bearing for the speed's sign on a station without cross-flow constants (list §6.2). Below each card are its kind and provider, and the distance with a 16-point compass direction from this station. Kinds show the series and provider, such as "Tide · NOAA", "Tide · JMA", "Current · NOAA", or "Current · CHS". A 220-unit map frames those stations with this station marked; tapping the map away from a pin opens the full map.
 
 Older online-current downloads can contain only the station-axis component. When full-vector data is unavailable, the detail shows a labeled approximate axis speed for now; it does not infer a slack event or comfort window. The app refreshes the download when connectivity and the retry policy allow.
 
@@ -446,7 +446,7 @@ A station the catalog lists without predictions opens this page: the header with
 
 ## 14. Alerts
 
-On tide, current, and derived-gate pages, a quiet "Set an alert" line sits under the scrubber; a press held on the scrubber parks that moment and the line names it, and the line's tap opens the alert sheet (scrubber §6.5.1; alerts.md §7). The online gate, and a Canadian tide station still in preview, offer no alerts: no line, no press, and no VoiceOver "Set an alert" action.
+On tide, current, and derived-gate pages, a quiet "Set an alert" line sits under the scrubber; a press held on the scrubber parks that moment and the line names it, and the line's tap opens the alert sheet (scrubber §6.5.1; alerts.md §7). The online gate, and a Canadian tide station still in preview, offer no alerts: no line, no press, and no VoiceOver "Set an alert" action. When the selection stops at the end of a source's prediction, which only an online gate and a Canadian tide preview have, the line's row carries the end-of-prediction notice instead (scrubber §12.6).
 
 ## 15. Sharing a moment
 

@@ -409,7 +409,12 @@ by the scaffold between the strip card and its `links` slot, where `ChsDownloadN
 CHS station while its download runs. On a CHS tide station `alertOffer` is nil exactly while it
 is still a preview (§8), so the notice has the space while there is nothing to alert on and the
 line takes it the moment the station can alert. A CHS current gate on a provisional model can
-alert (§8), so there the notice and the line both show. An online gate has neither.
+alert (§8), so there the notice and the line both show. An online gate has neither, but its
+row still exists: it carries the end-of-prediction notice when the selection reaches the last
+sample CHS has published, once a full-span fetch has proved there is nothing beyond it
+(docs/scrubber.md §4.2, §12.6), as the preview's row does at its last sample.
+On a page with an alert line the notice would take the row over Rest, Pressed and Set alike, but
+no such page's source ends, so today the row only ever shows the notice where there is no line.
 
 The line lives in `ScrubDetailScaffold`, not in the detail views, so the four phone details draw
 it from one place. The scaffold also resolves the moments the station's rules are for inside the
@@ -421,6 +426,7 @@ alert is visible while scrubbing and a return from its Live Activity lands under
 | Rest | "Set an alert" — `bell`, `SN.foam` at 62 % | Opens the sheet on the centerline's offer, bound to its next occurrence, with the sentence field focused |
 | Pressed | "Set alert for low tide · Sat 14:32" — the resolved trigger's `alertEventName` and the parked moment in the station's zone | Opens the sheet on that moment |
 | Set | "Alert set · low tide · Sat 14:32", or "Alert set · every low tide" for a repeating rule — `bell.fill` in `SN.leaf` | Opens the sheet on the existing rule, whose Delete Alert removes it |
+| End | "🌫️ Slackwater can't predict beyond this point", while the selection sits at the end of the source's prediction, which only an online gate and a Canadian tide preview have (docs/scrubber.md §12.6) | Nothing; the row is a notice, and a press or the VoiceOver action resolved onto the end parks no moment |
 
 Pressed is the strip's own state: a long press parks a moment and the line names it until the
 strip moves off that moment, by scrub, fling, return-to-now or a shared link, when it drops back to
