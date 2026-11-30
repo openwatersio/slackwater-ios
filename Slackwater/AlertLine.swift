@@ -167,3 +167,21 @@ struct AlertLine: View {
         .accessibilityIdentifier("alert-line")
     }
 }
+
+/// What the alert line's row reads when the selection sits where a source's prediction ends
+/// (docs/scrubber.md §12.6). A notice, not a target: it takes no tap.
+struct EndOfPredictionNotice: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            // Decorative: VoiceOver reads only the sentence.
+            Text(verbatim: "🌫️").accessibilityHidden(true)
+            Text("Slackwater can't predict beyond this point",
+                 comment: "Replaces the line under the timeline when the selected time is the last moment the source's predictions cover. A fog emoji sits before it, outside the text.")
+        }
+        .font(.caption)
+        .foregroundStyle(SN.foam.opacity(0.62))
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("end-of-prediction")
+    }
+}
