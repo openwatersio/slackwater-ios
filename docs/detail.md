@@ -351,7 +351,7 @@ The footer starts with "Predictions — not for navigation" in small uppercase, 
 | Other tide (TICON-4, Kartverket, LINZ, DMI, Japan Coast Guard, Japan Meteorological Agency) | "<datum> chart datum. Harmonic constants from <publisher>." DMI and both Japanese agencies use their full source and editing notices. JMA also credits the TICON-4 gauge positions. The publisher comes from the station database's `source.name`. |
 | Canadian tide | "<datum> chart datum. Downloaded from CHS (IWLS), then fitted and computed on this device. These are not CHS-published predictions." |
 | Canadian tide, preview showing (§12.1.1) | "Official CHS tide predictions, downloaded to this device. Heights are above LLWLT chart datum." Station details' Prediction reads "Official CHS predictions". |
-| NOAA current | "NOAA harmonic current prediction. Flood direction N°T. Speeds use <unit>." |
+| NOAA current | "NOAA harmonic current prediction. Flood direction N°T. Speeds use <unit>." The unit is the word "knots" in the reader's language, translated as the unit's name on its own (Finnish "solmu", not the "solmua" that follows a number), or the symbol km/h or m/s. |
 | NOAA subordinate current | "NOAA subordinate station: <reference>'s slacks and maxima, corrected by published offsets. Flood direction N°T." The reference name is omitted when it is the station's own name. |
 | Canadian current | "Downloaded from CHS (IWLS), then fitted and computed on this device. These are not CHS-published predictions. Flood direction N°T." |
 | Derived gate | "Slackwater estimates <gate> slack times from high and low water at <port>, using a cruising rule of thumb. CHS does not publish current predictions for this pass." |

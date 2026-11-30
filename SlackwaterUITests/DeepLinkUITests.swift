@@ -17,17 +17,6 @@ final class DeepLinkUITests: ScreenshotTestCase {
     private let seattle = URL(string: "slackwater://station/noaa%2F9447130")!
     private let removedStation = URL(string: "slackwater://station/chs-north-galiano")!
 
-    /// `system.open` routes through SpringBoard, which asks before handing a
-    /// custom scheme to an app. Tap through it so the test measures the app and
-    /// not the confirmation. `if` rather than an assert: the prompt is a
-    /// SpringBoard policy, not ours, and it is not shown on every runtime.
-    private func openDeepLink(_ url: URL) {
-        XCUIDevice.shared.system.open(url)
-        let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-            .buttons["Open"].firstMatch
-        if confirm.appears(within: 5) { confirm.tap() }
-    }
-
     /// A cold launch: the app has to be gone, or the URL arrives at an already
     /// built view hierarchy and proves nothing about scene setup.
     private func primeThenTerminate(_ args: String...) -> XCUIApplication {

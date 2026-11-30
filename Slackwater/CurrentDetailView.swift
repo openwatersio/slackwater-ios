@@ -224,7 +224,7 @@ struct CurrentDetailView: View {
                     .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
                     .multilineTextAlignment(.center)
             } else {
-                Text("NOAA harmonic current prediction. Flood direction \(Int(record.floodDirection.rounded()))°T. Speeds use \(speedUnit == "kn" ? "knots" : speedUnitLabel(speedUnit)).")
+                Text("NOAA harmonic current prediction. Flood direction \(Int(record.floodDirection.rounded()))°T. Speeds use \(footerSpeedUnit(speedUnit)).")
                     .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
             }
         }
@@ -344,4 +344,14 @@ struct CurrentDetailView: View {
     NavigationStack {
         CurrentDetailView(record: CurrentStationRecord.all.first { $0.name == "Deception Pass (Narrows)" }!)
     }
+}
+
+/// The footer's speed unit: knots written out in the reader's language (#981),
+/// km/h and m/s as their symbols. Its own key, not `spokenUnit`'s: the spoken
+/// word follows a number, and some languages inflect it there (Finnish
+/// "2 solmua", where the footer needs "solmu").
+private func footerSpeedUnit(_ unit: String) -> String {
+    guard unit == "kn" else { return speedUnitLabel(unit) }
+    return String(localized: "current.footer.unit.kn", defaultValue: "knots",
+                  comment: "NOAA harmonic current footer: the nautical speed unit, written out. It stands alone after \"Speeds use\", not after a number, so use the form that reads as the unit's name.")
 }

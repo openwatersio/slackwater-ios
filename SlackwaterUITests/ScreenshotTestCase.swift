@@ -381,6 +381,18 @@ import notify
         XCTAssert(home, "return-to-now did not bring the strip home")
     }
 
+    /// `system.open` routes through SpringBoard, which asks before handing a
+    /// custom scheme to an app. Tap through it so the test measures the app and
+    /// not the confirmation. `if` rather than an assert: the prompt is a
+    /// SpringBoard policy, not ours, and it is not shown on every runtime. It
+    /// is in the simulator's language, whatever `-AppleLanguages` the app has.
+    func openDeepLink(_ url: URL) {
+        XCUIDevice.shared.system.open(url)
+        let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            .buttons["Open"].firstMatch
+        if confirm.appears(within: 5) { confirm.tap() }
+    }
+
     /// The standard preamble: launch with `args`, wait for the list. Tests
     /// whose first screen is not the list (the first-run tour, -openMap) and
     /// mid-test relaunches on an existing app stay inline.
