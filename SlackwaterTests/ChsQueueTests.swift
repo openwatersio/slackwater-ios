@@ -8,6 +8,24 @@ import Combine
 
 final class ChsQueueTests: XCTestCase {
     @MainActor
+    func testReconnectingClearsATransientOnlineFailureAndKeepsATerminalOne() async {
+        let online = CurrentValueSubject<Bool, Never>(false)
+        let service = ChsFitService(onlineChanges: online.eraseToAnyPublisher())
+        let due = appNow()
+        service.noteOnlineFailure("temporary", error: "lost signal", permanent: false, at: due)
+        service.noteOnlineFailure("terminal", error: "no predictions", permanent: true, at: due)
+        XCTAssertEqual(service.onlineStates["temporary"], .deferred(due.addingTimeInterval(ChsQueue.backoff(attempts: 1))))
+
+        let reconnected = expectation(description: "the deferred gate can retry")
+        let observation = service.$onlineStates.first { $0["temporary"] == .idle }
+            .sink { _ in reconnected.fulfill() }
+        defer { observation.cancel() }
+        online.send(true)
+        await fulfillment(of: [reconnected], timeout: 2)
+        XCTAssertEqual(service.onlineStates["terminal"], .failed("no predictions"))
+    }
+
+    @MainActor
     func testLocationUpdatesDoNotRememberAPermanentlyFailedAutomaticGate() throws {
         let markers = savedDownloadMarkers()
         let service = ChsFitService()

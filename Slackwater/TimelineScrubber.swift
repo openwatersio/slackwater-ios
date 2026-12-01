@@ -8,19 +8,6 @@ import UIKit
 
 // MARK: - The scroll host: native pan + momentum, magnet on settle
 
-/// Land on the target instead of riding an animated `setContentOffset` there.
-///
-/// Reduce Motion asks for it. `-uiTestQuiet` needs it: with UIKit's animations
-/// off the scroll view arrives in the same frame and never calls
-/// `scrollViewDidEndScrollingAnimation`, which is the callback that parks
-/// `scrubTime` on the stop and clears `magneting`. Left on the animated path,
-/// the first magnet after a scrub wedges the coordinator for the life of the
-/// detail — `magnet` returns early ever after, and every later scrub leaves
-/// the readout exactly where it was.
-@MainActor private var landsInstantly: Bool {
-    UIAccessibility.isReduceMotionEnabled || uiTestQuiet
-}
-
 /// The detail's selected moment, week, and schedule position when the iPhone Duo's hinge moved.
 /// Folding swaps the phone stack for the split view (or back) and SwiftUI
 /// rebuilds the detail with it, so the strip that comes back would open on
@@ -117,6 +104,10 @@ struct TimelineScrubber: UIViewRepresentable {
     var alertMoments: [AlertMoment] = []
     /// Sunrise and sunset are drawn, and so are stops (`TimelineData.stops`).
     var showsSun = true
+    var reduceMotion = false
+
+    // With UIKit animations disabled, a scroll completes without sending its animation-end callback.
+    private var landsInstantly: Bool { reduceMotion || uiTestQuiet }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -543,7 +534,7 @@ struct TimelineScrubber: UIViewRepresentable {
             let travel = abs(offset - from)
             // From off the new data there is nothing to ride through.
             let onData = from >= -0.5 && from <= maxOffset + 0.5
-            if !ride || landsInstantly || !onData || travel < 0.5
+            if !ride || parent.landsInstantly || !onData || travel < 0.5
                 || travel > CGFloat(Timeline.snapJumpHours) * Timeline.pph {
                 sv.contentOffset = CGPoint(x: offset, y: 0)
                 select(landing)
@@ -566,8 +557,9 @@ struct TimelineScrubber: UIViewRepresentable {
         /// exact opening state slides to now. Any other state (for example a
         /// picked week after an online timeline reload) centres without an
         /// intro. Reduce Motion likewise lands directly on now.
-        func centerIfNeeded(_ sv: UIScrollView, animated: Bool = !landsInstantly) {
+        func centerIfNeeded(_ sv: UIScrollView, animated: Bool = true) {
             guard !didInitialCenter, sv.bounds.width > 0 else { return }
+            let shouldAnimate = animated && !parent.landsInstantly
             defer { didInitialCenter = true }
             ScrubTrace.record("center", sv)
             seenJump = parent.jumpToken
@@ -577,7 +569,7 @@ struct TimelineScrubber: UIViewRepresentable {
                 let moment = fold.live ? parent.now : fold.time
                 if moment >= parent.data.start, moment <= parent.data.end {
                     laidOutWidth = sv.bounds.width
-                    if fold.closing || !animated {
+                    if fold.closing || !shouldAnimate {
                         sv.contentOffset = CGPoint(x: parent.data.x(moment) - sv.bounds.width / 2, y: 0)
                         Task { @MainActor [weak self] in self?.parent.scrubTime = moment }
                     } else {
@@ -604,7 +596,7 @@ struct TimelineScrubber: UIViewRepresentable {
             sv.contentOffset = CGPoint(x: isIntro ? startX : destinationX, y: 0)
             laidOutWidth = sv.bounds.width
             guard isIntro else { return }
-            guard animated else {
+            guard shouldAnimate else {
                 sv.contentOffset = CGPoint(x: destinationX, y: 0)
                 selectLater(destination)
                 return
@@ -888,7 +880,7 @@ struct TimelineScrubber: UIViewRepresentable {
                 return
             }
             // Reduce Motion: land on the stop directly, as a tap or a pill does.
-            if landsInstantly {
+            if parent.landsInstantly {
                 move(sv, to: target, ride: false)
                 return
             }
@@ -955,7 +947,7 @@ struct TimelineScrubStrip: View {
                          stationID: stationID,
                          foldPage: foldPage,
                          restingPills: restingPills, alertMoments: alertMoments,
-                         showsSun: showsSkyBodies)
+                         showsSun: showsSkyBodies, reduceMotion: reduceMotion)
             .frame(height: geo.height)
             // Stretched, not widened: the scroll view keeps its bounds, so the
             // centerline stays at the visible center while the drawing runs
