@@ -69,7 +69,7 @@ private struct FoldPageTestHarness: View {
                                             writes.append($0)
                                             if writes.count == 1 { published?.fulfill() }
                                         }))
-            let co = TimelineScrubber.Coordinator(strip)
+            let co = TimelineScrubber.Coordinator(strip, isReduceMotionEnabled: { false })
             defer { co.stopIntro() }
             let sv = TimelineScrubber.ScrubScrollView(frame: CGRect(x: 0, y: 0, width: 400, height: geo.height))
             sv.contentSize = CGSize(width: data.totalWidth, height: geo.height)
@@ -376,7 +376,7 @@ private struct FoldPageTestHarness: View {
                                             if $0 == moment { landed.fulfill() }
                                         }), stationID: "fh",
                                         foldPage: .init(anchor: data.anchor, showingSchedule: true))
-            let co = TimelineScrubber.Coordinator(strip)
+            let co = TimelineScrubber.Coordinator(strip, isReduceMotionEnabled: { false })
             defer { co.stopIntro() }
             let sv = TimelineScrubber.ScrubScrollView(frame: CGRect(x: 0, y: 0, width: 400, height: geo.height))
             sv.contentSize = CGSize(width: data.totalWidth, height: geo.height)
