@@ -769,8 +769,8 @@ scrubber §18 holds the detail strip's own list. Fixing one should remove it her
   commentary stops are Slack, Slack window, Slack window closes, Max flood and Max ebb (scrubber
   §10), which §4.2 keeps.
 - **No hodograph** (§10). A rotary station has only the major-axis strip, and the detail offers
-  no view switch. Neither app classes a station as rotary yet: the class waits on
-  openwatersio/slackwater-database#463.
+  no view switch. The bundle carries slackwater-database's class as `rotary` and
+  `CurrentStationRecord.isRotary` reads it, but nothing draws from it yet (#971).
 - **No fog and no end-of-prediction notice** (§11, scrubber §12.6). The strip draws every sample
   at full strength to the edge of its data, and the alert line never changes into a notice.
 - **"Set" still reaches people** (§10, detail §8.6 and §10.1, list §6.2). The printed current
