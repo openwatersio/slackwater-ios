@@ -104,10 +104,6 @@ struct TimelineScrubber: UIViewRepresentable {
     var alertMoments: [AlertMoment] = []
     /// Sunrise and sunset are drawn, and so are stops (`TimelineData.stops`).
     var showsSun = true
-    var reduceMotion = false
-
-    // With UIKit animations disabled, a scroll completes without sending its animation-end callback.
-    private var landsInstantly: Bool { reduceMotion || uiTestQuiet }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -269,6 +265,9 @@ struct TimelineScrubber: UIViewRepresentable {
 
     final class Coordinator: NSObject, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         var parent: TimelineScrubber
+        private let isReduceMotionEnabled: @MainActor () -> Bool
+        // With UIKit animations disabled, a scroll completes without sending its animation-end callback.
+        private var landsInstantly: Bool { isReduceMotionEnabled() || uiTestQuiet }
         var host: UIHostingController<TimelineCanvas>?
         var didInitialCenter = false
         var seenJump = 0
@@ -347,7 +346,11 @@ struct TimelineScrubber: UIViewRepresentable {
         }
         var canvasKey: CanvasKey?
 
-        init(_ parent: TimelineScrubber) { self.parent = parent }
+        init(_ parent: TimelineScrubber,
+             isReduceMotionEnabled: @escaping @MainActor () -> Bool = { UIAccessibility.isReduceMotionEnabled }) {
+            self.parent = parent
+            self.isReduceMotionEnabled = isReduceMotionEnabled
+        }
 
         /// Re-host the canvas only when what it draws has actually changed:
         /// new data, a new scale, or a pan that reached different tiles.
@@ -534,7 +537,7 @@ struct TimelineScrubber: UIViewRepresentable {
             let travel = abs(offset - from)
             // From off the new data there is nothing to ride through.
             let onData = from >= -0.5 && from <= maxOffset + 0.5
-            if !ride || parent.landsInstantly || !onData || travel < 0.5
+            if !ride || landsInstantly || !onData || travel < 0.5
                 || travel > CGFloat(Timeline.snapJumpHours) * Timeline.pph {
                 sv.contentOffset = CGPoint(x: offset, y: 0)
                 select(landing)
@@ -559,7 +562,7 @@ struct TimelineScrubber: UIViewRepresentable {
         /// intro. Reduce Motion likewise lands directly on now.
         func centerIfNeeded(_ sv: UIScrollView, animated: Bool = true) {
             guard !didInitialCenter, sv.bounds.width > 0 else { return }
-            let shouldAnimate = animated && !parent.landsInstantly
+            let shouldAnimate = animated && !landsInstantly
             defer { didInitialCenter = true }
             ScrubTrace.record("center", sv)
             seenJump = parent.jumpToken
@@ -880,7 +883,7 @@ struct TimelineScrubber: UIViewRepresentable {
                 return
             }
             // Reduce Motion: land on the stop directly, as a tap or a pill does.
-            if parent.landsInstantly {
+            if landsInstantly {
                 move(sv, to: target, ride: false)
                 return
             }
@@ -947,7 +950,7 @@ struct TimelineScrubStrip: View {
                          stationID: stationID,
                          foldPage: foldPage,
                          restingPills: restingPills, alertMoments: alertMoments,
-                         showsSun: showsSkyBodies, reduceMotion: reduceMotion)
+                         showsSun: showsSkyBodies)
             .frame(height: geo.height)
             // Stretched, not widened: the scroll view keeps its bounds, so the
             // centerline stays at the visible center while the drawing runs

@@ -203,7 +203,7 @@ import XCTest
         app.buttons["reading-card"].tap()
         let bound = app.staticTexts["Slack at Johnstone Strait - Central can differ from CHS's prediction by up to 35 min."]
         scrollIntoView(bound)
-        XCTAssertTrue(bound.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(bound.isHittable, app.debugDescription)
         snapshot("watch-provisional-offline")
     }
 
@@ -261,11 +261,12 @@ import XCTest
 
     private func scrollIntoView(_ element: XCUIElement) {
         for _ in 0..<6 {
-            let above = element.exists && element.frame.minY < 35
-            if element.exists, !above, element.frame.maxY < app.frame.maxY - 10 { return }
+            if element.exists && element.isHittable { return }
+            let above = element.exists && element.frame.midY < app.frame.midY
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: above ? 0.35 : 0.75))
                 .press(forDuration: 0.05, thenDragTo:
-                    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: above ? 0.65 : 0.35)))
+                    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: above ? 0.65 : 0.35)),
+                       withVelocity: .slow, thenHoldForDuration: 0.5)
         }
     }
 

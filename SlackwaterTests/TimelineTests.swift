@@ -130,16 +130,18 @@ private struct FoldPageTestHarness: View {
     func testInstantOpeningSurvivesUpdatesBeforeItsSelectionPublishes() async throws {
         let now = Date(timeIntervalSince1970: 1788868800)
         let data = TimelineData.build(tide: friday, current: nil, now: now, anchor: dayLocal(now, friday.tz))
+        let start = Timeline.introStart(for: now)
         for resized in [false, true] {
-            let sel = Selection(now.addingTimeInterval(-7200))
-            let m = mountedStrip(data, sel, now: now)
+            let sel = Selection(start)
+            let m = mountedStrip(data, sel, now: now, opening: true, isReduceMotionEnabled: { true })
             defer { m.window.isHidden = true }
+            XCTAssertEqual(m.sv.contentOffset.x + m.sv.bounds.width / 2, data.x(now), accuracy: 0.5)
             if resized {
                 m.sv.frame.size.width = 504
                 m.co.layoutDidRun(m.sv)
             }
             m.strip(0).updateUIView(m.sv, coordinator: m.co)
-            XCTAssertEqual(sel.time, now.addingTimeInterval(-7200), "layout and view updates defer the binding write")
+            XCTAssertEqual(sel.time, start, "layout and view updates defer the binding write")
             try await settle(m.co)
             XCTAssertEqual(sel.time, now, "an intervening update must not cancel the opening's deferred selection")
             XCTAssertEqual(data.time(atX: m.sv.contentOffset.x + m.sv.bounds.width / 2).timeIntervalSince(now),
@@ -1014,7 +1016,8 @@ private struct FoldPageTestHarness: View {
 
     /// In a window, so its animated scrolls run.
     private func mountedStrip(_ data: TimelineData, _ sel: Selection, now: Date,
-                              gate: ScrollGate? = nil, opening: Bool = false, reduceMotion: Bool = false, pills: [CGRect] = [],
+                              gate: ScrollGate? = nil, opening: Bool = false, pills: [CGRect] = [],
+                              isReduceMotionEnabled: @escaping @MainActor () -> Bool = { false },
                               alerts: AlertHost? = nil, onPickDate: @escaping () -> Void = {},
                               scrollView: (CGRect) -> UIScrollView = { TimelineScrubber.ScrubScrollView(frame: $0) })
         -> (window: UIWindow, sv: UIScrollView, co: TimelineScrubber.Coordinator, strip: (Int) -> TimelineScrubber) {
@@ -1025,9 +1028,9 @@ private struct FoldPageTestHarness: View {
                              jumpToken: token, scrollGate: gate, onPickDate: onPickDate,
                              onLongPress: alerts.flatMap { host in host.offered ? { host.presses += 1 } : nil },
                              onAlertAction: alerts.flatMap { host in host.offered ? { host.actions += 1 } : nil },
-                             restingPills: pills, reduceMotion: reduceMotion)
+                             restingPills: pills)
         }
-        let co = TimelineScrubber.Coordinator(strip(0))
+        let co = TimelineScrubber.Coordinator(strip(0), isReduceMotionEnabled: isReduceMotionEnabled)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: geo.height))
         let sv = scrollView(window.bounds)
         sv.contentSize = CGSize(width: data.totalWidth, height: geo.height)
@@ -1051,7 +1054,9 @@ private struct FoldPageTestHarness: View {
             stop > now.addingTimeInterval(12 * 3600) && data.magnetTarget(nearX: data.x(stop) + 2) == stop
         })
         let sel = Selection(now)
-        let m = mountedStrip(data, sel, now: now, reduceMotion: true)
+        var reduceMotion = false
+        let m = mountedStrip(data, sel, now: now, isReduceMotionEnabled: { reduceMotion })
+        reduceMotion = true
         defer { m.window.isHidden = true }
 
         // Inside the magnet's reach, but far enough away to require movement on lift.
