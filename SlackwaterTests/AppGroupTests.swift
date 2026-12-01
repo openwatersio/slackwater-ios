@@ -69,9 +69,14 @@ final class AppGroupTests: XCTestCase {
     }
 
     func testChsModelsDirLivesInSharedContainer() {
-        XCTAssert(ChsModelStore.dir.path.hasSuffix("ChsModels"))
-        XCTAssertEqual(ChsModelStore.dir.deletingLastPathComponent().path,
-                       AppGroup.container.path)
+        XCTAssertEqual(ChsModelStore.sharedDirectory,
+                       AppGroup.container.appendingPathComponent("ChsModels", isDirectory: true))
+        #if DEBUG
+        XCTAssertEqual(ChsModelStore.dir.deletingLastPathComponent().standardizedFileURL,
+                       FileManager.default.temporaryDirectory.standardizedFileURL)
+        #else
+        XCTAssertEqual(ChsModelStore.dir, ChsModelStore.sharedDirectory)
+        #endif
     }
 
     /// B2: `AppGroup.defaults` used to migrate as a side effect of the FIRST
