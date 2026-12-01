@@ -1,7 +1,7 @@
 name: CI
 run-name: "${{ github.event_name == 'pull_request' && format('CI · PR #{0}', github.event.number) || format('CI · {0}', github.sha) }}"
 
-# Required checks is the protected-branch gate and accepts the app lane's docs-only skip.
+# Required checks is the protected-branch gate. The changes job selects the data, app and watch checks it requires.
 
 on:
   pull_request:
@@ -211,7 +211,7 @@ jobs:
       # The studio job asserts the same version, so an image that moves to
       # another Xcode fails here instead of quietly testing a different SDK.
       - name: Check the Xcode version
-        run: |
+        run: &check-hosted-xcode |
           actual=$(xcodebuild -version | head -1)
           # Major.minor, then optionally a dot and a patch number.
           pin=${CI_XCODE_VERSION//./\\.}
@@ -315,9 +315,8 @@ jobs:
       # every failure in one run rather than the first one and then wait again.
       fail-fast: false
       matrix:
-        # Pull requests get the fast iPhone run. A push to main runs --full on
-        # both devices instead: Nightly releases whatever main holds without
-        # re-running the suite, so this is where the iPad leg reports.
+        # App PRs get the fast iPhone run. Main app validation runs --full on both
+        # devices so Nightly can archive a commit with passing iPad results.
         device: ${{ fromJSON(github.event_name == 'push' && '["iPhone 17", "iPad Pro 11-inch (M5)"]' || '["iPhone 17"]') }}
         shard:
           - name: offline
@@ -549,8 +548,7 @@ jobs:
       # One device failing must not cancel the other's results.
       fail-fast: false
       matrix:
-        # Pull requests run the fast suite on the iPhone; a push to main runs
-        # --full on both, as the hosted app job does and for the same reason.
+        # Use the hosted app matrix here too. App PRs run the fast iPhone suite and full main validation uses both devices.
         device: ${{ fromJSON(github.event_name == 'push' && '["iPhone", "iPad"]' || '["iPhone"]') }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -602,9 +600,7 @@ jobs:
           done
           exit "$stale"
 
-      # The checks that ride on the hosted build job. The iPhone job runs on
-      # every trusted event, so they still gate every PR and every push; the
-      # iPad job would only run them twice.
+      # Run the hosted build job's tooling checks once when Studio tests the app.
       - name: Test runner modes
         if: matrix.device == 'iPhone'
         run: |
@@ -811,6 +807,8 @@ jobs:
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Check the Xcode version
+        run: *check-hosted-xcode
       - uses: actions/cache@v6.1.0
         with:
           path: build/SourcePackages
@@ -828,6 +826,9 @@ jobs:
             -parallel-testing-enabled NO -collect-test-diagnostics never -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 360 -derivedDataPath build/DerivedData \
             -clonedSourcePackagesDirPath build/SourcePackages -resultBundlePath build/watch.xcresult | tail -40
+          xcrun xcresulttool get test-results summary --path build/watch.xcresult \
+            | jq -ers 'first | select(.passedTests > 0) | "Watch UI tests — \(.passedTests) passed, \(.failedTests) failed, \(.skippedTests) skipped."' \
+            >> "$GITHUB_STEP_SUMMARY" || { echo "::error::No passing watch tests in the result bundle"; exit 1; }
       - name: Upload watch results on failure
         if: failure()
         uses: actions/upload-artifact@v7.0.2

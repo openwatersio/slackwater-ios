@@ -6,10 +6,22 @@ class CIChangesTest < Minitest::Test
   def test_pull_request_checks
     cases = {
       %w[docs/appstore-listing.json]                          => %w[false docs false 1],
-      %w[THIRD-PARTY-NOTICES.md]                              => %w[false full false 1],
+      %w[THIRD-PARTY-NOTICES.md]                              => %w[true full false 1],
+      %w[THIRD-PARTY-NOTICES.md tools/rotary-ratio.mjs]          => %w[true full false 1],
+      %w[THIRD-PARTY-NOTICES.md SlackwaterWatchUITests/WatchUITests.swift] => %w[true full true 1],
+      %w[README.md]                                             => %w[false full false 1],
       %w[docs/current-charts.md tools/rotary-ratio.mjs]         => %w[false report false 1],
+      %w[README.md tools/rotary-ratio.mjs]                     => %w[true full false 1],
       %w[tools/gen-noaa-currents.mjs tools/rotary-ratio.test.mjs] => %w[true full false 1],
       %w[SlackwaterUITests/SettingsLayoutTests.swift]           => %w[true full false 0],
+      %w[Slackwater/StationListView.swift]                      => %w[true full false 0],
+      %w[Slackwater/PremiumFeature.swift]                       => %w[true full false 0],
+      %w[Slackwater/Palette.swift]                              => %w[true full true 0],
+      %w[Slackwater/SettingsView.swift]                         => %w[true full false 0],
+      %w[Slackwater/SettingsPlatform.swift]                     => %w[true full false 0],
+      %w[Slackwater/CalendarStationsView.swift]                 => %w[true full false 1],
+      %w[SlackwaterUITests/CalendarSettingsTests.swift]         => %w[true full false 1],
+      %w[Slackwater/PremiumView.swift]                          => %w[true full false 1],
       %w[Slackwater/SlackWindowPreview.swift]                   => %w[true full false 0],
       %w[Slackwater/AboutView.swift]                            => %w[true full false 0],
       %w[Slackwater/Localizable.xcstrings]                      => %w[true full true 0],
@@ -21,6 +33,7 @@ class CIChangesTest < Minitest::Test
       %w[Slackwater/Assets.xcassets/Icon.imageset/icon.png]     => %w[true full true 1],
       %w[Slackwater/Assets.xcassets-other/Contents.json]        => %w[true full false 1],
       %w[SlackwaterWatchUITests/WatchUITests.swift docs/detail.md] => %w[false full true 1],
+      %w[SlackwaterWatchUITests/NewTests.swift]                 => %w[true full true 1],
       %w[SlackwaterWatch/PlaceDetail.swift]                     => %w[true full true 1],
       %w[SlackwaterWatchWidgets/ComplicationViews.swift]         => %w[true full true 1],
       %w[.github/workflows/ci.yml]                              => %w[true full true 0],
@@ -40,6 +53,7 @@ class CIChangesTest < Minitest::Test
       result = CIChanges.classify([path], "push")
       assert_equal %w[true full 0], result.values_at(:app, :data, :settings_smoke)
     end
+    assert_equal "true", CIChanges.classify(["THIRD-PARTY-NOTICES.md"], "push")[:app]
     assert_equal "docs", CIChanges.classify(["docs/current-charts.md"], "push")[:data]
   end
 
@@ -79,6 +93,26 @@ class CIChangesTest < Minitest::Test
       paths = CIChanges.changed_paths("pull_request", nil)
       assert_equal %w[Slackwater/AppGroup.swift docs/App.md], paths.sort
       assert_equal %w[true true], CIChanges.classify(paths, "pull_request").values_at(:app, :watch)
+    end
+  end
+
+  def test_git_path_encodings
+    in_repo do
+      git("commit", "--allow-empty", "-qm", "base")
+      blob = git("hash-object", "-w", File::NULL)
+      name = "Slackwater/Écran/été.png"
+      # Stage paths directly so the local filesystem cannot normalize or reject their bytes.
+      git("update-index", "--add", "--cacheinfo", "100644", blob, name)
+      git("commit", "-qm", "Unicode resource")
+      paths = CIChanges.changed_paths("pull_request", nil)
+      assert_equal [name], paths
+      CIChanges.stub(:watch_members, { "Slackwater/Écran" => ["SlackwaterWatch/copy-resources"] }) do
+        assert_equal "true", CIChanges.classify(paths, "pull_request")[:watch]
+      end
+
+      git("update-index", "--add", "--cacheinfo", "100644", blob, "docs/invalid-\xFF.md".b)
+      git("commit", "-qm", "non-UTF-8 filename")
+      assert_equal CIChanges::FULL, CIChanges.classify(CIChanges.changed_paths("pull_request", nil), "pull_request")
     end
   end
 

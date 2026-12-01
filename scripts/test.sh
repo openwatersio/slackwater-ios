@@ -20,6 +20,32 @@ case $#:${1:-} in
   *) print -u2 "usage: $0 [--full|--unit|--live]"; exit 2 ;;
 esac
 
+# The hosted catch-all supplies only skips so new tests automatically run there.
+only=()
+typeset -aU skip=()
+[[ -n ${SLACKWATER_ONLY:-} ]] && only=("${(@s/,/)SLACKWATER_ONLY}")
+[[ -n ${SLACKWATER_SKIP:-} ]] && skip=("${(@s/,/)SLACKWATER_SKIP}")
+# Every offline plan includes the station-wide direction sweep. Changes to the
+# prediction engine or its Swift callers can invalidate it even with unchanged bundles.
+case $MODE in
+  fast|full) skip+=(SlackwaterUITests/LiveFetchTests) ;;
+  unit) only+=(SlackwaterTests) ;;
+  live) only+=(SlackwaterUITests/LiveFetchTests) ;;
+esac
+if [[ $MODE == fast && ${SLACKWATER_SETTINGS_SMOKE:-} == 1 ]]; then
+  for lang in French Spanish Japanese German Portuguese Dutch Norwegian Danish Finnish Italian EuropeanPortuguese Swedish; do
+    skip+=("SlackwaterUITests/SettingsLayoutTests/testSettingsIn$lang")
+  done
+fi
+if (( ${#only} )); then
+  # xcodebuild gives an explicit only selector precedence over an identical skip.
+  only=("${(@)only:|skip}")
+  (( ${#only} )) || { print -u2 "Every requested test was excluded"; exit 2; }
+fi
+selection=()
+for t in "${only[@]}"; do selection+=("-only-testing:$t"); done
+for t in "${skip[@]}"; do selection+=("-skip-testing:$t"); done
+
 # Live access is opt-in per invocation. Do not let a parent shell turn an
 # offline run live, including through the retired full-mode switch.
 unset TEST_RUNNER_SLACKWATER_LIVE SLACKWATER_LIVE
@@ -166,25 +192,6 @@ for sim in "${sims[@]}"; do
   fi
 done
 
-# testHybridDirectionHasFullCoverageAndMatchesBaseline sweeps every bundled tide
-# station 20 times, most of the unit target's time, and every offline plan runs it: an
-# engine pin bump or a change to MapPinState.swift or TideStation.swift breaks
-# it as surely as a bundle change does, and the UI tests dwarf its seconds.
-# -skip-testing rather than an env gate: the TEST_RUNNER_ route below reaches
-# the UI-test runner process only, never the app process that hosts the unit
-# bundle.
-selection=()
-case $MODE in
-  fast) selection=(-skip-testing:SlackwaterUITests/LiveFetchTests) ;;
-  full) selection=(-skip-testing:SlackwaterUITests/LiveFetchTests) ;;
-  unit) selection=(-only-testing:SlackwaterTests) ;;
-  live) selection=(-only-testing:SlackwaterUITests/LiveFetchTests) ;;
-esac
-if [[ $MODE == fast && ${SLACKWATER_SETTINGS_SMOKE:-} == 1 ]]; then
-  for lang in French Spanish Japanese German Portuguese Dutch Norwegian Danish Finnish Italian EuropeanPortuguese Swedish; do
-    selection+=("-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsIn$lang")
-  done
-fi
 # Never, because "on-failure" is not what it says. xcodebuild runs
 # `simctl diagnose` on EVERY run and discards the result on success, and on
 # this Mac the `log collect` inside the clone hangs until diagnose's own
@@ -198,16 +205,6 @@ fi
 # under `never` left an .mp4 and the hierarchy .txt in an 11 MB bundle, 60 s
 # end to end. Only the sysdiagnose-style simctl_diagnostics directory is gone.
 diagnostics=never
-
-# One shard's share of the suite, comma-separated. CI's matrix sets exactly one
-# of these per shard (.github/workflows/ci.yml); a local run sets neither and
-# gets the lot.
-#
-# SLACKWATER_SKIP is what makes the split safe to leave alone: the last shard
-# names no tests of its own, it skips the other five, so a class added later
-# runs there rather than running nowhere and reporting green.
-[[ -n "${SLACKWATER_ONLY:-}" ]] && for t in "${(@s/,/)SLACKWATER_ONLY}"; do selection+=("-only-testing:$t"); done
-[[ -n "${SLACKWATER_SKIP:-}" ]] && for t in "${(@s/,/)SLACKWATER_SKIP}"; do selection+=("-skip-testing:$t"); done
 
 # A run is only evidence if the source held still for it. This Mac carries a
 # dozen worktrees and several agent sessions, and a second session editing a

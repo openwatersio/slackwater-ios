@@ -113,10 +113,30 @@ assert_lacks "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsIn
 SLACKWATER_SETTINGS_SMOKE=1 SLACKWATER_ONLY='A/B' SLACKWATER_SKIP='C/D' run_mode
 assert_has "-only-testing:A/B -skip-testing:C/D"
 assert_lacks "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsInKorean"
-assert_lacks "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsInEnglish"
+assert_lacks "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testWidgetsAndAboutAreInSettings"
 for lang in French Spanish Japanese German Portuguese Dutch Norwegian Danish Finnish Italian EuropeanPortuguese Swedish; do
   assert_has "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsIn$lang"
 done
+
+french=SlackwaterUITests/SettingsLayoutTests/testSettingsInFrench
+korean=SlackwaterUITests/SettingsLayoutTests/testSettingsInKorean
+SLACKWATER_SETTINGS_SMOKE=1 SLACKWATER_ONLY="$french,$korean" run_mode
+assert_has "-only-testing:$korean"
+assert_lacks "-only-testing:$french"
+assert_has "-skip-testing:$french"
+
+if SLACKWATER_SETTINGS_SMOKE=1 SLACKWATER_ONLY="$french" run_mode 2>"$scratch/excluded"; then
+  print -u2 -- "a fully excluded explicit selection ran the suite"
+  exit 1
+fi
+grep -Fq "Every requested test was excluded" "$scratch/excluded"
+assert_lacks "xcodebuild test"
+
+# A skip-only catch-all still admits new tests.
+SLACKWATER_SETTINGS_SMOKE=1 SLACKWATER_SKIP='A/B' run_mode
+assert_has "-skip-testing:A/B"
+assert_has "-skip-testing:$french"
+assert_lacks "-only-testing:"
 
 SLACKWATER_SETTINGS_SMOKE=1 run_mode --full
 assert_lacks "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsIn"

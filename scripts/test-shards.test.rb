@@ -144,7 +144,7 @@ end
 raise "the workflow must pin CI_XCODE_VERSION as major.minor" unless workflow.dig("env", "CI_XCODE_VERSION").to_s.match?(/\A\d+\.\d+\z/)
 xcode_cases = { "Xcode 27.1" => true, "Xcode 27.1.1" => true, "Xcode 27.1.12" => true, "Xcode 27.10" => false,
                 "Xcode 27.2" => false, "Xcode 27.1beta" => false, "Xcode 27.1." => false, "Xcode 2701" => false, "Xcode 27.1.1 " => false }
-[["studio", studio], ["build", jobs.fetch("build")]].each do |label, job|
+[["studio", studio], ["build", jobs.fetch("build")], ["watch", jobs.fetch("watch")]].each do |label, job|
   xcode_check = job.fetch("steps")[1].fetch("run", "")
   raise "#{label} must check xcodebuild -version right after checkout" unless job.fetch("steps")[0].fetch("uses", "").start_with?("actions/checkout@") && xcode_check.include?("xcodebuild -version") && xcode_check.include?("CI_XCODE_VERSION")
   # Run the step as a macOS run step does (bash -e), against a stand-in xcodebuild.
