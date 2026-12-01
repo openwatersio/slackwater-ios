@@ -49,14 +49,13 @@ module CIChanges
   def self.classify(paths, event)
     return FULL if paths.empty?
 
-    non_docs = paths.reject { |p| p.start_with?("docs/") }
-    # ChartPackTests compares the repository's third-party notices with the app's attribution.
-    app_inputs = non_docs - ROOT_DOCS
-    root_inputs = app_inputs.reject { |p| p.include?("/") }
+    # THIRD-PARTY-NOTICES.md is an input to the phone and data attribution tests.
+    inputs = paths.reject { |p| p.start_with?("docs/") || ROOT_DOCS.include?(p) }
+    root_inputs = inputs.reject { |p| p.include?("/") }
     return FULL unless (root_inputs - %w[Slackwater.storekit THIRD-PARTY-NOTICES.md]).empty?
 
     pr = event == "pull_request"
-    report_only = pr && !non_docs.empty? && (non_docs - REPORT).empty?
+    report_only = pr && !inputs.empty? && (inputs - REPORT).empty?
     routing = paths.any? { |p| p.start_with?("Slackwater.xcodeproj/") } ||
       !(paths & %w[.github/workflows/ci.yml scripts/ci-changes.rb]).empty?
     # Xcode's project file permits trailing commas. Its file groups carry relative
@@ -64,23 +63,23 @@ module CIChanges
     members = watch_members(YAML.safe_load(File.read(PROJECT)).fetch("files"))
     raise KeyError, "missing watch target memberships" if members.empty?
     # ProjectTests on the phone catches watch test files missing from the test bundle.
-    watch_tests_only = pr && app_inputs.all? do |p|
+    watch_tests_only = pr && inputs.all? do |p|
       p.start_with?("SlackwaterWatchUITests/") && members.fetch(p, []).include?("SlackwaterWatchUITests/compile-sources")
     end
-    watch = routing || paths.any? do |p|
+    watch = routing || inputs.any? do |p|
       p.start_with?(*WATCH_TARGETS) || members.each_key.any? { |m| p == m || p.start_with?(m + "/") }
     end
     settings = routing || !(paths & SETTINGS_WALK).empty? || paths.any? do |p|
       p.end_with?(".xcstrings") || p.start_with?("scripts/localization", "TestPlans/") || p == "scripts/test.sh"
     end
-    data = if non_docs.empty?
+    data = if inputs.empty?
              "docs"
            elsif report_only
              "report"
            else
              "full"
            end
-    { app: (!app_inputs.empty? && !report_only && !watch_tests_only).to_s,
+    { app: (!inputs.empty? && !report_only && !watch_tests_only).to_s,
       data: data, watch: watch.to_s, settings_smoke: pr && !settings ? "1" : "0" }
   end
 end
