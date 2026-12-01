@@ -1007,4 +1007,26 @@ final class DetailAndScrubTests: ScreenshotTestCase {
         }
         save(app, "report-menu.png")
     }
+
+    /// A NOAA harmonic current's footer names its speed unit in the reader's
+    /// language: German read "Geschwindigkeiten in knots." (#981). Finnish
+    /// needs the unit's own name, "solmu", not the "solmua" that follows a
+    /// number. A deep link opens the station, since the search button's label
+    /// is translated too.
+    func testHarmonicCurrentFooterTranslatesKnots() throws {
+        let footers = [
+            ("de", "Harmonische NOAA-Strömungsvorhersage. Flutstromrichtung 102°T. Geschwindigkeiten in Knoten."),
+            ("fi", "NOAA:n harmoninen virtausennuste. Nousuvirtauksen suunta 102°T. Nopeuksien yksikkö on solmu.")
+        ]
+        for (language, sentence) in footers {
+            let app = launch("-locDenied", "-AppleLanguages", "(\(language))", "-AppleLocale", language)
+            openDeepLink(URL(string: "slackwater://station/current%3Anoaa%2FPUG1701")!)
+            XCTAssert(app.buttons["detail-back"].firstMatch.appears(within: 20),
+                      "\(language): the deep link did not open a detail")
+            XCTAssert(app.staticTexts["Deception Pass (Narrows)"].firstMatch.appears(within: 5),
+                      "\(language): the deep link opened a detail, but not Deception Pass (Narrows)")
+            scrollTo(app.staticTexts[sentence].firstMatch, in: app)
+            save(app, "current-footer-\(language).png")
+        }
+    }
 }
