@@ -55,13 +55,16 @@ import SlackwaterKit
     }
 
     private static let harmonics = [["name": "M2", "amplitude": 1, "phase": 0] as [String: Any]]
+    // Keep the first harmonic unreferenced so a subordinate cannot mask a missing constituent check.
     private static let tideRows = [
+        row("standalone-tide", ["chartDatum": "MLLW", "datumOffset": 0, "constituents": harmonics]),
         row("tide", ["chartDatum": "MLLW", "datumOffset": 0, "constituents": harmonics]),
         row("sub-tide", ["chartDatum": "MLLW", "datumOffset": 0, "constituents": [], "reference": "tide",
                          "offsets": ["time": ["high": 0, "low": 0],
                                      "height": ["type": "ratio", "high": 1, "low": 1]]])
     ]
     private static let currentRows = [
+        row("standalone-current", ["floodDirection": 0, "ebbDirection": 180, "meanFlow": 0, "constituents": harmonics]),
         row("current", ["floodDirection": 0, "ebbDirection": 180, "meanFlow": 0,
                         "constituents": harmonics, "tideReference": "tide"]),
         row("sub-current", ["floodDirection": 0, "ebbDirection": 180, "meanFlow": 0,
