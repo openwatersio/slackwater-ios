@@ -126,7 +126,7 @@ Local test runs share this Mac with other worktrees and sessions, and, when CI t
 - **The first `xcodebuild` in a new worktree can hang silently.** SwiftPM downloads MapLibre's xcframework and reads github.com credentials from the login keychain, which raises a macOS permission dialog that a detached shell has nowhere to show. `sample <xcodebuild pid>` shows `SecItemCopyMatching` under `BinaryArtifactsManager.download`. Don't wait it out: hand the command to the human to run in their own terminal and choose Always Allow. Seeding `build/SourcePackages` from a sibling worktree doesn't avoid it, because `workspace-state.json` records absolute paths.
 - **One package path per worktree.** Pointing `-clonedSourcePackagesDirPath` at another checkout's `build/SourcePackages` and back re-copies MapLibre's headers, and the next build fails with "MLNShapeSource.h has been modified since the module file … was built", which is not a code error. Delete that worktree's DerivedData after confirming its `info.plist` `WorkspacePath` names the worktree.
 
-- **Screenshots land in the worktree's `build/shots/`.** Set `SHOT_DIR` to override the test script's destination. A bare `xcodebuild` uses `/tmp` unless you set `TEST_RUNNER_M1_SHOT_DIR`. For anything visual, open the screenshot.
+- **`scripts/test.sh` writes screenshots to the worktree’s `build/shots/`.** Set `SHOT_DIR` to override the test script's destination. A bare `xcodebuild` uses `/tmp` unless you set `TEST_RUNNER_M1_SHOT_DIR`. For anything visual, open the screenshot.
 - **Read the result bundle, not just the exit code** — `build/results-$MODE-$sim.xcresult`. A run killed by contention reports "Test crashed with signal kill" with zero assertion failures; a bundle with no `Info.plist` means the run died mid-write.
 - **A `scripts/test.sh --live` smoke that fails under load may pass alone.** Routine suites are offline; re-run the live selection before blaming your change.
 - **"Timed out trying to boot simulator after waiting 60.00s" is a stale simulator viewer, not your code.** `killall DeviceHub 2>/dev/null || killall Simulator` clears it and is safe while headless tests run — the app is only a viewer.
@@ -177,7 +177,7 @@ The JSON files in `Slackwater/Resources/` are generated artifacts, not source; [
 cd tools && npm run build:data
 ```
 
-The generators run as a chain — CHS stations, then tides, then NOAA currents, then CHS gates — and each reads the one before it, so a change anywhere means regenerating all of them and committing every changed artifact together. CI regenerates every generator's output, including `stations.tcdb` and `currents.tcdb`, and fails if the committed copies differ.
+The generators run as a chain — CHS stations, then tides, then NOAA currents, then CHS gates — and each reads the one before it, so a change anywhere means regenerating all of them and committing every changed artifact together. Full data validation regenerates every generator's output, including `stations.tcdb` and `currents.tcdb`, and fails if the committed copies differ.
 
 Because the diff is one enormous line of JSON, say in the PR description what the counts went from and to. Nothing checks what the diff _means_, so read it: dropping a tide station can silently unpair the current stations that referenced it.
 
@@ -237,7 +237,7 @@ The `CI_STUDIO` repository variable is the off switch. The Studio takes the lane
 | --------------- | ------------- | ------------------------------------------------------------- |
 | What changed    | GitHub-hosted | Compares both sides of the tested Git diff and selects the phone, watch, data and Settings checks                     |
 | Route the app lane | GitHub-hosted | Picks the Studio or the hosted path from the trust rule and `CI_STUDIO` |
-| Data generators | GitHub-hosted | Regenerates the bundles, checks committed copies, and runs CI/release tooling checks |
+| Data generators | GitHub-hosted | Checks CI and release tools. Full data runs also regenerate and compare the committed bundles. Report-only PRs run the rotary tests. |
 | TestFlight intake | GitHub-hosted | Tests and type-checks the TestFlight feedback service (`services/testflight-feedback`) |
 | Lockfile        | GitHub-hosted | Checks that each `package-lock.json` regenerates unchanged and resolves only from the npm registry |
 | App tests · iPhone (Studio), App tests · iPad (Studio) | Mac Studio | One job per device that builds for testing and runs `scripts/test.sh` on the same machine: iPhone only for PRs; `--full` on iPhone and iPad for pushes to `main`. The iPhone job also runs the runner-script and nightly release fixtures, the localization check, and the fitting validator tests |
@@ -257,7 +257,7 @@ Closing or merging a PR cancels its unfinished CI runs for the closing head comm
 
 Nightly searches main CI runs newest first, following API pagination. It selects the latest completed success in the triggering commit's history in which either the hosted build and all twelve iPhone/iPad app jobs, or both Studio device jobs, succeeded in full, whatever else succeeded beside them; part of one set and part of the other never qualify. It skips commits without the native Xcode project and skips pending, failed, cancelled, and docs-only runs. The release checks out that immutable SHA and revalidates its CI before archiving. If no run qualifies, or the selected commit is already released, Nightly skips the release. Test summary artifacts are retained for every attempt, failure artifacts include raw logs and result bundles, and the shared build upload remains available for seven days.
 
-Every generator reads local files only, so CI regenerates all of them with `npm run build:data`.
+Full data validation regenerates the bundles from local inputs with `npm run build:data`.
 
 ### Reading a CI failure
 

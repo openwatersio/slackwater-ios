@@ -818,16 +818,16 @@ jobs:
         id: devices
         timeout-minutes: 10
         run: |
+          set -o pipefail
           # The hosted image can boot a 27.0 watch that Xcode does not offer to this scheme.
           watch=$(xcrun simctl list devices available -j | jq -er '
-            .devices["com.apple.CoreSimulator.SimRuntime.watchOS-27-2"][]
-            | select(.name == "Apple Watch Series 12 (46mm)") | .udid')
+            [.devices["com.apple.CoreSimulator.SimRuntime.watchOS-27-2"][]?
+             | select(.name == "Apple Watch Series 12 (46mm)") | .udid]
+            | if length == 1 then first else error("Expected one 46mm Series 12 on watchOS 27.2, found \(length)") end')
           # XCTest timed out connecting to the companion while only the watch was booted.
           phone=$(xcrun simctl list pairs -j | jq -er --arg watch "$watch" '
-            .pairs[] | select(.watch.udid == $watch) | .phone.udid') || {
-            echo "::error::No paired iPhone found for watch $watch"
-            exit 1
-          }
+            [.pairs[] | select(.watch.udid == $watch) | .phone.udid]
+            | if length == 1 then first else error("Expected one paired iPhone for watch \($watch), found \(length)") end')
           xcrun simctl bootstatus "$phone" -b
           xcrun simctl bootstatus "$watch" -b
           echo "watch=$watch" >> "$GITHUB_OUTPUT"

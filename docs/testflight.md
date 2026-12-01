@@ -237,7 +237,7 @@ Two smaller pieces of the same story:
   outright. CI's hosted path passes the runner image's stock `iPhone 17` to keep
   that lane iPhone-only, and the Studio path passes the slot's own
   `SlackwaterCI-<slot>-<device>`; locally it is how you run on a clean device instead of the base one.
-- Each worktree writes its screenshots to `build/shots/`. Set `SHOT_DIR` to
+- `scripts/test.sh` writes its screenshots to the worktree’s `build/shots/`. Set `SHOT_DIR` to
   send a run's images elsewhere.
 
 | Mode | Devices | Contents | Wall clock |

@@ -25,8 +25,6 @@ only=()
 typeset -aU skip=()
 [[ -n ${SLACKWATER_ONLY:-} ]] && only=("${(@s/,/)SLACKWATER_ONLY}")
 [[ -n ${SLACKWATER_SKIP:-} ]] && skip=("${(@s/,/)SLACKWATER_SKIP}")
-# Every offline plan includes the station-wide direction sweep. Changes to the
-# prediction engine or its Swift callers can invalidate it even with unchanged bundles.
 case $MODE in
   fast|full) skip+=(SlackwaterUITests/LiveFetchTests) ;;
   unit) only+=(SlackwaterTests) ;;
@@ -106,9 +104,8 @@ mkdir -p "$TEST_RUNNER_M1_SHOT_DIR"
 # Every wait in the UI target and the unit tests' wall-clock budgets were
 # calibrated on this Mac running one suite alone. Several worktrees now run at
 # once, and under overlap the same tests ran ~2× slower (31/42/45 s alone,
-# 50/91/71 s overlapped) and three of twelve tripped their waits. CI sets 4 for
-# its hosted runners and leaves the default on the Studio
-# (.github/workflows/ci.yml), and that is taken as given.
+# 50/91/71 s overlapped) and three of twelve tripped their waits.
+# The hosted and Studio CI jobs set their own scale.
 export TEST_RUNNER_SLACKWATER_PERF_SCALE="${TEST_RUNNER_SLACKWATER_PERF_SCALE:-2}"
 
 # SLACKWATER_XCTESTRUN names a .xctestrun from an earlier build-for-testing
