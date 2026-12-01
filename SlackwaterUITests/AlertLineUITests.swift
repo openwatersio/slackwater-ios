@@ -135,17 +135,11 @@ final class AlertLineUITests: ScreenshotTestCase {
         XCTAssertEqual(line(app).label, "Set an alert")
     }
 
-    /// Review Focus 4 of the sentence plan: without the model — every hosted runner — the sheet
-    /// is the one the press path uses, and nothing waits on a field that is not there.
-    func testTheSheetWorksWithoutTheField() throws {
-        let app = launch("-resetAlerts")
+    func testTheSheetWorksWithoutTheField() {
+        let app = launch("-resetAlerts", "-alertSentenceUnavailable")
         openFridayHarbor(app)
-        XCTAssert(line(app).appears(within: 5))
-        line(app).tap()
-        XCTAssert(sheet(app).appears(within: 5))
-        if app.textFields["alert-sentence"].exists {
-            throw XCTSkip("the on-device model is here; the fieldless sheet is covered on hosted runners")
-        }
+        openSheetForSetup(app)
+        XCTAssertFalse(app.textFields["alert-sentence"].exists)
         XCTAssertTrue(app.staticTexts["alert-summary"].label.contains("Low tide"))
         XCTAssert(app.buttons["alert-sheet-save"].exists)
     }

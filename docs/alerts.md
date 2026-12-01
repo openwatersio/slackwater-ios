@@ -689,9 +689,8 @@ The engine pin is updated with this change; the Almanac version is unchanged.
   choices, the word list catching the obvious asks. What a parse does to the sheet
   (`alertSheetApply`) is pure too: a rule replaces the draft under the draft's own id; anything
   else keeps the draft and says why.
-- The model, where it runs — two tests exercise the on-device model on the common phrasings
-  (trigger, repeats, sun) and skip where there is none. The simulator borrows the Mac's
-  model, so they run on a developer's machine and skip on hosted runners.
+- Two tests exercise the on-device model with common trigger, repeat and sun phrases. They
+  skip when the simulator cannot use the model or the model cannot answer.
 
 **Phrasings, on a device** with Apple Intelligence: `SlackwaterTests/Fixtures/alert-phrasings.md`
 lists the sentences per station kind with the rule each should make, walked by hand before a
@@ -705,7 +704,7 @@ grid, and a derived gate's slack is skipped on a machine whose reference port is
 
 Alerts and Calendars identify their Premium requirement at the top. For free users, this message opens the Premium sheet; supporters see their active tier. Settings' Premium card marks the requirement once, with the sparkles on its heading and the Support Slackwater button, not per row; a free user's refused sky switch answers with the sheet itself. Saved alerts with “Notifications are Premium” provide the same link separately from the edit button. Benefits follow each list, while the empty state explains how to add an alert or calendar.
 
-**UI:** the line reads "Set an alert" on a tide detail and a current detail and is absent on an online gate; a long press turns it to "Set alert for …" with the right event, and its tap opens the sheet on that moment; the Rest tap opens the sheet on the next low; saving turns the line to Set; a free user's Save and calendar toggle each open the Premium sheet; with Premium, Settings' Calendars list turns a station on and asks before turning it off. The sentence field is not driven in UI tests: GitHub-hosted runners have no Apple Intelligence, and the field hides itself there.
+**UI:** the line reads "Set an alert" on a tide detail and a current detail and is absent on an online gate; a long press turns it to "Set alert for …" with the right event, and its tap opens the sheet on that moment; the Rest tap opens the sheet on the next low; saving turns the line to Set; a free user's Save and calendar toggle each open the Premium sheet; with Premium, Settings' Calendars list turns a station on and asks before turning it off. The fieldless-sheet test launches with the sentence model unavailable and checks the default alert and Save button. The sentence-entry tests run when the simulator can use the model.
 
 **On device**, because none of it is trustworthy in the simulator: a notification fires with the
 app killed; two stations' calendars land separately and open the app at the event; a comfort-speed
