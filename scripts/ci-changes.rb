@@ -59,7 +59,7 @@ module CIChanges
     pr = event == "pull_request"
     report_only = pr && !inputs.empty? && (inputs - REPORT).empty?
     routing = paths.any? { |p| p.start_with?("Slackwater.xcodeproj/") } ||
-      !(paths & %w[.github/workflows/ci.yml scripts/ci-changes.rb]).empty?
+      !(paths & %w[.github/workflows/ci.yml .github/workflows/actions.lock scripts/ci-changes.rb]).empty?
     # Xcode's project file permits trailing commas. Its file groups carry relative
     # paths, including folder resources whose contents have no individual membership.
     members = watch_members(YAML.safe_load(File.read(PROJECT)).fetch("files"))

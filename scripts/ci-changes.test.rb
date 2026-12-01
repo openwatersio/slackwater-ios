@@ -38,6 +38,7 @@ class CIChangesTest < Minitest::Test
       %w[SlackwaterWatchWidgets/ComplicationViews.swift]         => %w[true full true 1],
       %w[.github/workflows/ci.yml]                              => %w[true full true 0],
       %w[scripts/ci-changes.rb]                                 => %w[true full true 0],
+      %w[.github/workflows/actions.lock]                       => %w[true full true 0],
       %w[Slackwater.xcodeproj/project.xcproj]                   => %w[true full true 0],
       %w[unknown.txt]                                           => %w[true full true 0],
       []                                                       => %w[true full true 0],

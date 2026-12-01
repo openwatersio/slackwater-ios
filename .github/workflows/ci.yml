@@ -668,8 +668,7 @@ jobs:
             exit 1
           fi
           echo "SLACKWATER_SIMS=$name" >> "$GITHUB_ENV"
-          # Three slots share this Mac's /tmp, where test.sh's default would mix
-          # their screenshots. RUNNER_TEMP is this runner's own and is emptied per job.
+          # Upload screenshots from this job's temp directory with its test evidence.
           echo "SHOT_DIR=$RUNNER_TEMP/slackwater-shots" >> "$GITHUB_ENV"
         env:
           DEVICE: ${{ matrix.device }}
@@ -832,6 +831,7 @@ jobs:
           xcrun simctl bootstatus "$watch" -b
           echo "watch=$watch" >> "$GITHUB_OUTPUT"
       - name: Run watch behavior tests
+        timeout-minutes: 27
         env:
           WATCH_UDID: ${{ steps.devices.outputs.watch }}
         run: |
@@ -841,16 +841,18 @@ jobs:
             -destination "platform=watchOS Simulator,id=$WATCH_UDID" -only-testing:SlackwaterWatchUITests \
             -parallel-testing-enabled NO -collect-test-diagnostics never -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 360 -derivedDataPath build/DerivedData \
-            -clonedSourcePackagesDirPath build/SourcePackages -resultBundlePath build/watch.xcresult | tail -40
+            -clonedSourcePackagesDirPath build/SourcePackages -resultBundlePath build/watch.xcresult 2>&1 | tee build/watch.log
           xcrun xcresulttool get test-results summary --path build/watch.xcresult \
             | jq -ers 'first | select(.passedTests > 0) | "Watch UI tests — \(.passedTests) passed, \(.failedTests) failed, \(.skippedTests) skipped."' \
             >> "$GITHUB_STEP_SUMMARY" || { echo "::error::No passing watch tests in the result bundle"; exit 1; }
-      - name: Upload watch results on failure
-        if: failure()
+      - name: Upload watch results on failure or cancellation
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: watch-results
-          path: build/watch.xcresult
+          path: |
+            build/watch.log
+            build/watch.xcresult
 
   required:
     name: Required checks
