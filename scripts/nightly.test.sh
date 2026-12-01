@@ -15,10 +15,12 @@ git init -q -b main "$REPO"
 git -C "$REPO" config user.name 'Nightly Test'
 git -C "$REPO" config user.email nightly@example.test
 mkdir -p "$REPO/scripts" "$REPO/Slackwater.xcodeproj"
-# Older eligible commits can have release scripts with no CI gate.
-sed '/^python3 scripts\/nightly-validation.py /d' "$ROOT/scripts/nightly.sh" > "$REPO/scripts/nightly.sh"
-cp "$ROOT/scripts/nightly-validation.py" "$REPO/scripts/nightly-validation.py"
-cp "$ROOT/scripts/nightly-validation.py" "$TMP/nightly-validation.py"
+# Selection runs from the trigger revision. The candidate has no release script.
+cp "$ROOT/scripts/nightly-validation.py" "$REPO/scripts/"
+workflow_step() {
+  ruby -ryaml -e 'puts YAML.safe_load(File.read(ARGV[0]), aliases: true).dig("jobs", ARGV[1], "steps").find { |step| step[ARGV[2]] == ARGV[3] }.fetch("run")' "$ROOT/.github/workflows/nightly.yml" "$@"
+}
+(cd "$ROOT" && RUNNER_TEMP=$TMP bash -e -c "$(workflow_step release name 'Preserve the release scripts')")
 
 cat > "$REPO/Slackwater.xcodeproj/project.xcproj" <<'EOF'
 {
@@ -117,6 +119,10 @@ EOF
 cat > "$FAKEBIN/gh" <<'EOF'
 #!/bin/zsh
 set -euo pipefail
+if [[ "$1 $2" == 'api user' ]]; then
+  [[ $GH_TOKEN == test-release-token ]] || { print -u2 'HTTP 401'; exit 1; }
+  exit 0
+fi
 if [[ "$1" == api ]]; then
   [[ ${NIGHTLY_API_ERROR:-} != yes ]] || exit 1
   python3 - "$NIGHTLY_REPO" "$*" <<'PYGH'
@@ -135,6 +141,8 @@ PYGH
   exit
 fi
 [[ "$1 $2" == 'release create' ]] || { print -u2 "unexpected gh call: $*"; exit 1; }
+[[ $GH_TOKEN == test-release-token && -s build/nightly-notes.md && " $* " == *' --prerelease '* ]]
+[[ ${NIGHTLY_PUBLISH_ERROR:-} != yes ]] || { print -u2 'GitHub release API unavailable'; exit 1; }
 tag=$3
 shift 3
 while [[ "$1" != --target ]]; do shift; done
@@ -150,9 +158,27 @@ export NIGHTLY_REPO=$REPO
 export GITHUB_REPOSITORY=example/slackwater
 export NIGHTLY_POLL_SECONDS=0
 export RUNNER_TEMP=$TMP
+export GITHUB_WORKSPACE=$REPO
+export TEST_RELEASE_TOKEN=test-release-token
 fail() { print -u2 "check failed: $1"; exit 1; }
-RELEASE_COMMAND=$(ruby -ryaml -e 'puts YAML.safe_load(File.read(ARGV[0]), aliases: true).dig("jobs", "release", "steps").find { |s| s["run"]&.include?("zsh scripts/nightly.sh") }.fetch("run")' "$ROOT/.github/workflows/nightly.yml")
-nightly() { (cd "$REPO" && bash -e -c "$RELEASE_COMMAND") }
+CHECK_CREDENTIAL=$(workflow_step authorize name 'Check the Nightly release credential')
+BUILD_COMMAND=$(workflow_step release id build)
+PUBLISH_COMMAND=$(workflow_step publish name 'Create the prerelease')
+publish_nightly() (
+  cd "$REPO"
+  local tag_line title_line
+  { IFS= read -r tag_line; IFS= read -r title_line; } < "$STATE/build-output"
+  export NIGHTLY_SHA=$(git rev-parse HEAD)
+  GH_TOKEN=$TEST_RELEASE_TOKEN NIGHTLY_TAG=${tag_line#tag=} NIGHTLY_TITLE=${title_line#title=} bash -e -c "$PUBLISH_COMMAND"
+)
+nightly() (
+  cd "$REPO"
+  export GITHUB_OUTPUT="$STATE/build-output"
+  : > "$GITHUB_OUTPUT"
+  GH_TOKEN=$TEST_RELEASE_TOKEN bash -e -c "$CHECK_CREDENTIAL" || return $?
+  bash -e -c "$BUILD_COMMAND" || return $?
+  [[ ! -s "$GITHUB_OUTPUT" ]] || publish_nightly
+)
 new_commit() { print "$1" >> "$REPO/app.txt"; git -C "$REPO" commit -qam "$1"; }
 
 # A new app with no uploads yet numbers from Slackwater.xcodeproj/project.xcproj, commits nothing, and
@@ -181,6 +207,12 @@ unset NIGHTLY_GREEN_SHA NIGHTLY_NEWER_SHA
 # A refusal is a quiet skip, not a red run.
 NIGHTLY_CI_CONCLUSION=failure nightly | grep -q '::warning::Nightly blocked' || fail "refusal was not a warning"
 [[ ! -e "$STATE/events" ]] || fail "published before full validation"
+output=$(cd "$REPO" && GITHUB_OUTPUT="$STATE/build-output" zsh "$TMP/nightly.sh" 2>&1) && fail 'old workflow invocation uploaded a build'
+[[ $output == *'Pass the workspace'* && ! -e "$STATE/events" ]] || fail "$output"
+output=$(TEST_RELEASE_TOKEN= nightly 2>&1) && fail 'uploaded without a release credential'
+[[ $output == *'Set NIGHTLY_RELEASE_TOKEN'* && ! -e "$STATE/events" ]] || fail "$output"
+output=$(TEST_RELEASE_TOKEN=expired nightly 2>&1) && fail 'uploaded with an expired release credential'
+[[ $output == *'HTTP 401'* && ! -e "$STATE/events" ]] || fail "$output"
 nightly
 diff -u <(printf 'upload:39\nrelease:nightly-1.13.0-39\n') "$STATE/events"
 [[ $(git -C "$REPO" rev-parse HEAD) == $head ]]
@@ -275,6 +307,13 @@ diff -u <(printf '39\n40\n41\n42\n44\n45\n46\n50\n') "$STATE/notes"
 # Manual uploads still attach notes through the real nondeferred tail.
 (cd "$REPO" && BUILD_NUMBER=51 ./scripts/testflight.sh)
 [[ $(tail -1 "$STATE/notes") == 51 ]] || fail 'manual upload did not attach notes'
+
+# Retrying publication reuses the build and notes from the completed upload.
+new_commit 'Retry the GitHub publication'
+output=$(NIGHTLY_PUBLISH_ERROR=yes nightly 2>&1) && fail 'publication failure was swallowed'
+[[ $output == *'GitHub release API unavailable'* && $(tail -1 "$STATE/events") == 'upload:52' ]] || fail "$output"
+publish_nightly
+tail -2 "$STATE/events" | diff -u - <(printf 'upload:52\nrelease:nightly-1.13.0-52\n')
 
 ! grep -q 'test-called' "$STATE/events" || fail 'nightly ran the test suite'
 print 'nightly release checks passed'

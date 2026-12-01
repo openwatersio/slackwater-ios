@@ -10,7 +10,21 @@ raise "selection needs Actions read permission" unless authorize.dig("permission
 raise "selection must export the commit to release" unless authorize.dig("outputs", "sha") == "${{ steps.select.outputs.sha }}"
 raise "no candidate must skip release" unless release.fetch("if").include?("needs.authorize.outputs.sha != ''")
 raise "nightly requires Actions read permission" unless release.dig("permissions", "actions") == "read"
-raise "nightly requires release write permission" unless release.dig("permissions", "contents") == "write"
+raise "the built-in token should only read contents" unless release.dig("permissions", "contents") == "read"
+build = release.fetch("steps").find { |step| step["id"] == "build" }
+raise "the upload must use the built-in token" unless build&.dig("env", "GH_TOKEN") == "${{ github.token }}"
+raise "the build job must not use the release token" if release.fetch("steps").any? { |step| step.fetch("env", {}).values.any? { |value| value.to_s.include?("NIGHTLY_RELEASE_TOKEN") } }
+credential = authorize.fetch("steps").find { |step| step["name"] == "Check the Nightly release credential" }
+raise "credential check must use the release token" unless credential&.dig("env", "GH_TOKEN") == "${{ secrets.NIGHTLY_RELEASE_TOKEN }}"
+publish_job = workflow.fetch("jobs").fetch("publish")
+raise "publishing must wait for a successful upload" unless publish_job.fetch("needs").include?("release") && publish_job.fetch("if").include?("needs.release.outputs.tag != ''")
+notes_upload = release.fetch("steps").find { |step| step["name"] == "Save the Nightly release notes" }
+notes_download = publish_job.fetch("steps").find { |step| step["uses"]&.start_with?("actions/download-artifact@") }
+raise "notes must be stored under the uploaded build's tag" unless notes_upload&.dig("with", "name") == "nightly-release-notes-${{ steps.build.outputs.tag }}"
+raise "publishing must use the recorded build's notes" unless notes_download&.dig("with", "name") == "nightly-release-notes-${{ needs.release.outputs.tag }}"
+publish = publish_job.fetch("steps").find { |step| step["name"] == "Create the prerelease" }
+raise "publishing must use the release token" unless publish&.dig("env", "GH_TOKEN") == "${{ secrets.NIGHTLY_RELEASE_TOKEN }}"
+raise "publish must tag the selected commit" unless publish.dig("env", "NIGHTLY_SHA") == "${{ needs.authorize.outputs.sha }}"
 raise "release needs time for archive/upload plus processing, group waits and retries" unless release.fetch("timeout-minutes") >= 90
 
 ci = YAML.safe_load(File.read(File.expand_path("../.github/workflows/ci.yml", __dir__)), aliases: true)

@@ -1,12 +1,13 @@
 #!/bin/zsh
-# Cut a Nightly-only release from trusted main. The workflow owns the trigger
+# Upload a Nightly-only build from trusted main. The workflow owns the trigger
 # gate; require the full CI suite for this exact checkout before archiving.
 #
 # Nothing is committed. The build number comes from App Store Connect and is
 # passed to the archive, so Slackwater.xcodeproj/project.xcproj's CURRENT_PROJECT_VERSION only floors it.
 # The nightly-<version>-<build> tag on the built commit is the record.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+SCRIPT_DIR=${0:A:h}
+cd "${1:?Pass the workspace from the Nightly upload step}"
 
 SHA=$(git rev-parse HEAD)
 MARKER=$(git describe --tags --abbrev=0 --match 'v*' --match 'nightly-*' "$SHA" 2>/dev/null || true)
@@ -16,7 +17,9 @@ if [[ -n $MARKER && $(git rev-parse "$MARKER^{commit}") == $SHA ]]; then
 fi
 
 # Exit 3 is the gate refusing an unvalidated commit: nothing to release, not a failure.
-python3 scripts/nightly-validation.py "$SHA" || exit $(( $? == 3 ? 0 : 1 ))
+python3 "$SCRIPT_DIR/nightly-validation.py" "$SHA" || exit $(( $? == 3 ? 0 : 1 ))
+
+: "${GITHUB_OUTPUT:?Nightly uploads require a GitHub Actions step output file}"
 
 VERSION=$(plutil -extract build-settings.MARKETING_VERSION raw -o - Slackwater.xcodeproj/project.xcproj)
 CURRENT_BUILD=$(plutil -extract build-settings.CURRENT_PROJECT_VERSION raw -o - Slackwater.xcodeproj/project.xcproj)
@@ -111,8 +114,5 @@ if ! print -r -- "$BUILD_ROW" | grep -Eq 'VALID.*\[Nightly\]$'; then
   exit 1
 fi
 
-gh release create "nightly-$VERSION-$NEXT_BUILD" \
-  --title "Nightly $VERSION ($NEXT_BUILD)" \
-  --notes-file "$NOTES" \
-  --prerelease \
-  --target "$SHA"
+printf 'tag=nightly-%s-%s\ntitle=Nightly %s (%s)\n' \
+  "$VERSION" "$NEXT_BUILD" "$VERSION" "$NEXT_BUILD" >> "$GITHUB_OUTPUT"
