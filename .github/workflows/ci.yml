@@ -24,91 +24,29 @@ env:
   CI_SIM_OS: "27.0"
 
 jobs:
-  # Gates the app lane below. The lane is ~15 minutes of macOS runner time, and
-  # public-repo macOS pools can queue at peak — a docs-only change should not
-  # book one. Markdown-only PRs previously took a full run.
-  #
-  # This is a JOB-level gate, not `on: paths-ignore`, for two reasons: the free
-  # Ubuntu lane below should still run, and a workflow that never starts leaves
-  # a required check pending forever, whereas a job skipped by `if:` satisfies
-  # it. The Required checks gate below absorbs that skipped job.
-  #
-  # Fail-safe by construction: only documentation and CLA signature changes skip the app lane.
   changes:
     name: What changed
     runs-on: ubuntu-24.04
-    # This repo's default_workflow_permissions is `read`, which is GitHub's
-    # RESTRICTIVE default — contents and packages only, no pull-requests scope.
-    # Without this grant `gh api .../pulls/N/files` 403s, the step's fail-safe
-    # fires, and the gate runs the Studio lane for every docs PR: silently
-    # inert, exactly as if it were not here. Job-scoped so the other two jobs
-    # keep the restrictive default.
     permissions:
       contents: read
-      pull-requests: read
     outputs:
       app: ${{ steps.filter.outputs.app }}
+      data: ${{ steps.filter.outputs.data }}
+      watch: ${{ steps.filter.outputs.watch }}
+      settings_smoke: ${{ steps.filter.outputs.settings_smoke }}
     steps:
-      # No checkout on purpose. `git diff` would need the history, and a full
-      # clone of this repo is 149 MB of committed pmtiles — a minute of runner
-      # time on every PR to answer a question the API answers in a second.
+      # The classifier reads watch target membership. Comparing Git trees does not download the map bundles.
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+          sparse-checkout: |
+            /scripts/ci-changes.rb
+            /Slackwater.xcodeproj/project.xcproj
+          sparse-checkout-cone-mode: false
       - id: filter
+        run: ruby scripts/ci-changes.rb
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          EVENT: ${{ github.event_name }}
-          PR: ${{ github.event.number }}
           BEFORE: ${{ github.event.before }}
-          SHA: ${{ github.sha }}
-        run: |
-          # GitHub runs `run:` blocks as `bash -e {0}`, so ANY unhandled non-zero
-          # aborts the step mid-decision — including `grep -v` finding nothing,
-          # which is precisely the docs-only case this job exists to detect. That
-          # is not hypothetical: it turned the first correct skip into a red build
-          # on main. Every failure below is handled explicitly and falls through
-          # to running the suite, so -e can only convert a right answer into a
-          # broken one.
-          set +e
-          set -uo pipefail
-          # Falling through to "run" is the safe direction, but it must never be
-          # a SILENT one: a permanently broken gate that always runs the Studio
-          # lane looks exactly like a green, working gate. Warn, visibly, and
-          # still succeed.
-          run_it() {
-            echo "::warning title=Docs-only gate could not decide::$1"
-            echo "app=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          }
-
-          if [ "$EVENT" = "pull_request" ]; then
-            # --paginate: up to 3000 files, far past anything real here.
-            FILES=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename') \
-              || run_it "could not list PR files — running the app lane"
-          else
-            case "$BEFORE" in
-              ''|0000000000000000000000000000000000000000)
-                run_it "no usable base ref — running the app lane" ;;
-            esac
-            FILES=$(gh api "repos/$REPO/compare/$BEFORE...$SHA" --jq '.files[].filename') \
-              || run_it "could not compare $BEFORE...$SHA — running the app lane"
-            # The compare endpoint truncates at 300 files. A diff that large is
-            # not docs-only, but do not rely on guessing what got cut.
-            [ "$(echo "$FILES" | wc -l)" -ge 300 ] && run_it "diff truncated at 300 files — running the app lane"
-          fi
-
-          [ -z "$FILES" ] && run_it "no files reported — running the app lane"
-          echo "changed:"; echo "$FILES" | sed 's/^/  /'
-
-          # `|| true`: grep -v exits 1 when everything is filtered out, i.e. the
-          # docs-only case. Belt and braces alongside `set +e` above.
-          OTHER=$(echo "$FILES" | grep -vE '^docs/|^[^/]*\.md$|^\.cla\.json$' || true)
-          if [ -n "$OTHER" ]; then
-            echo "app=true" >> "$GITHUB_OUTPUT"
-            echo "-> app lane RUNS (non-docs paths present)"
-          else
-            echo "app=false" >> "$GITHUB_OUTPUT"
-            echo "-> app lane SKIPPED (only documentation or CLA signatures changed)"
-          fi
 
   # Picks the app lane's path: the Studio's self-hosted runners (studio job)
   # or the hosted build plus shards (build and app jobs). This is not the
@@ -150,6 +88,7 @@ jobs:
           echo "app needed: $APP_NEEDED, CI_STUDIO: ${CI_STUDIO:-unset}, trusted: $TRUSTED -> studio: $studio"
 
   data:
+    needs: changes
     name: Data generators
     runs-on: ubuntu-24.04
     steps:
@@ -165,6 +104,7 @@ jobs:
 
       - name: CI and release tooling
         run: |
+          ruby scripts/ci-changes.test.rb
           ruby scripts/test-shards.test.rb
           python3 scripts/nightly-validation.test.py
           python3 scripts/cancel-closed-ci.test.py
@@ -184,15 +124,23 @@ jobs:
       # without a rerun fails here instead of shipping stale data to the App
       # Store.
       - name: Regenerate the bundles
+        if: needs.changes.outputs.data == 'full'
         working-directory: tools
         run: npm run build:data
 
       - name: Committed bundles match their generators
+        if: needs.changes.outputs.data == 'full'
         run: git diff --exit-code Slackwater/Resources/stations.json Slackwater/Resources/stations.tcdb Slackwater/Resources/currents.json Slackwater/Resources/currents.tcdb Slackwater/Resources/slugs.json Slackwater/Resources/station-index.json Slackwater/Resources/unavailable-stations.json Slackwater/Resources/chs-stations.json Slackwater/Resources/chs-tombstones.json Slackwater/Resources/station-tombstones.json Slackwater/Resources/station-successors.json Slackwater/Resources/chs-gates.json Slackwater/Resources/chs-current-gates.json
 
       - name: Bundle invariants
+        if: needs.changes.outputs.data == 'full'
         working-directory: tools
         run: node --test
+
+      - name: Rotary report tests
+        if: needs.changes.outputs.data == 'report'
+        working-directory: tools
+        run: node --test rotary-ratio.test.mjs
 
   feedback:
     name: TestFlight intake
@@ -333,7 +281,7 @@ jobs:
 
   app:
     name: App tests · ${{ matrix.shard.name }}${{ matrix.device != 'iPhone 17' && ' · iPad' || '' }}
-    needs: build
+    needs: [changes, build]
     concurrency:
       group: ci-app-${{ github.event_name == 'push' && github.run_id || github.ref }}-${{ matrix.shard.name }}-${{ matrix.device }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -483,6 +431,7 @@ jobs:
           echo "::warning::xcodebuild found no simulator; retrying once"
           ./scripts/test.sh ${MODE:+"$MODE"}
         env:
+          SLACKWATER_SETTINGS_SMOKE: ${{ needs.changes.outputs.settings_smoke }}
           MODE: ${{ github.event_name == 'push' && '--full' || '' }}
           SLACKWATER_SIMS: ${{ matrix.device }}
           SLACKWATER_SIM_OS: ${{ env.CI_SIM_OS }}
@@ -567,7 +516,7 @@ jobs:
         with:
           name: test-evidence-${{ matrix.shard.name }}${{ matrix.device != 'iPhone 17' && '-ipad' || '' }}
           path: |
-            /tmp/slackwater-shots
+            build/shots
             build/*.xcresult
             build/results-*.log
           if-no-files-found: ignore
@@ -680,7 +629,7 @@ jobs:
 
       - name: Localization completeness
         if: matrix.device == 'iPhone'
-        run: python3 scripts/localization.py
+        run: python3 scripts/localization.py --source-packages "$HOME/Library/Caches/slackwater-ci/studio-$SLACKWATER_CI_SLOT/SourcePackages"
 
       # Built here rather than inside test.sh because the warm-up below needs
       # the app before the tests run. The checkout cleans build/ every job, so
@@ -781,6 +730,7 @@ jobs:
           echo "::warning::xcodebuild found no simulator; retrying once"
           ./scripts/test.sh ${MODE:+"$MODE"}
         env:
+          SLACKWATER_SETTINGS_SMOKE: ${{ needs.changes.outputs.settings_smoke }}
           MODE: ${{ github.event_name == 'push' && '--full' || '' }}
           SLACKWATER_SIM_OS: ${{ env.CI_SIM_OS }}
           TEST_RUNNER_SLACKWATER_PERF_SCALE: "4"
@@ -850,10 +800,45 @@ jobs:
         if: always()
         run: zsh scripts/ci-runner/cleanup-slot.sh "$SLACKWATER_CI_SLOT"
 
+  watch:
+    name: Watch UI tests
+    needs: changes
+    if: needs.changes.outputs.watch == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 40
+    concurrency:
+      group: ci-watch-${{ github.event_name == 'push' && github.run_id || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/cache@v6.1.0
+        with:
+          path: build/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('Slackwater.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: spm-${{ runner.os }}-
+      - name: Run watch behavior tests
+        run: |
+          mkdir -p build
+          xcrun simctl list runtimes
+          watch=$(xcrun simctl create SlackwaterWatchCI com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-12-46mm com.apple.CoreSimulator.SimRuntime.watchOS-27-0)
+          xcrun simctl bootstatus "$watch" -b
+          set -o pipefail
+          xcodebuild test -project Slackwater.xcodeproj -scheme SlackwaterWatch \
+            -destination "platform=watchOS Simulator,id=$watch" -only-testing:SlackwaterWatchUITests \
+            -parallel-testing-enabled NO -collect-test-diagnostics never -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 360 -derivedDataPath build/DerivedData \
+            -clonedSourcePackagesDirPath build/SourcePackages -resultBundlePath build/watch.xcresult | tail -40
+      - name: Upload watch results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: watch-results
+          path: build/watch.xcresult
+
   required:
     name: Required checks
     if: always()
-    needs: [changes, data, feedback, lockfile, route, build, app, studio]
+    needs: [changes, data, feedback, lockfile, route, build, app, studio, watch]
     runs-on: ubuntu-24.04
     steps:
       - name: Verify required jobs
@@ -862,6 +847,8 @@ jobs:
           DATA: ${{ needs.data.result }}
           FEEDBACK: ${{ needs.feedback.result }}
           LOCKFILE: ${{ needs.lockfile.result }}
+          WATCH_NEEDED: ${{ needs.changes.outputs.watch }}
+          WATCH_RESULT: ${{ needs.watch.result }}
           APP_NEEDED: ${{ needs.changes.outputs.app }}
           TRUSTED: ${{ needs.route.outputs.trusted }}
           STUDIO: ${{ needs.route.outputs.studio }}
@@ -873,6 +860,7 @@ jobs:
           test "$DATA" = success
           test "$FEEDBACK" = success
           test "$LOCKFILE" = success
+          if [ "$WATCH_NEEDED" = true ]; then test "$WATCH_RESULT" = success; fi
           if [ "$APP_NEEDED" = true ]; then
             # Whichever path ran must pass; the one route skipped is not read.
             echo "trusted: ${TRUSTED:-unknown}, studio: ${STUDIO:-unknown}"
