@@ -1,10 +1,12 @@
 import importlib.util
+import io
 import os
 import subprocess
 import sys
 sys.dont_write_bytecode = True
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from unittest.mock import patch
 from pathlib import Path
 import json
@@ -14,43 +16,83 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 class Completeness(unittest.TestCase):
+    def export_project(self, files):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(directory.name)
+        for name in ("Slackwater", "Slackwater.xcodeproj", "TestPlans", "build"):
+            Path(name).mkdir()
+        Path("Slackwater.storekit").touch()
+        project = {"files": files, "localizations": {"development": "en", "supported": ["en", "fr"]}}
+        plutil = patch.object(subprocess, "check_output", return_value=json.dumps(project))
+        plutil.start()
+        self.addCleanup(plutil.stop)
+
     def test_failed_or_interrupted_export_leaves_current_work_intact(self):
+        self.export_project([{"name": "App", "children": [{"name": "Sources", "children": [
+            {"path": "Slackwater"}, {"path": "Extras/Standalone.swift"}, {"path": "<PRODUCTS>/Slackwater.app"},
+        ]}]}])
         catalog = Path("Slackwater/Localizable.xcstrings")
         new_source = Path("Slackwater/Uncommitted.swift")
-        project = {"files": [{"path": "Slackwater"}],
-                   "localizations": {"development": "en", "supported": ["en", "fr"]}}
-        with tempfile.TemporaryDirectory() as directory:
-            previous = Path.cwd()
-            os.chdir(directory)
-            self.addCleanup(os.chdir, previous)
-            for name in ("Slackwater", "Slackwater.xcodeproj", "TestPlans"):
-                Path(name).mkdir()
-            Path("Slackwater.storekit").touch()
-            new_source.write_text('Text("New key")')
-            cache = Path("studio-cache").resolve()
-            for interrupted in (False, True):
-                with self.subTest(interrupted=interrupted):
-                    original = json.dumps({"sourceLanguage": "en", "strings": {"New key": {}}})
-                    catalog.write_text(original)
+        new_source.write_text('Text("New key")')
+        standalone = Path("Extras/Standalone.swift")
+        standalone.parent.mkdir()
+        standalone.write_text('Text("Standalone")')
+        cache = Path("studio-cache").resolve()
+        log = Path("build/localization-export.log")
+        for interrupted in (False, True):
+            with self.subTest(interrupted=interrupted):
+                original = json.dumps({"sourceLanguage": "en", "strings": {"New key": {}}})
+                catalog.write_text(original)
 
-                    def export(args, *, cwd, **kwargs):
-                        self.assertEqual(catalog.read_text(), original)
-                        self.assertEqual(json.loads((cwd / catalog).read_text())["strings"], {})
-                        self.assertEqual((cwd / new_source).read_text(), new_source.read_text())
-                        self.assertEqual(args[args.index("-clonedSourcePackagesDirPath") + 1], str(cache))
-                        catalog.write_text(original.replace("New key", "Typed during export"))
-                        if interrupted:
-                            raise KeyboardInterrupt
-                        return subprocess.CompletedProcess(args, 65)
+                def export(args, *, cwd, stdout, **kwargs):
+                    self.assertEqual(catalog.read_text(), original)
+                    self.assertEqual(json.loads((cwd / catalog).read_text())["strings"], {})
+                    self.assertEqual((cwd / new_source).read_text(), new_source.read_text())
+                    self.assertEqual((cwd / standalone).read_text(), standalone.read_text())
+                    self.assertEqual(args[args.index("-clonedSourcePackagesDirPath") + 1], str(cache))
+                    catalog.write_text(original.replace("New key", "Typed during export"))
+                    if interrupted:
+                        stdout.write("partial log")
+                        raise KeyboardInterrupt
+                    stdout.write("completed log")
+                    return subprocess.CompletedProcess(args, 65)
 
-                    with patch.object(subprocess, "check_output", return_value=json.dumps(project)), \
-                         patch.object(subprocess, "run", side_effect=export):
-                        if interrupted:
-                            with self.assertRaises(KeyboardInterrupt):
-                                module.main(cache)
-                        else:
-                            self.assertEqual(module.main(cache), 65)
-                    self.assertIn("Typed during export", catalog.read_text())
+                with patch.object(subprocess, "run", side_effect=export), redirect_stdout(io.StringIO()):
+                    if interrupted:
+                        with self.assertRaises(KeyboardInterrupt):
+                            module.main(cache)
+                    else:
+                        self.assertEqual(module.main(cache), 65)
+                self.assertIn("Typed during export", catalog.read_text())
+                self.assertEqual(log.read_text(), "completed log")
+
+    def test_overlapping_exports_report_their_own_completed_logs(self):
+        self.export_project([{"path": "Slackwater"}])
+        cache = Path("studio-cache")
+        published = Path("build/localization-export.log")
+        published.write_text("previous export")
+
+        def second(args, *, stdout, **kwargs):
+            stdout.write("second failed")
+            stdout.flush()
+            self.assertEqual(published.read_text(), "previous export")
+            return subprocess.CompletedProcess(args, 2)
+
+        def first(args, *, stdout, **kwargs):
+            stdout.write("first failed")
+            stdout.flush()
+            with patch.object(subprocess, "run", side_effect=second), redirect_stdout(io.StringIO()) as message:
+                self.assertEqual(module.main(cache), 2)
+            self.assertEqual(message.getvalue().strip(), "second failed")
+            self.assertEqual(published.read_text(), "second failed")
+            return subprocess.CompletedProcess(args, 1)
+
+        with patch.object(subprocess, "run", side_effect=first), redirect_stdout(io.StringIO()) as message:
+            self.assertEqual(module.main(cache), 1)
+        self.assertEqual(message.getvalue().strip(), "first failed")
+        self.assertEqual(published.read_text(), "first failed")
 
     def test_shortcut_phrase_sets(self):
         key = "Tides in ${applicationName}"

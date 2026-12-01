@@ -88,6 +88,15 @@ def source_keys(export, catalog_path):
     return keys
 
 
+def project_inputs(entries):
+    for entry in entries:
+        path = entry.get("path")
+        if not path:
+            yield from project_inputs(entry.get("children", []))
+        elif not path.startswith("<PRODUCTS>/"):
+            yield path
+
+
 def main(source_packages):
     paths = sorted(Path("Slackwater").glob("*.xcstrings"))
     catalogs = {path: json.loads(path.read_bytes()) for path in paths}
@@ -102,19 +111,20 @@ def main(source_packages):
     Path("build").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="localization-", dir="build") as directory:
         snapshot = Path(directory).resolve()
-        inputs = [entry["path"] for entry in project["files"] if "path" in entry]
-        for name in [*inputs, "Slackwater.xcodeproj", "TestPlans", "Slackwater.storekit"]:
+        for name in [*project_inputs(project["files"]), "Slackwater.xcodeproj", "TestPlans", "Slackwater.storekit"]:
+            destination = snapshot / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
             if Path(name).is_dir():
-                shutil.copytree(name, snapshot / name)
+                shutil.copytree(name, destination, dirs_exist_ok=True)
             else:
-                shutil.copy2(name, snapshot / name)
+                shutil.copy2(name, destination)
         # Xcode exports stale translations unless its input catalogs start empty.
         for path, catalog in catalogs.items():
             (snapshot / path).write_text(json.dumps({**catalog, "strings": {}}))
         export = snapshot / "export"
         export.mkdir()
-        log_path = Path("build/localization-export.log")
-        with log_path.open("w") as log:
+        log_path = snapshot / "localization-export.log"
+        with log_path.open("w+") as log:
             result = subprocess.run([
                 "xcodebuild", "-exportLocalizations", "-project", "Slackwater.xcodeproj",
                 "-scheme", "Slackwater", "-derivedDataPath", str(snapshot / "DerivedData"),
@@ -122,9 +132,12 @@ def main(source_packages):
                 "-clonedSourcePackagesDirPath", str(source_packages.resolve()),
                 "SWIFT_EMIT_LOC_STRINGS=YES", "CODE_SIGNING_ALLOWED=NO",
             ], cwd=snapshot, stdout=log, stderr=subprocess.STDOUT)
-        if result.returncode:
-            print(log_path.read_text()[-12000:])
-            return result.returncode
+            log.flush()
+            log_path.replace("build/localization-export.log")
+            if result.returncode:
+                log.seek(0)
+                print(log.read()[-12000:])
+                return result.returncode
         sources = {path: source_keys(export, path) for path in paths}
     errors = []
     for path, catalog in catalogs.items():
