@@ -69,12 +69,12 @@ if [[ -z "${SLACKWATER_TEST_LOCK:-}" ]]; then
   exec lockf "$wtlock" "$0" "$@"
 fi
 
-cd "$(dirname "$0")/.."
+cd -P "$(dirname "$0")/.."
 
 # TEST_RUNNER_ prefix: xcodebuild strips it and sets the rest on the UI-test
 # RUNNER process, which is where ScreenshotTestCase reads M1_SHOT_DIR. A bare
 # M1_SHOT_DIR in this shell never reaches it (the tests fall back to /tmp).
-export TEST_RUNNER_M1_SHOT_DIR="${SHOT_DIR:-/tmp/slackwater-shots}"
+export TEST_RUNNER_M1_SHOT_DIR="${SHOT_DIR:-$PWD/build/shots}"
 mkdir -p "$TEST_RUNNER_M1_SHOT_DIR"
 
 # Every wait in the UI target and the unit tests' wall-clock budgets were
@@ -122,14 +122,17 @@ fi
 # configuration that runs the same experiment CI does.
 #
 # Its own devices, never yours, and one per WORKTREE: `Slackwater <type> ·
-# <worktree>` is created on first run. Your `iPhone 17` keeps the favourites
+# <worktree>-<path hash>` is created on first run. Your `iPhone 17` keeps the favourites
 # you put there, and another worktree's run must never erase or clone the base
 # device this one is cloning — two runs booting one device was the first
 # documented way to get "Test crashed with signal kill" (docs/testflight.md).
 # An explicit SLACKWATER_SIMS is taken as given and NOT erased for the same
 # reason — it may be the device you use by hand.
 own_sim() {
-  local type=$1 name="Slackwater $1 · ${PWD:t}" found count udid
+  local type=$1 found count udid digest name
+  # Codex checkouts of different branches can all be named slackwater-ios.
+  digest=$(print -rn -- "$PWD" | shasum -a 256)
+  name="Slackwater $type · ${PWD:t}-${digest[1,12]}"
   found=$(xcrun simctl list devices available | grep -F "$name (") || true
   count=$(printf '%s' "$found" | grep -c . || true)
   # Two devices with one name is not hypothetical — it has happened here, and
@@ -177,6 +180,11 @@ case $MODE in
   unit) selection=(-only-testing:SlackwaterTests) ;;
   live) selection=(-only-testing:SlackwaterUITests/LiveFetchTests) ;;
 esac
+if [[ $MODE == fast && ${SLACKWATER_SETTINGS_SMOKE:-} == 1 ]]; then
+  for lang in French Spanish Japanese German Portuguese Dutch Norwegian Danish Finnish Italian EuropeanPortuguese Swedish; do
+    selection+=("-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsIn$lang")
+  done
+fi
 # Never, because "on-failure" is not what it says. xcodebuild runs
 # `simctl diagnose` on EVERY run and discards the result on success, and on
 # this Mac the `log collect` inside the clone hangs until diagnose's own

@@ -83,7 +83,7 @@ Building a phone scheme in Xcode extracts strings into the catalog, which is how
 
 Builds also rewrite the catalogs when no copy changed. Xcode reorders fields and plural variants within an entry, drops the final newline, marks keys `"extractionState" : "stale"` when the branch is behind `main`, and a watch build sets `CFBundleName` in `InfoPlist.xcstrings` to `SlackwaterWatch`. None of that is a content change, so `scripts/localization.py` passes it and only review catches it. Before committing, run `git diff --stat -- '*.xcstrings'`. If your change adds, edits, or removes no copy, revert the catalogs with `git checkout -- '*.xcstrings'`. If it does, stage only your own entries with `git add -p`. The revert takes your hand-added entries with it, so a script that runs a build and then reverts the catalogs to clean up after it throws your own work away; stage the entries first, or add them after the last build of the run.
 
-The macOS build lane runs `python3 scripts/localization.py` before compiling the app. It exports current source keys with empty temporary catalogs and extraction enabled for the phone, widgets, and watch, then restores each catalog byte for byte. Missing or stale keys, missing or unfinished translations (including plural variants), and changed format arguments or Siri app-name tokens fail the check. Only `shouldTranslate: false` exempts an entry. Translation locales come from `localizations.supported` in `Slackwater.xcodeproj/project.xcproj`, excluding `Base` and the development language. Export diagnostics are saved to `build/localization-export.log`. The small fixture check runs with `python3 scripts/localization.test.py`.
+The macOS build lane runs `python3 scripts/localization.py` before compiling the app. It copies the current project and sources, including local edits, and exports keys for the phone, widgets, and watch using empty catalogs in that copy. Missing or stale keys, missing or unfinished translations (including plural variants), and changed format arguments or Siri app-name tokens fail the check. Only `shouldTranslate: false` exempts an entry. Translation locales come from `localizations.supported` in `Slackwater.xcodeproj/project.xcproj`, excluding `Base` and the development language. Export diagnostics are saved to `build/localization-export.log`. The small fixture check runs with `python3 scripts/localization.test.py`.
 
 ## Running the tests
 
@@ -118,7 +118,7 @@ Local test runs share this Mac with other worktrees and sessions, and, when CI t
     -project Slackwater.xcodeproj -scheme Slackwater \
     -destination 'platform=iOS Simulator,name=iPhone 17' \
     -derivedDataPath build/DerivedData \
-    -clonedSourcePackagesDirPath build/SourcePackages 2>&1 | tail -20
+    -clonedSourcePackagesDirPath build/SourcePackages
   ```
 
   `lockf -t 0` fails immediately if a test run holds this worktree — wait, never force it. `-derivedDataPath build/DerivedData` is the path `scripts/test.sh` builds into, so the suite that follows is incremental; without it the build lands in `~/Library/Developer/Xcode/DerivedData` and the suite rebuilds from scratch.
@@ -126,7 +126,7 @@ Local test runs share this Mac with other worktrees and sessions, and, when CI t
 - **The first `xcodebuild` in a new worktree can hang silently.** SwiftPM downloads MapLibre's xcframework and reads github.com credentials from the login keychain, which raises a macOS permission dialog that a detached shell has nowhere to show. `sample <xcodebuild pid>` shows `SecItemCopyMatching` under `BinaryArtifactsManager.download`. Don't wait it out: hand the command to the human to run in their own terminal and choose Always Allow. Seeding `build/SourcePackages` from a sibling worktree doesn't avoid it, because `workspace-state.json` records absolute paths.
 - **One package path per worktree.** Pointing `-clonedSourcePackagesDirPath` at another checkout's `build/SourcePackages` and back re-copies MapLibre's headers, and the next build fails with "MLNShapeSource.h has been modified since the module file … was built", which is not a code error. Delete that worktree's DerivedData after confirming its `info.plist` `WorkspacePath` names the worktree.
 
-- **Screenshots land in `/tmp` under a bare `xcodebuild`.** `scripts/test.sh` sets `TEST_RUNNER_M1_SHOT_DIR` (default `/tmp/slackwater-shots`); pass it yourself otherwise. For anything visual, open the screenshot.
+- **Screenshots land in the worktree's `build/shots/`.** Set `SHOT_DIR` to override the test script's destination. A bare `xcodebuild` uses `/tmp` unless you set `TEST_RUNNER_M1_SHOT_DIR`. For anything visual, open the screenshot.
 - **Read the result bundle, not just the exit code** — `build/results-$MODE-$sim.xcresult`. A run killed by contention reports "Test crashed with signal kill" with zero assertion failures; a bundle with no `Info.plist` means the run died mid-write.
 - **A `scripts/test.sh --live` smoke that fails under load may pass alone.** Routine suites are offline; re-run the live selection before blaming your change.
 - **"Timed out trying to boot simulator after waiting 60.00s" is a stale simulator viewer, not your code.** `killall DeviceHub 2>/dev/null || killall Simulator` clears it and is safe while headless tests run — the app is only a viewer.

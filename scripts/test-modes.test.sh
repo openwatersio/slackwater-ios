@@ -16,7 +16,7 @@ for tool in node open xcodegen xcodebuild sysctl; do
   cat > "$scratch/bin/$tool" <<'STUB'
 #!/bin/zsh
 [[ ${0:t} == sysctl ]] && { print 34359738368; exit 0; }
-print -r -- "${0:t} $* | live=${TEST_RUNNER_SLACKWATER_LIVE:-} full=${TEST_RUNNER_SLACKWATER_FULL:-} perf=${TEST_RUNNER_SLACKWATER_PERF_SCALE:-}" >> "$CALL_LOG"
+print -r -- "${0:t} $* | live=${TEST_RUNNER_SLACKWATER_LIVE:-} full=${TEST_RUNNER_SLACKWATER_FULL:-} perf=${TEST_RUNNER_SLACKWATER_PERF_SCALE:-} shots=${TEST_RUNNER_M1_SHOT_DIR:-}" >> "$CALL_LOG"
 [[ ${0:t} == open && $* == '-a DeviceHub' && ${NO_DEVICE_HUB:-0} == 1 ]] && exit 1
 [[ ${0:t} == node && ${FAIL_PREPARE:-0} == 1 ]] && {
   print -u2 -- "IWLS recording missing; run: node scripts/iwls-fixtures.mjs refresh"
@@ -72,7 +72,7 @@ chmod +x "$scratch/bin/lockf"
 run_mode() {
   : > "$log"
   PATH="$scratch/bin:$PATH" CALL_LOG="$log" SLACKWATER_TEST_LOCK=1 \
-    zsh "$scratch/repo/scripts/test.sh" "$@" >/dev/null
+    zsh "${test_repo:-$scratch/repo}/scripts/test.sh" "$@" >/dev/null
 }
 
 assert_has() { grep -Fq -- "$1" "$log" || { print -u2 -- "missing: $1"; cat "$log"; exit 1; }; }
@@ -82,9 +82,12 @@ assert_count() { [[ $(grep -c -- "$1" "$log") == "$2" ]] || { print -u2 -- "wron
 run_mode
 assert_has "node scripts/iwls-fixtures.mjs prepare"
 assert_lacks "xcodegen"
-assert_has "xcrun simctl create Slackwater iPhone 17 · repo iPhone 17"
-assert_has "xcrun simctl erase SIM-Slackwater_iPhone_17_·_repo"
-assert_has "id=SIM-Slackwater_iPhone_17_·_repo"
+phone_name() { sed -n 's/^xcrun simctl create \(Slackwater iPhone 17 .*\) iPhone 17$/\1/p' "$log"; }
+first_phone=$(phone_name)
+[[ -n $first_phone ]]
+assert_has "xcrun simctl erase SIM-${first_phone// /_}"
+assert_has "id=SIM-${first_phone// /_}"
+assert_has "shots=${scratch:A}/repo/build/shots"
 assert_has "-skip-testing:SlackwaterUITests/LiveFetchTests"
 assert_lacks "NationalScaleTests"
 assert_has "-collect-test-diagnostics never"
@@ -96,9 +99,29 @@ assert_lacks "live=1"
   exit 1
 }
 
-run_mode --full
+mkdir -p "$scratch/second"
+cp -R "$scratch/repo" "$scratch/second/repo"
+test_repo="$scratch/second/repo" run_mode
+second_phone=$(phone_name)
+[[ -n $second_phone && $second_phone != $first_phone ]]
+assert_has "shots=${scratch:A}/second/repo/build/shots"
+SHOT_DIR="$scratch/custom-shots" run_mode
+[[ $(phone_name) == $first_phone ]]
+assert_has "shots=$scratch/custom-shots"
+
+assert_lacks "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsIn"
+SLACKWATER_SETTINGS_SMOKE=1 SLACKWATER_ONLY='A/B' SLACKWATER_SKIP='C/D' run_mode
+assert_has "-only-testing:A/B -skip-testing:C/D"
+assert_lacks "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsInKorean"
+assert_lacks "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsInEnglish"
+for lang in French Spanish Japanese German Portuguese Dutch Norwegian Danish Finnish Italian EuropeanPortuguese Swedish; do
+  assert_has "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsIn$lang"
+done
+
+SLACKWATER_SETTINGS_SMOKE=1 run_mode --full
+assert_lacks "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsIn"
 assert_count '^xcodebuild ' 2
-assert_has "xcrun simctl create Slackwater iPad Pro 11-inch (M5) · repo iPad Pro 11-inch (M5)"
+assert_has "xcrun simctl create Slackwater iPad Pro 11-inch (M5) · repo"
 assert_has "id=SIM-Slackwater_iPad_Pro_11-inch_(M5)_·_repo"
 assert_has "-skip-testing:SlackwaterUITests/LiveFetchTests"
 assert_has "-collect-test-diagnostics never"

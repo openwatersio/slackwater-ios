@@ -1,7 +1,11 @@
 import importlib.util
+import os
+import subprocess
 import sys
 sys.dont_write_bytecode = True
+import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 import json
 
@@ -10,6 +14,44 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 class Completeness(unittest.TestCase):
+    def test_failed_or_interrupted_export_leaves_current_work_intact(self):
+        catalog = Path("Slackwater/Localizable.xcstrings")
+        new_source = Path("Slackwater/Uncommitted.swift")
+        project = {"files": [{"path": "Slackwater"}],
+                   "localizations": {"development": "en", "supported": ["en", "fr"]}}
+        with tempfile.TemporaryDirectory() as directory:
+            previous = Path.cwd()
+            os.chdir(directory)
+            self.addCleanup(os.chdir, previous)
+            for name in ("Slackwater", "Slackwater.xcodeproj", "TestPlans"):
+                Path(name).mkdir()
+            Path("Slackwater.storekit").touch()
+            new_source.write_text('Text("New key")')
+            cache = Path("studio-cache").resolve()
+            for interrupted in (False, True):
+                with self.subTest(interrupted=interrupted):
+                    original = json.dumps({"sourceLanguage": "en", "strings": {"New key": {}}})
+                    catalog.write_text(original)
+
+                    def export(args, *, cwd, **kwargs):
+                        self.assertEqual(catalog.read_text(), original)
+                        self.assertEqual(json.loads((cwd / catalog).read_text())["strings"], {})
+                        self.assertEqual((cwd / new_source).read_text(), new_source.read_text())
+                        self.assertEqual(args[args.index("-clonedSourcePackagesDirPath") + 1], str(cache))
+                        catalog.write_text(original.replace("New key", "Typed during export"))
+                        if interrupted:
+                            raise KeyboardInterrupt
+                        return subprocess.CompletedProcess(args, 65)
+
+                    with patch.object(subprocess, "check_output", return_value=json.dumps(project)), \
+                         patch.object(subprocess, "run", side_effect=export):
+                        if interrupted:
+                            with self.assertRaises(KeyboardInterrupt):
+                                module.main(cache)
+                        else:
+                            self.assertEqual(module.main(cache), 65)
+                    self.assertIn("Typed during export", catalog.read_text())
+
     def test_shortcut_phrase_sets(self):
         key = "Tides in ${applicationName}"
         catalog = {key: {"localizations": {"ja": {"stringSet": {
