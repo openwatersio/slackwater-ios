@@ -80,8 +80,8 @@ final class AlertLineUITests: ScreenshotTestCase {
     /// A current detail's press reaches the line with a current-flavoured offer, never a tide one.
     func testALongPressOnACurrentStripOffersACurrentAlert() {
         let app = launch("-resetAlerts")
-        openSearch(app, "deception")
-        pickSearchResult(app, app.staticTexts["Deception Pass (Narrows)"].firstMatch)
+        openDeepLink(URL(string: "slackwater://station/current%3Anoaa%2FPUG1701")!)
+        XCTAssert(app.staticTexts["Deception Pass (Narrows)"].firstMatch.appears(within: 20))
         XCTAssert(line(app).appears(within: 5))
         pressStrip(app)
 
