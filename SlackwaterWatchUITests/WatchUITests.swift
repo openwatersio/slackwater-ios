@@ -93,7 +93,10 @@ import XCTest
         let card = app.buttons["reading-card"]
         XCTAssertTrue(card.waitForExistence(timeout: 10))
         card.tap()
-        XCTAssertTrue(app.buttons["sheet-favorite"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons["close-sheet"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        let favorite = app.buttons["sheet-favorite"]
+        scrollIntoView(favorite)
+        XCTAssertTrue(favorite.isHittable, app.debugDescription)
     }
 
     func testDetailOffersHandoffToPhone() {
