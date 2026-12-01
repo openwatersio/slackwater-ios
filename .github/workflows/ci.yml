@@ -814,17 +814,31 @@ jobs:
           path: build/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('Slackwater.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: spm-${{ runner.os }}-
-      - name: Run watch behavior tests
+      - name: Boot the watch and its paired iPhone
+        id: devices
+        timeout-minutes: 10
         run: |
-          mkdir -p build
           # The hosted image can boot a 27.0 watch that Xcode does not offer to this scheme.
           watch=$(xcrun simctl list devices available -j | jq -er '
             .devices["com.apple.CoreSimulator.SimRuntime.watchOS-27-2"][]
             | select(.name == "Apple Watch Series 12 (46mm)") | .udid')
+          # XCTest timed out connecting to the companion while only the watch was booted.
+          phone=$(xcrun simctl list pairs -j | jq -er --arg watch "$watch" '
+            .pairs[] | select(.watch.udid == $watch) | .phone.udid') || {
+            echo "::error::No paired iPhone found for watch $watch"
+            exit 1
+          }
+          xcrun simctl bootstatus "$phone" -b
           xcrun simctl bootstatus "$watch" -b
+          echo "watch=$watch" >> "$GITHUB_OUTPUT"
+      - name: Run watch behavior tests
+        env:
+          WATCH_UDID: ${{ steps.devices.outputs.watch }}
+        run: |
+          mkdir -p build
           set -o pipefail
           xcodebuild test -project Slackwater.xcodeproj -scheme SlackwaterWatch \
-            -destination "platform=watchOS Simulator,id=$watch" -only-testing:SlackwaterWatchUITests \
+            -destination "platform=watchOS Simulator,id=$WATCH_UDID" -only-testing:SlackwaterWatchUITests \
             -parallel-testing-enabled NO -collect-test-diagnostics never -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 360 -derivedDataPath build/DerivedData \
             -clonedSourcePackagesDirPath build/SourcePackages -resultBundlePath build/watch.xcresult | tail -40
