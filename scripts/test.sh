@@ -21,15 +21,28 @@ case $#:${1:-} in
 esac
 
 # The hosted catch-all supplies only skips so new tests automatically run there.
-only=()
-typeset -aU skip=()
-[[ -n ${SLACKWATER_ONLY:-} ]] && only=("${(@s/,/)SLACKWATER_ONLY}")
+typeset -aU only=() skip=()
 [[ -n ${SLACKWATER_SKIP:-} ]] && skip=("${(@s/,/)SLACKWATER_SKIP}")
+scope=''
 case $MODE in
   fast|full) skip+=(SlackwaterUITests/LiveFetchTests) ;;
-  unit) only+=(SlackwaterTests) ;;
-  live) only+=(SlackwaterUITests/LiveFetchTests) ;;
+  unit) scope=SlackwaterTests ;;
+  live) scope=SlackwaterUITests/LiveFetchTests ;;
 esac
+if [[ -n ${SLACKWATER_ONLY:-} ]]; then
+  for t in "${(@s/,/)SLACKWATER_ONLY}"; do
+    if [[ -z $scope || $t == "$scope" || $t == "$scope/"* ]]; then
+      only+=("$t")
+    elif [[ $scope == "$t/"* ]]; then
+      only+=("$scope")
+    else
+      print -u2 -- "$t is outside --$MODE ($scope)"
+      exit 2
+    fi
+  done
+elif [[ -n $scope ]]; then
+  only=("$scope")
+fi
 if [[ $MODE == fast && ${SLACKWATER_SETTINGS_SMOKE:-} == 1 ]]; then
   for lang in French Spanish Japanese German Portuguese Dutch Norwegian Danish Finnish Italian EuropeanPortuguese Swedish; do
     skip+=("SlackwaterUITests/SettingsLayoutTests/testSettingsIn$lang")
@@ -98,7 +111,8 @@ cd -P "$(dirname "$0")/.."
 # TEST_RUNNER_ prefix: xcodebuild strips it and sets the rest on the UI-test
 # RUNNER process, which is where ScreenshotTestCase reads M1_SHOT_DIR. A bare
 # M1_SHOT_DIR in this shell never reaches it (the tests fall back to /tmp).
-export TEST_RUNNER_M1_SHOT_DIR="${SHOT_DIR:-$PWD/build/shots}"
+shots=${SHOT_DIR:-build/shots}
+export TEST_RUNNER_M1_SHOT_DIR="${shots:a}"
 mkdir -p "$TEST_RUNNER_M1_SHOT_DIR"
 
 # Every wait in the UI target and the unit tests' wall-clock budgets were
@@ -152,31 +166,28 @@ fi
 # An explicit SLACKWATER_SIMS is taken as given and NOT erased for the same
 # reason — it may be the device you use by hand.
 own_sim() {
-  local type=$1 found count udid digest name
+  local type=$1 udid digest name
   # Codex checkouts of different branches can all be named slackwater-ios.
   digest=$(print -rn -- "$PWD" | shasum -a 256)
   name="Slackwater $type · ${PWD:t}-${digest[1,12]}"
-  found=$(xcrun simctl list devices available | grep -F "$name (") || true
-  count=$(printf '%s' "$found" | grep -c . || true)
-  # Two devices with one name is not hypothetical — it has happened here, and
-  # `-destination name=` then fails with "multiple devices matched". Refuse
-  # rather than guess which one; the run below addresses the device by id.
-  if [[ $count -gt 1 ]]; then
-    echo "error: $count simulators are named '$name'. Delete the extras:" >&2
-    printf '%s\n' "$found" >&2
-    exit 1
-  fi
-  if [[ $count -eq 0 ]]; then
-    udid=$(xcrun simctl create "$name" "$type")
-  else
-    udid=$(printf '%s' "$found" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+  udid=$(jq -er --arg name "$name" '
+    [.devices[][] | select(.name == $name) | .udid]
+    | if length == 0 then ""
+      elif length == 1 then first | select(type == "string" and length > 0)
+      else error("Multiple simulators named \($name): \(join(", "))") end
+  ' <<< "$inventory") || return 1
+  if [[ -z $udid ]]; then
+    udid=$(xcrun simctl create "$name" "$type") || return 1
   fi
   xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
-  xcrun simctl erase "$udid"
+  xcrun simctl erase "$udid" || return 1
   printf '%s' "$udid"
 }
 
 dests=()
+if (( ! ${+SLACKWATER_SIMS} )); then
+  inventory=$(xcrun simctl list devices available -j)
+fi
 for sim in "${sims[@]}"; do
   if (( ${+SLACKWATER_SIMS} )); then
     # SLACKWATER_SIM_OS pins the runtime. Without it the destination means
@@ -185,7 +196,8 @@ for sim in "${sims[@]}"; do
     # though xcodebuild lists it. Both CI paths set it (.github/workflows/ci.yml).
     dests+=("platform=iOS Simulator,name=$sim${SLACKWATER_SIM_OS:+,OS=$SLACKWATER_SIM_OS}")
   else
-    dests+=("platform=iOS Simulator,id=$(own_sim "$sim")")
+    udid=$(own_sim "$sim")
+    dests+=("platform=iOS Simulator,id=$udid")
   fi
 done
 
