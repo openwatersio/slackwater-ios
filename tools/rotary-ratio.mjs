@@ -3,8 +3,14 @@
  * the strongest cross-axis speed its model produces over a calendar year,
  * over the strongest along-axis speed, with that year's nodal corrections,
  * averaged over NODAL_YEARS. slackwater-database publishes the class from the
- * same rule (openwatersio/slackwater-database#463); this report is the
- * evidence behind the cutoff.
+ * same rule (openwatersio/slackwater-database#463) as `current.rotary`,
+ * gen-noaa-currents.mjs carries it into the bundle as `rotary`, and the app
+ * reads it there (CurrentStationRecord.isRotary). This report is the evidence
+ * behind the cutoff, never the app's class: it predicts from the bundle's
+ * three-place values where the database predicts from its stored float32
+ * constants, so a record very near the cutoff could class differently here
+ * than in the database. rotary-ratio.test.mjs holds the two to agree on the
+ * stations §10 names.
  *
  * Reads the shipped records from Resources/currents.json, as
  * gen-noaa-currents.mjs writes them, and each record's constituent

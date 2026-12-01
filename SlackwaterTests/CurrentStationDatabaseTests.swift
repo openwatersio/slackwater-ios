@@ -39,14 +39,25 @@ final class CurrentStationDatabaseTests: XCTestCase {
         }
     }
 
-    /// Each shape the reader has to rebuild: a two-axis harmonic, a
-    /// subordinate, a reference-only bin, and a paired and an unpaired gate.
+    /// Each shape the reader has to rebuild: a two-axis harmonic, a rotary
+    /// one, a subordinate, a reference-only bin, and a paired and an unpaired gate.
     func testCoversEveryRecordShape() {
         XCTAssertTrue(Self.json.contains { $0.minorConstituents != nil })
+        XCTAssertTrue(Self.json.contains { $0.isRotary })
         XCTAssertTrue(Self.json.contains { $0.isSubordinate })
         XCTAssertTrue(Self.json.contains { $0.referenceOnly == true })
         XCTAssertTrue(Self.json.contains { $0.tideReference != nil })
         XCTAssertTrue(Self.json.contains { $0.tideReference == nil && $0.referenceOnly != true })
+    }
+
+    /// The reader carries the database's rotary class: Stellwagen Basin's
+    /// water turns, and Golden Gate's reverses despite its cross-flow.
+    func testReadsTheDatabaseRotaryClass() throws {
+        XCTAssertTrue(try XCTUnwrap(CurrentStationRecord.record(id: "noaa/BOS1130")).isRotary)
+        let goldenGate = try XCTUnwrap(CurrentStationRecord.record(id: "noaa/SFB1203"))
+        XCTAssertNotNil(goldenGate.minorConstituents)
+        XCTAssertFalse(goldenGate.isRotary)
+        XCTAssertFalse(CurrentStationRecord.all.contains { $0.isRotary && $0.isSubordinate })
     }
 
     /// Every 20th station, which reaches harmonic, two-axis and subordinate

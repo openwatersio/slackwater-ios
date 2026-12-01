@@ -47,6 +47,25 @@ test("the model's nodal formulas reach the predictor", () => {
   assert.notEqual(schureman.toFixed(6), iho.toFixed(6));
 });
 
+// The stations current-charts §10 names on each side of the cutoff. The
+// report recomputes their ratio independently of the database, so a release
+// that moves one of them across 0.55 fails here before §10 goes stale.
+const NAMED = {
+  "noaa/SEA1003": false, "noaa/PUG1717": false, "noaa/SFB1212": false, "noaa/DEB2113": false,
+  "noaa/PUG1527": false, "noaa/SFB1203": false, "noaa/SFB1218": false, "noaa/MIH0812": false,
+  "noaa/CFR1625": false, "noaa/PUG1716": true, "noaa/PUG1607": true, "noaa/PUG1611": true,
+  "noaa/SFB1222": true, "noaa/BOS1130": true,
+};
+
+test("the report, the bundle and §10 class the named stations alike", async () => {
+  const reported = new Map((await reportedStations()).map((r) => [r.station.id, r]));
+  for (const [id, rotary] of Object.entries(NAMED)) {
+    const { station, model } = reported.get(id) ?? assert.fail(`${id} is not reported`);
+    assert.equal(station.rotary === true, rotary, `${id} bundle class`);
+    assert.equal(cycleRatio(station, model).ratio >= 0.55, rotary, `${id} report class`);
+  }
+});
+
 test("every reported station predicts with its database model", async () => {
   const reported = await reportedStations();
   assert.ok(reported.length > 0);
