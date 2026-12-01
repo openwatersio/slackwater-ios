@@ -48,13 +48,13 @@ class CIChangesTest < Minitest::Test
     end
   end
 
-  def test_push_keeps_app_validation_and_all_locales
-    %w[tools/rotary-ratio.mjs SlackwaterWatchUITests/WatchUITests.swift].each do |path|
+  def test_main_pushes_with_app_validation_also_require_the_watch_for_nightly
+    %w[Slackwater/SettingsView.swift tools/rotary-ratio.mjs SlackwaterWatchUITests/WatchUITests.swift THIRD-PARTY-NOTICES.md].each do |path|
       result = CIChanges.classify([path], "push")
-      assert_equal %w[true full 0], result.values_at(:app, :data, :settings_smoke)
+      assert_equal %w[true full true 0], result.values_at(:app, :data, :watch, :settings_smoke), path
     end
-    assert_equal "true", CIChanges.classify(["THIRD-PARTY-NOTICES.md"], "push")[:app]
-    assert_equal "docs", CIChanges.classify(["docs/current-charts.md"], "push")[:data]
+    docs = CIChanges.classify(["docs/current-charts.md"], "push")
+    assert_equal %w[false docs false 0], docs.values_at(:app, :data, :watch, :settings_smoke)
   end
 
   def git(*args)

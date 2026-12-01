@@ -51,6 +51,8 @@ module CIChanges
 
     # THIRD-PARTY-NOTICES.md is an input to the phone and data attribution tests.
     inputs = paths.reject { |p| p.start_with?("docs/") || ROOT_DOCS.include?(p) }
+    # Nightly can archive any successful main app run, including one after a watch regression.
+    return FULL if event == "push" && !inputs.empty?
     root_inputs = inputs.reject { |p| p.include?("/") }
     return FULL unless (root_inputs - %w[Slackwater.storekit THIRD-PARTY-NOTICES.md]).empty?
 
