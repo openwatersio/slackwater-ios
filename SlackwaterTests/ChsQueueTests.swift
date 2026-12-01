@@ -7,30 +7,46 @@ import Combine
 @testable import Slackwater
 
 final class ChsQueueTests: XCTestCase {
+    private final class Reachability {
+        @Published var online = false
+    }
+
     @MainActor
-    func testReconnectingClearsATransientOnlineFailureAndKeepsATerminalOne() async {
+    func testReconnectingRequestsTheDeferredGateAndKeepsTheTerminalFailure() async throws {
+        let transient = try XCTUnwrap(ChsCurrentGateInfo.all.first {
+            $0.isOnline && ChsModelStore.loadOnline($0.id) == nil && ChsModelStore.loadLegacyOnline($0.id) == nil
+        })
+        let terminal = try XCTUnwrap(ChsCurrentGateInfo.all.first { $0.isOnline && $0.id != transient.id })
         let markers = savedDownloadMarkers()
         let cooldowns = UserDefaults.standard.object(forKey: ChsFitService.incompleteRetryKey)
-        let online = CurrentValueSubject<Bool, Never>(false)
-        let service = ChsFitService(onlineChanges: online.eraseToAnyPublisher())
+        let reachability = Reachability()
+        let service = ChsFitService(onlineStatus: reachability.$online)
         service.resetOnlineStateForTesting()
         defer {
             service.resetOnlineStateForTesting()
             restoreDownloadMarkers(markers)
             UserDefaults.standard.set(cooldowns, forKey: ChsFitService.incompleteRetryKey)
         }
-        let due = appNow()
-        service.noteOnlineFailure("temporary", error: "lost signal", permanent: false, at: due)
-        service.noteOnlineFailure("terminal", error: "no predictions", permanent: true, at: due)
-        XCTAssertEqual(service.onlineStates["temporary"], .deferred(due.addingTimeInterval(ChsQueue.backoff(attempts: 1))))
+        var requested: [String] { AppGroup.defaults.stringArray(forKey: AppGroup.requestedDownloadsKey) ?? [] }
+        service.captureCohort(ids: [transient.id, terminal.id], heroID: transient.id)
+        // Finishing a request for another week releases it while today's predictions are still missing.
+        service.finishOnlineFetch(transient.id)
+        service.beginOnlineFetch(transient)
+        let failedAt = appNow()
+        service.noteOnlineFailure(transient.id, error: "lost signal", permanent: false, at: failedAt)
+        service.noteOnlineFailure(terminal.id, error: "no predictions", permanent: true, at: failedAt)
+        XCTAssertEqual(service.onlineStates[transient.id], .deferred(failedAt.addingTimeInterval(ChsQueue.backoff(attempts: 1))))
+        XCTAssertFalse(requested.contains(transient.id))
 
-        let reconnected = expectation(description: "the deferred gate can retry")
-        let observation = service.$onlineStates.first { $0["temporary"] == .idle }
+        let reconnected = expectation(description: "reconnection releases the retry backoff")
+        let observation = service.$onlineStates.first { $0[transient.id] == .idle }
             .sink { _ in reconnected.fulfill() }
         defer { observation.cancel() }
-        online.send(true)
+        reachability.online = true
         await fulfillment(of: [reconnected], timeout: 2)
-        XCTAssertEqual(service.onlineStates["terminal"], .failed("no predictions"))
+        XCTAssertTrue(requested.contains(transient.id), "the uncovered gate needs a new download request")
+        XCTAssertEqual(service.onlineStates[terminal.id], .failed("no predictions"))
+        XCTAssertFalse(requested.contains(terminal.id))
     }
 
     @MainActor
