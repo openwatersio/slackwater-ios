@@ -9,8 +9,16 @@ import Combine
 final class ChsQueueTests: XCTestCase {
     @MainActor
     func testReconnectingClearsATransientOnlineFailureAndKeepsATerminalOne() async {
+        let markers = savedDownloadMarkers()
+        let cooldowns = UserDefaults.standard.object(forKey: ChsFitService.incompleteRetryKey)
         let online = CurrentValueSubject<Bool, Never>(false)
         let service = ChsFitService(onlineChanges: online.eraseToAnyPublisher())
+        service.resetOnlineStateForTesting()
+        defer {
+            service.resetOnlineStateForTesting()
+            restoreDownloadMarkers(markers)
+            UserDefaults.standard.set(cooldowns, forKey: ChsFitService.incompleteRetryKey)
+        }
         let due = appNow()
         service.noteOnlineFailure("temporary", error: "lost signal", permanent: false, at: due)
         service.noteOnlineFailure("terminal", error: "no predictions", permanent: true, at: due)
