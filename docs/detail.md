@@ -353,7 +353,7 @@ The footer starts with "Predictions — not for navigation" in small uppercase, 
 | Other tide (TICON-4, Kartverket, LINZ, DMI, Japan Coast Guard, Japan Meteorological Agency) | "<datum> chart datum. Harmonic constants from <publisher>." DMI and both Japanese agencies use their full source and editing notices. JMA also credits the TICON-4 gauge positions. The publisher comes from the station database's `source.name`. |
 | Canadian tide | "<datum> chart datum. Downloaded from CHS (IWLS), then fitted and computed on this device. These are not CHS-published predictions." |
 | Canadian tide, preview showing (§12.1.1) | "Official CHS tide predictions, downloaded to this device. Heights are above LLWLT chart datum." Station details' Prediction reads "Official CHS predictions". |
-| NOAA current | "NOAA harmonic current prediction. Flood direction N°T. Speeds use <unit>." |
+| NOAA current | "NOAA harmonic current prediction. Flood direction N°T. Speeds use <unit>." The unit is the word "knots" in the reader's language, translated as the unit's name on its own (Finnish "solmu", not the "solmua" that follows a number), or the symbol km/h or m/s. |
 | NOAA subordinate current | "NOAA subordinate station: <reference>'s slacks and maxima, corrected by published offsets. Flood direction N°T." The reference name is omitted when it is the station's own name. |
 | Canadian current | "Downloaded from CHS (IWLS), then fitted and computed on this device. These are not CHS-published predictions. Flood direction N°T." |
 | Derived gate | "Slackwater estimates <gate> slack times from high and low water at <port>, using a cruising rule of thumb. CHS does not publish current predictions for this pass." |
@@ -377,6 +377,8 @@ A disclosure, "Station details", collapsed by default and at least 44 units tall
 ## 11. Nearby
 
 A "Nearby" heading with the series filter shared with the list (list §5.2), then the six nearest stations in that series as regular station cards (list §6), with their reading, curve, or download state. A current card's reading is the water's full speed and its direction from SlackwaterKit, the published flood or ebb bearing for the speed's sign on a station without cross-flow constants (list §6.2). Below each card are its kind and provider, and the distance with a 16-point compass direction from this station. Kinds show the series and provider, such as "Tide · NOAA", "Tide · JMA", "Current · NOAA", or "Current · CHS". A 220-unit map frames those stations with this station marked; tapping the map away from a pin opens the full map.
+
+When returning to a detail, the Nearby map shows its station pins as soon as the map renders in view.
 
 Older online-current downloads can contain only the station-axis component. When full-vector data is unavailable, the detail shows a labeled approximate axis speed for now; it does not infer a slack event or comfort window. The app refreshes the download when connectivity and the retry policy allow.
 

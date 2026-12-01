@@ -769,8 +769,8 @@ scrubber §18 holds the detail strip's own list. Fixing one should remove it her
   commentary stops are Slack, Slack window, Slack window closes, Max flood and Max ebb (scrubber
   §10), which §4.2 keeps.
 - **No hodograph** (§10). A rotary station has only the major-axis strip, and the detail offers
-  no view switch. Neither app classes a station as rotary yet: the class waits on
-  openwatersio/slackwater-database#463.
+  no view switch. The bundle carries slackwater-database's class as `rotary` and
+  `CurrentStationRecord.isRotary` reads it, but nothing draws from it yet (#971).
 - **"Set" still reaches people** (§10, detail §8.6 and §10.1, list §6.2). The printed current
   table's column, the Station details rows and provenance footers, and the spoken card reading
   still say set; the documents say direction.

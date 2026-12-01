@@ -70,6 +70,8 @@ extension CurrentStationRecord {
                 ?? (current?.minorMeanFlow == nil ? nil : []),
             minorMeanFlow: current?.minorMeanFlow.map(thousandths),
             azimuth: current?.azimuth.map(thousandths),
+            // The reader says false where the file has no flag; the JSON omits it.
+            rotary: current?.rotary == true ? true : nil,
             predictionModel: offsets == nil ? StationPredictionModel(station) : nil)
     }
 }

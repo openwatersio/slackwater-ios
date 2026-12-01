@@ -85,12 +85,31 @@ test("every station carries its database record's fields, in the engine's units"
   }
 });
 
-test("the rotary stations ship their minor axis, Kodiak's among them", () => {
-  const rotary = stations.filter((s) => s.minorConstituents);
-  assert.ok(rotary.length > 850, `only ${rotary.length} stations carry a minor axis`);
+test("the two-axis stations ship their minor axis, Kodiak's among them", () => {
+  const twoAxis = stations.filter((s) => s.minorConstituents);
+  assert.ok(twoAxis.length > 850, `only ${twoAxis.length} stations carry a minor axis`);
   const kod = stations.find((s) => s.id === "noaa/KOD0901");
   assert.ok(kod?.minorConstituents?.length > 0, "noaa/KOD0901 carries no minor constituents");
   assert.equal(kod.azimuth, kod.floodDirection);
+});
+
+// The rotary class is the database's (current-charts §10); the bundle copies
+// it, true or absent, and computes nothing.
+test("every station carries its database record's rotary class", () => {
+  for (const s of stations) {
+    assert.ok(s.rotary === undefined || s.rotary === true, `${s.id} rotary is ${s.rotary}`);
+    assert.equal(s.rotary === true, db.byId(s.id).current.rotary === true, s.id);
+  }
+  // Every primary NOAA record the database classes rotary ships, so a filter
+  // that drops one cannot pass by dropping it from both files.
+  const shipped = new Set(stations.map((s) => s.id));
+  assert.deepEqual(db.all.filter((d) => d.current?.rotary && d.id.startsWith("noaa/") && !d.id.includes("@")
+    && !shipped.has(d.id)).map((d) => d.id), []);
+  assert.ok(stations.some((s) => s.rotary), "no station is rotary");
+  assert.equal(stations.find((s) => s.id === "noaa/BOS1130")?.rotary, true, "Stellwagen Basin");
+  const goldenGate = stations.find((s) => s.id === "noaa/SFB1203");
+  assert.ok(goldenGate?.minorConstituents, "noaa/SFB1203 ships no minor axis");
+  assert.equal(goldenGate.rotary, undefined, "Golden Gate is reversing");
 });
 
 test("no subordinate carries a minor axis", () => {
@@ -187,6 +206,7 @@ test("currents.tcdb holds the stations of currents.json", async () => {
     assert.equal(t.timezone, s.timezone, s.id);
     assert.equal(t.current.tide_reference, s.tideReference, s.id);
     assert.equal(t.current.offsets?.reference, s.reference, s.id);
+    assert.equal(t.current.rotary, s.rotary, s.id);
     // Three places, as the generator writes them; float32 in the database.
     const r = (v) => (v === undefined ? undefined : round3(v));
     const cons = (list) => (list ?? []).map((c) => [c.name, r(c.amplitude), r(c.phase)]);

@@ -7,7 +7,8 @@
  * NOAA CO-OPS (public domain) and keeps the reviewed bundle. Every station
  * ships its flood axis; where a harmonic station publishes cross-flow, the
  * database carries its minor-axis constants and the bundle ships them
- * (bundle.mjs minorAxis), so SlackwaterKit reads its set as a vector.
+ * (bundle.mjs minorAxis), so SlackwaterKit reads its set as a vector. A
+ * record the database classes rotary (current-charts §10) ships `rotary: true`.
  *
  * Filters, all inherited from slackwater-web's build-currents.mjs, all still
  * load-bearing:
@@ -86,6 +87,9 @@ function fromDatabase(s) {
       .map((k) => ({ name: k.name, amplitude: round3(k.amplitude), phase: round3(k.phase) })),
     // A subordinate is its reference's events, offset; it has no axes of its own.
     ...(!o && minorAxis(c)),
+    // The database's rotary class (current-charts §10), true or absent like
+    // its own field; the database writes it only on a harmonic record.
+    ...(c.rotary && { rotary: true }),
     ...(o && {
       reference: o.reference.slice(NOAA.length),
       slackBeforeFloodOffset: o.slack_before_flood * MINUTE,
@@ -172,6 +176,7 @@ const kept = bundle.stations
         minorMeanFlow: s.minorMeanFlow,
         azimuth: s.azimuth,
       }),
+      ...(s.rotary && { rotary: true }),
       // Seconds and ratios, exactly as the bundle (and the engine) spell them.
       ...(isSubordinate(s) && {
         reference: `noaa/${s.reference}`,
@@ -226,8 +231,8 @@ const size = writeBundle(join(res, "currents.json"), stations);
  *
  * Each record is the database's own row for its identity and provenance,
  * with everything this generator resolved written over it: display name,
- * region, timezone, pairing, and the constituents, axes and offsets exactly
- * as currents.json carries them. Offsets go back to the database's whole
+ * region, timezone, pairing, and the constituents, axes, offsets and rotary
+ * class exactly as currents.json carries them. Offsets go back to the database's whole
  * minutes. A reference-only bin needs no flag, because its id is the only
  * one with an "@". Quality stays out, as it does for tides.
  */
@@ -255,6 +260,7 @@ const tcdb = buildDatabase(stations.map((s) => ({
       minor_mean_flow: s.minorMeanFlow,
       azimuth: s.azimuth,
     }),
+    ...(s.rotary && { rotary: true }),
     ...(s.reference && {
       offsets: {
         reference: s.reference,

@@ -144,9 +144,16 @@ struct CurrentStationRecord: Decodable, Identifiable, Hashable, StationIdentity 
     var minorConstituents: [Con]? = nil
     var minorMeanFlow: Double? = nil
     var azimuth: Double? = nil
+    /// slackwater-database's rotary class (current-charts §10), carried by
+    /// gen-noaa-currents: true on a harmonic record whose cross-axis flow is
+    /// a large share of its flow along the azimuth, absent everywhere else.
+    var rotary: Bool? = nil
     var predictionModel: StationPredictionModel? = nil
 
     var isSubordinate: Bool { reference != nil }
+    /// Whether the chart should draw this station's water as a hodograph
+    /// rather than a major-axis strip (#971). The app classes nothing itself.
+    var isRotary: Bool { rotary == true }
     var referenceRecord: CurrentStationRecord? { reference.flatMap { CurrentStationRecord.record(id: $0) } }
 
     var engineStation: any CurrentPredicting {
