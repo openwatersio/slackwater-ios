@@ -149,11 +149,9 @@ func slackAxisMoments(windows: [WindowRun], cores: [WindowRun], slacks: [Date],
 }
 
 func sampleEvents(_ samples: [CurrentPoint]) -> [CurrentEvent] {
-    let points = samples.filter { !($0.magnitudeIsKnown && $0.direction == nil && $0.magnitude > 0) }
+    let points = samples.filter { !$0.hasUnknownAxis }
     guard points.count > 1 else { return [] }
-    let unknownIndices = samples.indices.filter {
-        samples[$0].magnitudeIsKnown && samples[$0].direction == nil && samples[$0].magnitude > 0
-    }
+    let unknownIndices = samples.indices.filter { samples[$0].hasUnknownAxis }
     var events: [CurrentEvent] = []
     var runStart = 0
     var lastNonzeroSign: Int = 0    // +1, -1, or 0 (no nonzero yet)

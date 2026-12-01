@@ -1255,7 +1255,7 @@ struct TimelineCanvas: View {
         let reach = TimeInterval(CurveStyle.runWidth / 2 + CurveStyle.haloGap) / Timeline.pph * 3600
         var groups: [[CurrentPoint]] = []
         for p in points {
-            if p.magnitudeIsKnown && p.direction == nil && p.magnitude > 0 { groups.append([]); continue }
+            if p.hasUnknownAxis { groups.append([]); continue }
             if groups.isEmpty { groups.append([]) }
             groups[groups.count - 1].append(p)
         }
@@ -1280,7 +1280,7 @@ struct TimelineCanvas: View {
         let points = window(data.currentPoints, { $0.time }, t0, t1)
         var groups: [[CurrentPoint]] = []
         for p in points {
-            if p.magnitudeIsKnown && p.direction == nil && p.magnitude > 0 { groups.append([]); continue }
+            if p.hasUnknownAxis { groups.append([]); continue }
             if groups.isEmpty { groups.append([]) }
             groups[groups.count - 1].append(p)
         }

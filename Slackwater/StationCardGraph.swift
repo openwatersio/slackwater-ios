@@ -489,7 +489,7 @@ extension CurrentStationRecord {
         let events = currentEventsMatchingWater(raw, events: s.events(from: start, to: end), station: s)
         let slackTimes = events.filter { $0.kind == .slack }.map(\.time)
         return StationCardGraph(
-            points: raw.map { .init(time: $0.time, value: $0.speed, axisKnown: !($0.magnitudeIsKnown && $0.direction == nil && $0.magnitude > 0)) },
+            points: raw.map { .init(time: $0.time, value: $0.speed, axisKnown: !$0.hasUnknownAxis) },
             extremes: events
                 .filter { $0.kind != .slack }
                 .map { event in
@@ -523,7 +523,7 @@ extension ChsOnlineWindow {
         let events = events(from: start, to: end)
         let slackTimes = events.filter { $0.kind == .slack }.map(\.time)
         return StationCardGraph(
-            points: raw.map { .init(time: $0.time, value: $0.speed, axisKnown: !($0.magnitudeIsKnown && $0.direction == nil && $0.magnitude > 0)) },
+            points: raw.map { .init(time: $0.time, value: $0.speed, axisKnown: !$0.hasUnknownAxis) },
             extremes: events
                 .filter { $0.kind != .slack }
                 .map { event in
