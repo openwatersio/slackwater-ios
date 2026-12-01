@@ -192,11 +192,10 @@ raise "the hosted build must yield to the Studio" unless jobs.fetch("build").fet
 trusted = jobs.fetch("route").fetch("steps").first.fetch("env").fetch("TRUSTED")
 raise "route must trust a push to main or a person's same-repository, non-Dependabot pull request" unless trusted == "${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type == 'User' && !startsWith(github.event.pull_request.head.ref, 'dependabot/')) }}"
 watch = jobs.fetch("watch")
-setup = watch.fetch("steps").find { |step| step["id"] == "devices" }
-watch_tests = watch.fetch("steps").find { |step| step["name"] == "Run watch behavior tests" }
-raise "watch setup and testing must leave time to upload evidence" unless
-  setup.fetch("timeout-minutes") + watch_tests.fetch("timeout-minutes") < watch.fetch("timeout-minutes")
 evidence = watch.fetch("steps").find { |step| step.dig("with", "name") == "watch-results" }
+before_evidence = watch.fetch("steps").take_while { |step| step != evidence }
+raise "leave time to upload watch diagnostics if setup or XCTest times out" unless
+  before_evidence.sum { |step| step.fetch("timeout-minutes") } + 5 <= watch.fetch("timeout-minutes")
 raise "a failed or cancelled watch run must retain its log and result bundle" unless
   evidence.fetch("if") == "failure() || cancelled()" && (%w[build/watch.log build/watch.xcresult] - evidence.dig("with", "path").split).empty?
 

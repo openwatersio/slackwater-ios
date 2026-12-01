@@ -800,15 +800,18 @@ jobs:
     needs: changes
     if: needs.changes.outputs.watch == 'true'
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 48
     concurrency:
       group: ci-watch-${{ github.event_name == 'push' && github.run_id || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@v7.0.1
+        timeout-minutes: 2
       - name: Check the Xcode version
+        timeout-minutes: 1
         run: *check-hosted-xcode
       - uses: actions/cache@v6.1.0
+        timeout-minutes: 3
         with:
           path: build/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('Slackwater.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
