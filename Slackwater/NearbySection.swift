@@ -33,6 +33,9 @@ struct NearbySection: View {
     /// Ranked on a filter change, not in `body`: the scaffold re-renders on
     /// every scrub frame, and ranking sorts the whole catalog.
     @State private var stations: [StationItem] = []
+    @State private var mapMount = 0
+    @State private var mapIsVisible = false
+    @State private var mapNeedsRefresh = false
     @Environment(\.openStationItem) private var open
     @Environment(\.openMapFocused) private var openMapFocused
 
@@ -60,20 +63,34 @@ struct NearbySection: View {
                                      onSelect: open)
                     // The representable reads its camera once, in makeUIView.
                     .id(stations.map(\.id))
+                    .id(mapMount)
                     .frame(height: 220)
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .strokeBorder(SN.cardStroke, lineWidth: 0.5))
                     .accessibilityIdentifier("nearby-map")
+                    .onScrollVisibilityChange(threshold: 0.2) { visible in
+                        mapIsVisible = visible
+                        refreshMapIfVisible()
+                    }
             }
         }
         .padding(.horizontal, 16)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nearby")
+        .onAppear { refreshMapIfVisible() }
+        // MapLibre can return from a pushed detail with a basemap but no station pins.
+        .onDisappear { mapNeedsRefresh = true }
         .onChange(of: filter, initial: true) {
             stations = StationItem.nearby(lat: lat, lon: lon, excluding: originID,
                                           series: filter)
         }
+    }
+
+    private func refreshMapIfVisible() {
+        guard mapNeedsRefresh, mapIsVisible else { return }
+        mapMount += 1
+        mapNeedsRefresh = false
     }
 
     private func row(_ near: StationItem) -> some View {
