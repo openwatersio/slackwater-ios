@@ -255,6 +255,10 @@ struct TimelineData {
     let tideExtremes: [TideExtreme]
     let currentPoints: [CurrentPoint]  // empty when tide-only
     let currentEvents: [CurrentEvent]
+    var predictionEnd: Date? = nil
+    var hasDownloadEdge = false
+
+    var fogEnd: Date? { hasDownloadEdge ? end : predictionEnd }
     let snapTimes: [Date]    // prototype stops(): turns + slacks/maxes + sun events + greatest eclipses
 
     /// Lunar eclipses with a peak inside the window and at least one contact
@@ -302,12 +306,22 @@ struct TimelineData {
     var scheduleRange: ClosedRange<Date> {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = tz
-        return anchor...cal.date(byAdding: .day, value: Int(Timeline.scheduleDays), to: anchor)!
+        let weekEnd = cal.date(byAdding: .day, value: Int(Timeline.scheduleDays), to: anchor)!
+        return anchor...min(weekEnd, max(anchor, predictionEnd ?? weekEnd))
     }
 
     /// Is `t` inside the drawn window? The guard on anything positioned by
     /// absolute time rather than by the window itself.
     func contains(_ t: Date) -> Bool { t >= start && t <= end }
+
+    func isAtFogEnd(_ time: Date) -> Bool {
+        guard let fogEnd, contains(fogEnd) else { return false }
+        return time >= fogEnd
+    }
+
+    func isAtPredictionEnd(_ time: Date) -> Bool {
+        !hasDownloadEdge && isAtFogEnd(time)
+    }
 
     /// The days with any part of them on the strip — the ONE definition of what
     /// day chrome draws, derived from the window so it can't drift again. It
@@ -334,6 +348,10 @@ struct TimelineData {
     func clearsLabelEdges(_ t: Date) -> Bool {
         let margin = Timeline.labelEdgeHours * 3600
         return t >= start.addingTimeInterval(margin) && t <= end.addingTimeInterval(-margin)
+    }
+
+    func showsDayMark(at time: Date) -> Bool {
+        fogEnd != end || time <= end.addingTimeInterval(-Timeline.labelEdgeHours * 3600)
     }
 
     /// Each sun event paired with the next when that is the other kind, since a sunset can fall after local midnight, before its civil day's sunrise.
@@ -364,7 +382,14 @@ struct TimelineData {
     /// `snapTimes` without sunrise and sunset when Settings hides their marks, so nothing on the phone
     /// lands on a mark drawn nowhere.
     func stops(showingSun: Bool) -> [Date] {
-        showingSun ? snapTimes : snapTimes.filter { !sunOnlyStops.contains($0) }
+        var times = snapTimes
+        if !showingSun || fogEnd == end {
+            times.removeAll { sunOnlyStops.contains($0) && (!showingSun || !showsDayMark(at: $0)) }
+        }
+        if let fogEnd, contains(fogEnd), times.last != fogEnd {
+            times.append(fogEnd)
+        }
+        return times
     }
 
     /// Includes a stop the rest already sits on, so the phone and the Crown both land on its exact instant.
@@ -557,13 +582,15 @@ struct TimelineData {
     /// counts if it lands within the pad; only `currentPoints`/`snapTimes`
     /// clip to the visible window.
     static func build(onlinePoints: [CurrentPoint], tz: TimeZone, lat: Double, lon: Double,
-                      now: Date, anchor: Date, threshold: Double = slackThresholdKn) -> TimelineData {
+                      now: Date, anchor: Date, threshold: Double = slackThresholdKn,
+                      predictionEnd: Date? = nil) -> TimelineData {
         let chrome = dayChrome(tz: tz, lat: lat, lon: lon, anchor: anchor, now: now)
-        let start = chrome.start, end = chrome.end
+        let start = chrome.start, end = min(chrome.end, predictionEnd ?? chrome.end)
 
         let currentPoints = onlinePoints.filter { $0.time >= start && $0.time <= end }
         let currentEvents = currentEventsMatchingWater(onlinePoints, events: sampleEvents(onlinePoints)).filter {
-            $0.time >= start.addingTimeInterval(-eventPad) && $0.time <= end.addingTimeInterval(eventPad)
+            $0.time >= start.addingTimeInterval(-eventPad) &&
+                $0.time <= min(end.addingTimeInterval(eventPad), predictionEnd ?? .distantFuture)
         }
 
         // Online gates DO get slack windows, unlike derived gates. The reason
@@ -587,7 +614,8 @@ struct TimelineData {
                             start: start, end: end, days: chrome.days,
                             tidePoints: [], tideRates: [], tideExtremes: [],
                             currentPoints: currentPoints, currentEvents: currentEvents,
-                            snapTimes: snaps, eclipses: eclipses, solarEclipses: solarEclipses,
+                            predictionEnd: predictionEnd, snapTimes: snaps,
+                            eclipses: eclipses, solarEclipses: solarEclipses,
                             slackWindows: windows, slackCores: cores, slackThreshold: threshold,
                             sunOnlyStops: Set(sunTimes).subtracting(others))
     }
@@ -607,7 +635,8 @@ struct TimelineData {
         let snaps = Array(Set(others + sun)).filter { coverage.contains($0) }.sorted()
         return TimelineData(tz: tide.tz, anchor: anchor, today: chrome.today, start: start, end: end,
                             days: chrome.days, tidePoints: points, tideRates: rates, tideExtremes: extremes,
-                            currentPoints: [], currentEvents: [], snapTimes: snaps,
+                            currentPoints: [], currentEvents: [], predictionEnd: end,
+                            hasDownloadEdge: true, snapTimes: snaps,
                             eclipses: eclipses, solarEclipses: solar, slackWindows: [],
                             sunOnlyStops: Set(sun).subtracting(others))
     }
@@ -906,12 +935,34 @@ struct TimelineCanvas: View {
     /// feeling once the window slides for weeks. Cost is now proportional to
     /// the tile.
     private func draw(_ ctx: GraphicsContext, from t0: Date, to t1: Date) {
-        // Tracks first: their night shade runs down through the axis rows,
-        // and the day chrome's labels go over it.
+        let fogDuration: TimeInterval = 6 * 3600
+        if let end = data.fogEnd, t0 < end, t1.timeIntervalSince(end) > -fogDuration {
+            ctx.drawLayer { tracks in
+                drawTracks(tracks, t0, t1)
+                var fog = tracks
+                // Preserve the transparent sky around the tracks.
+                fog.blendMode = .sourceAtop
+                drawPredictionFog(fog, from: end.addingTimeInterval(-fogDuration), to: end)
+            }
+        } else {
+            drawTracks(ctx, t0, t1)
+        }
+        drawDayChrome(ctx, t0, t1)
+    }
+
+    private func drawTracks(_ ctx: GraphicsContext, _ t0: Date, _ t1: Date) {
         if geo.hasTide { drawTide(ctx, t0, t1) }
         if geo.hasCurrent { drawCurrent(ctx, t0, t1) }
         drawAlertMarkers(ctx, alertMarkerXs(alertMoments, in: data, between: t0, and: t1))
-        drawDayChrome(ctx, t0, t1)
+    }
+
+    private func drawPredictionFog(_ ctx: GraphicsContext, from start: Date, to end: Date) {
+        let x0 = data.x(start), x1 = data.x(end)
+        let top = geo.alertLineTop
+        let area = CGRect(x: x0, y: top, width: x1 - x0, height: geo.bodyBottom - top)
+        ctx.fill(Path(area), with: .linearGradient(
+            Gradient(colors: [SN.canvas.opacity(0), SN.canvas.opacity(0.85)]),
+            startPoint: CGPoint(x: x0, y: top), endPoint: CGPoint(x: x1, y: top)))
     }
 
     /// An alert's moment: a hairline through the plot with a filled bell at its top, in the pad
@@ -1013,19 +1064,22 @@ struct TimelineCanvas: View {
             // band is what the label names, and clock noon sits toward
             // sunrise all DST season. Fixed size, not `.caption2` — chart
             // labels do not scale (current spec §7.5).
-            let labelX = data.x(data.dayLabelTime(day))
-            ctx.draw(Text(relativeDayLabel(day.start, data.tz, today: data.today))
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(SN.foam.opacity(0.85)),
-                     at: CGPoint(x: labelX, y: geo.dayY),
-                     anchor: .center)
-            ctx.draw(Text(monthDay(day.start, data.tz))
-                        .font(.system(size: 10, weight: .medium).monospaced())
-                        .foregroundStyle(SN.foam.opacity(0.48)),
-                     at: CGPoint(x: labelX, y: geo.dayY + 17),
-                     anchor: .center)
+            let labelTime = data.dayLabelTime(day)
+            if data.showsDayMark(at: labelTime) {
+                let labelX = data.x(labelTime)
+                ctx.draw(Text(relativeDayLabel(day.start, data.tz, today: data.today))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(SN.foam.opacity(0.85)),
+                         at: CGPoint(x: labelX, y: geo.dayY),
+                         anchor: .center)
+                ctx.draw(Text(monthDay(day.start, data.tz))
+                            .font(.system(size: 10, weight: .medium).monospaced())
+                            .foregroundStyle(SN.foam.opacity(0.48)),
+                         at: CGPoint(x: labelX, y: geo.dayY + 17),
+                         anchor: .center)
+            }
             for (t, systemImage) in [(day.sunrise, "sunrise"), (day.sunset, "sunset")] where showsSunMarks {
-                guard let t else { continue }
+                guard let t, data.showsDayMark(at: t) else { continue }
                 let x = data.x(t)
                 ctx.draw((Text(Image(systemName: systemImage)) + Text(" \(cardTime(t, data.tz))"))
                             .font(.system(size: 11, weight: .medium).monospaced())

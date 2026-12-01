@@ -723,11 +723,12 @@ func leadWhen(_ date: Date, _ tz: TimeZone,
 
 /// The localized range bar names the last day shown and omits the year only
 /// when both ends fall in today's year.
-func weekRangeLabel(anchor: Date, today: Date, tz: TimeZone,
+func weekRangeLabel(anchor: Date, today: Date, tz: TimeZone, end: Date? = nil,
                     locale: Locale = .autoupdatingCurrent) -> String {
     var cal = Calendar(identifier: .gregorian)
     cal.timeZone = tz
-    let last = cal.date(byAdding: .day, value: Int(Timeline.scheduleDays) - 1, to: anchor)!
+    let lastDay = cal.date(byAdding: .day, value: Int(Timeline.scheduleDays) - 1, to: anchor)!
+    let last = end.map { min(lastDay, max(anchor, cal.startOfDay(for: $0))) } ?? lastDay
 
     let sameYear = cal.isDate(anchor, equalTo: last, toGranularity: .year)
         && cal.isDate(anchor, equalTo: today, toGranularity: .year)

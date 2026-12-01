@@ -101,11 +101,28 @@ extension ChsFitService {
         return runs
     }
 
-    nonisolated static func onlineCoveredWindow(_ blocks: [ChsOnlineWindow], anchor: Date, name: String) throws -> ChsOnlineWindow {
-        guard let window = blocks.first(where: { $0.covers(anchor: anchor) }) else {
+    nonisolated static func onlineCoveredWindow(_ blocks: [ChsOnlineWindow], anchor: Date, name: String,
+                                              predictionEnd: Date? = nil) throws -> ChsOnlineWindow {
+        guard let window = blocks.first(where: { $0.covers(anchor: anchor, predictionEnd: predictionEnd) }) else {
             throw ChsError.incomplete("\(name): IWLS returned incomplete current predictions")
         }
         return window
+    }
+
+    nonisolated static func shortOnlineEnd(_ windows: [ChsOnlineWindow], speeds: [ChsSample],
+                                          directions: [ChsSample], requestedStart: Date,
+                                          requestedEnd: Date) -> Date? {
+        guard windows.count == 1, let window = windows.first, window.start == requestedStart,
+              window.end.addingTimeInterval(ChsOnlineWindow.sampleInterval) < requestedEnd else { return nil }
+        let endMillis = window.end.timeIntervalSince1970 * 1000
+        let speedTimes = Set(speeds.lazy.filter { $0.v.isFinite && $0.v >= 0 }.map(\.t))
+        let directionTimes = Set(directions.lazy.filter { $0.v.isFinite }.map(\.t))
+        let startMillis = requestedStart.timeIntervalSince1970 * 1000
+        let grid = stride(from: startMillis, through: endMillis, by: ChsOnlineWindow.sampleInterval * 1000)
+        guard speeds.lazy.map(\.t).max() == endMillis,
+              directions.lazy.map(\.t).max() == endMillis,
+              grid.allSatisfy({ speedTimes.contains($0) && directionTimes.contains($0) }) else { return nil }
+        return window.end
     }
 
     /// The fit-reject gates (`ChsCurrentGateInfo.isOnline`) get no on-device fit
@@ -182,8 +199,9 @@ extension ChsFitService {
             result = .failure(error)
         }
         let today = todayLocal(gate.tz)
-        if anchor != today, (try? result.get().covers(anchor: today)) != true,
-           ChsModelStore.loadOnline(gate.id)?.block(covering: today) == nil {
+        let predictionEnd = shared.onlinePredictionEnds[gate.id]
+        if anchor != today, (try? result.get().covers(anchor: today, predictionEnd: predictionEnd)) != true,
+           ChsModelStore.loadOnline(gate.id)?.block(covering: today, predictionEnd: predictionEnd) == nil {
             _ = try? await fetch(today)
         }
         return try result.get()
@@ -212,7 +230,8 @@ extension ChsFitService {
                 if Task.isCancelled {
                     onlineFetchCancelled(gate)
                 } else if automatic,
-                          ChsModelStore.loadOnline(gate.id)?.block(covering: todayLocal(gate.tz)) != nil {
+                          ChsModelStore.loadOnline(gate.id)?.block(covering: todayLocal(gate.tz),
+                                                                 predictionEnd: onlinePredictionEnds[gate.id]) != nil {
                     noteOnlineRefreshFailure(gate.id)
                 } else if case .incomplete = error as? ChsError,
                           !incompleteOnlineRequestIsForToday(anchor: anchor, today: todayLocal(gate.tz), tz: gate.tz) {
@@ -250,60 +269,136 @@ extension ChsFitService {
         // set covering start…end (up to 7 days of slop at the grid boundary,
         // same tradeoff the fit path already makes).
         let plan = Self.chunkPlan(days: end.timeIntervalSince(start) / 86_400, end: end)
-        let total = plan.count * 2 + 1
-        await MainActor.run { shared.setOnlineProgress(gate.id, done: 1, total: total) }
-        var speeds: [ChsSample] = [], dirs: [ChsSample] = []
-        for (index, chunk) in plan.enumerated() {
-            speeds += try await fetcher.series("wcsp1", stationID: station.id, chunk: chunk, cacheEmpty: false)
-            await MainActor.run { shared.setOnlineProgress(gate.id, done: index * 2 + 2, total: total) }
-            dirs += try await fetcher.series("wcdp1", stationID: station.id, chunk: chunk, cacheEmpty: false)
-            await MainActor.run { shared.setOnlineProgress(gate.id, done: index * 2 + 3, total: total) }
+        func readSeries(_ chunks: ArraySlice<ChsChunk>, using reader: IwlsFetcher, cache: Bool,
+                        progress: ClosedRange<Int>) async throws -> (speeds: [ChsSample], directions: [ChsSample]) {
+            let count = chunks.count * 2
+            func report(_ done: Int) async {
+                let value = progress.lowerBound + (progress.upperBound - progress.lowerBound) * done / max(count, 1)
+                await MainActor.run { shared.setOnlineProgress(gate.id, done: value, total: 100) }
+            }
+            await report(0)
+            var speeds: [ChsSample] = [], directions: [ChsSample] = []
+            for (index, chunk) in chunks.enumerated() {
+                speeds += try await reader.series("wcsp1", stationID: station.id, chunk: chunk, cacheEmpty: false, cache: cache)
+                await report(index * 2 + 1)
+                directions += try await reader.series("wcdp1", stationID: station.id, chunk: chunk, cacheEmpty: false, cache: cache)
+                await report(index * 2 + 2)
+            }
+            return (speeds, directions)
         }
-        try Task.checkCancellation()
-        // Empty or unmatched IWLS series cannot establish coverage or a current vector.
-        guard let rawVectors = Self.onlineVectors(speeds: speeds, dirs: dirs, flood: flood) else {
-            IwlsFetcher.chunkCache.purge(station.id)
-            throw ChsError.incomplete("\(gate.name): IWLS returned incomplete current predictions")
-        }
-        let vectors = Self.fillSingleOnlineGaps(projected: rawVectors.projected, magnitudes: rawVectors.magnitudes, directions: rawVectors.directions, measuredSpeeds: speeds, flood: flood)
-        if zip(vectors.magnitudes, vectors.directions).contains(where: { $0.0 > 0 && $0.1 == nil }) {
-            IwlsFetcher.chunkCache.purge(station.id)
-        }
-        let projected = vectors.projected
-        // A chunk IWLS truncates mid-series (a short response, a gap at one
-        // edge) must not be saved under the full requested start/end — that
-        // would make `covers` pass on a window with a hole in it and
-        // render a strip with a dead zone. Clamp to what actually came back,
-        // symmetrically, so a truncated fetch honestly fails coverage instead.
-        let windows = Self.onlineRuns(projected).compactMap { range -> ChsOnlineWindow? in
-            let first = Date(timeIntervalSince1970: projected[range.lowerBound].t / 1000)
-            let last = Date(timeIntervalSince1970: projected[range.upperBound - 1].t / 1000)
-            guard first <= end, last >= start else { return nil }
-            return ChsOnlineWindow(stationID: gate.id, iwlsName: station.officialName, timezone: gate.timezone,
-                                   fetchedAt: .now, start: max(start, first), end: min(end, last),
-                                   floodDirection: flood, ebbDirection: ebb,
-                                   times: range.map { projected[$0].t / 1000 }, speeds: range.map { projected[$0].v },
-                                   magnitudes: range.map { vectors.magnitudes[$0] }, directions: range.map { vectors.directions[$0] })
-        }
-        guard !windows.isEmpty else {
-            IwlsFetcher.chunkCache.purge(station.id)
-            throw ChsError.incomplete("\(gate.name): IWLS returned incomplete current predictions")
-        }
-        var saved: [ChsOnlineWindow] = []
-        for window in windows {
+
+        func makeWindows(speeds: [ChsSample], directions dirs: [ChsSample]) throws
+            -> (windows: [ChsOnlineWindow], shortEnd: Date?, newestSample: Date?) {
             try Task.checkCancellation()
-            if let merged = try? ChsModelStore.saveOnline(window, retainingFrom: windows[0].start) {
-                saved.append(merged)
-                await MainActor.run { shared.bumpOnlineFetchStamp() }
-            } else {
+            // Empty or unmatched IWLS series cannot establish coverage or a current vector.
+            guard let rawVectors = Self.onlineVectors(speeds: speeds, dirs: dirs, flood: flood) else {
+                IwlsFetcher.chunkCache.purge(station.id)
+                throw ChsError.incomplete("\(gate.name): IWLS returned incomplete current predictions")
+            }
+            let vectors = Self.fillSingleOnlineGaps(projected: rawVectors.projected, magnitudes: rawVectors.magnitudes, directions: rawVectors.directions, measuredSpeeds: speeds, flood: flood)
+            if zip(vectors.magnitudes, vectors.directions).contains(where: { $0.0 > 0 && $0.1 == nil }) {
+                IwlsFetcher.chunkCache.purge(station.id)
+            }
+            let projected = vectors.projected
+            // A chunk IWLS truncates mid-series (a short response, a gap at one
+            // edge) must not be saved under the full requested start/end — that
+            // would make `covers` pass on a window with a hole in it and
+            // render a strip with a dead zone. Clamp to what actually came back,
+            // symmetrically, so a truncated fetch honestly fails coverage instead.
+            let windows = Self.onlineRuns(projected).compactMap { range -> ChsOnlineWindow? in
+                let first = Date(timeIntervalSince1970: projected[range.lowerBound].t / 1000)
+                let last = Date(timeIntervalSince1970: projected[range.upperBound - 1].t / 1000)
+                guard first <= end, last >= start else { return nil }
+                return ChsOnlineWindow(stationID: gate.id, iwlsName: station.officialName, timezone: gate.timezone,
+                                       fetchedAt: .now, start: max(start, first), end: min(end, last),
+                                       floodDirection: flood, ebbDirection: ebb,
+                                       times: range.map { projected[$0].t / 1000 }, speeds: range.map { projected[$0].v },
+                                       magnitudes: range.map { vectors.magnitudes[$0] }, directions: range.map { vectors.directions[$0] })
+            }
+            guard !windows.isEmpty else {
+                IwlsFetcher.chunkCache.purge(station.id)
+                throw ChsError.incomplete("\(gate.name): IWLS returned incomplete current predictions")
+            }
+            let shortEnd = Self.shortOnlineEnd(windows, speeds: speeds, directions: dirs,
+                                               requestedStart: start, requestedEnd: end)
+            let timestamps = [speeds.lazy.map(\.t).max(), dirs.lazy.map(\.t).max()]
+            let newest = timestamps.compactMap { $0 }.max().map { Date(timeIntervalSince1970: $0 / 1000) }
+            return (windows, shortEnd, newest)
+        }
+
+        let knownCutoff = await MainActor.run { shared.onlinePredictionEnds[gate.id] }
+        let freshFetcher = IwlsFetcher(session: IwlsFetcher.cutoffConfirmationSession)
+        let firstReader = knownCutoff == nil ? fetcher : freshFetcher
+        let first = try await readSeries(plan[...], using: firstReader, cache: true, progress: 1...80)
+        var fetched = try makeWindows(speeds: first.speeds, directions: first.directions)
+        var disagreeingWindows: [ChsOnlineWindow] = []
+        var furthestSample = fetched.newestSample
+        var predictionEnd: Date?
+        let desired = anchor ?? todayLocal(gate.tz)
+        if let shortEnd = fetched.shortEnd, shortEnd != knownCutoff,
+           let firstTail = plan.firstIndex(where: { $0.end >= shortEnd }),
+           ChsModelStore.loadOnline(gate.id)?.blocks.contains(where: { $0.end > shortEnd }) != true {
+            // The complete prefix already establishes coverage; only the tail can disprove the cutoff.
+            let tailStart = plan[firstTail].start.timeIntervalSince1970 * 1000
+            let earlierSpeeds = first.speeds.filter { $0.t < tailStart }
+            let earlierDirections = first.directions.filter { $0.t < tailStart }
+            var confirmations = 0
+            for progress in [80...89, 89...99] {
+                do {
+                    let tail = try await readSeries(plan[firstTail...], using: freshFetcher,
+                                                    cache: false, progress: progress)
+                    let trial = try makeWindows(speeds: earlierSpeeds + tail.speeds,
+                                                directions: earlierDirections + tail.directions)
+                    furthestSample = [furthestSample, trial.newestSample].compactMap { $0 }.max()
+                    if trial.shortEnd == shortEnd {
+                        fetched = trial
+                    } else {
+                        disagreeingWindows = trial.windows
+                        break
+                    }
+                } catch let error {
+                    try Task.checkCancellation()
+                    if error is CancellationError { throw error }
+                    break
+                }
+                confirmations += 1
+            }
+            if confirmations == 2 { predictionEnd = shortEnd }
+        }
+        let windows = fetched.windows + disagreeingWindows
+        var saved: [ChsOnlineWindow] = []
+        var saveError: Error?
+        for window in windows {
+            guard !Task.isCancelled else { break }
+            do {
+                saved.append(try ChsModelStore.saveOnline(window, retainingFrom: windows[0].start))
+            } catch {
+                saveError = error
                 saved.append(window)
             }
         }
+        let store = ChsModelStore.loadOnline(gate.id)
+        let blocks = (store?.blocks ?? []) + saved
+        let newestStored = blocks.map(\.end).max()
+        let newestObserved = [newestStored, furthestSample].compactMap { $0 }.max()
+        let confirmedEnd = predictionEnd ?? knownCutoff
+        let storedCutoff = confirmedEnd.flatMap { date in
+            store?.block(covering: desired, predictionEnd: date).map { _ in date }
+        }
+        let knownEnd = await MainActor.run {
+            if let previous = shared.onlinePredictionEnds[gate.id], let newestObserved, newestObserved > previous {
+                shared.onlinePredictionEnds[gate.id] = nil
+            }
+            if !Task.isCancelled, let storedCutoff, newestObserved == storedCutoff {
+                shared.onlinePredictionEnds[gate.id] = storedCutoff
+            }
+            shared.bumpOnlineFetchStamp()
+            return shared.onlinePredictionEnds[gate.id]
+        }
         try Task.checkCancellation()
-        let desired = anchor ?? todayLocal(gate.tz)
-        let blocks = (ChsModelStore.loadOnline(gate.id)?.blocks ?? []) + saved
+        if confirmedEnd != nil, storedCutoff == nil, let saveError { throw saveError }
         do {
-            return try Self.onlineCoveredWindow(blocks, anchor: desired, name: gate.name)
+            return try Self.onlineCoveredWindow(blocks, anchor: desired, name: gate.name, predictionEnd: knownEnd)
         } catch {
             IwlsFetcher.chunkCache.purge(station.id)
             throw error
@@ -346,9 +441,16 @@ extension ChsOnlineWindow {
     /// here — a second derivation drifts, and the failure mode is this
     /// returning true for a window with a hole in it, which renders as a
     /// strip with a dead zone.
-    func covers(anchor: Date) -> Bool {
+    func covers(anchor: Date, predictionEnd: Date? = nil) -> Bool {
         let need = Timeline.window(anchor: anchor)
-        return start <= need.start && end >= need.end
+        let requiredEnd = min(need.end, predictionEnd ?? need.end)
+        return requiredEnd >= anchor && start <= need.start && end >= requiredEnd
+    }
+
+    func shortCoverageEnd(anchor: Date, through instant: Date) -> Date? {
+        let span = Timeline.window(anchor: anchor)
+        guard end < span.end, end >= instant, covers(anchor: anchor, predictionEnd: end) else { return nil }
+        return end
     }
 
     /// The list/search card's reading: nearest official sample to `now` (a card
@@ -370,8 +472,12 @@ extension ChsOnlineWindow {
 extension ChsOnlineStore {
     /// The one block covering `anchor`'s whole strip, or nil — never a stitch
     /// across a gap.
-    func block(covering anchor: Date) -> ChsOnlineWindow? {
-        blocks.first { $0.covers(anchor: anchor) }
+    func block(covering anchor: Date, predictionEnd: Date? = nil) -> ChsOnlineWindow? {
+        blocks.first { $0.covers(anchor: anchor, predictionEnd: predictionEnd) }
+    }
+
+    func shortBlock(covering anchor: Date, through instant: Date) -> ChsOnlineWindow? {
+        blocks.first { $0.shortCoverageEnd(anchor: anchor, through: instant) != nil }
     }
 
     /// A coverage question, like `covers`: the block covering `today` should
@@ -379,8 +485,8 @@ extension ChsOnlineStore {
     /// app has signal. Half a day of slack absorbs a fetch clamped to its last
     /// sample; yesterday's fetch falls a whole day short. Low Data Mode
     /// fetches only a station missing today.
-    func needsRefresh(today: Date, lowData: Bool = false) -> Bool {
-        guard let block = block(covering: today) else { return true }
+    func needsRefresh(today: Date, lowData: Bool = false, predictionEnd: Date? = nil) -> Bool {
+        guard let block = block(covering: today, predictionEnd: predictionEnd) else { return true }
         let reach = today.addingTimeInterval((Timeline.onlineFetchDays - 0.5) * 86_400)
         return !lowData && block.end < reach
     }
@@ -389,7 +495,7 @@ extension ChsOnlineStore {
     /// else the latest that began by today, which reads as expired. A later
     /// block would name a date past a gap, so with only those it is nil and
     /// reads as not downloaded.
-    func reachBlock(today: Date) -> ChsOnlineWindow? {
-        block(covering: today) ?? blocks.last { $0.start <= today }
+    func reachBlock(today: Date, predictionEnd: Date? = nil) -> ChsOnlineWindow? {
+        block(covering: today, predictionEnd: predictionEnd) ?? blocks.last { $0.start <= today }
     }
 }

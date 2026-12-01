@@ -19,6 +19,14 @@ final class ChsTidePreviewTests: XCTestCase {
         XCTAssertEqual(p.heights(from: start.addingTimeInterval(-900), to: start.addingTimeInterval(2700), step: 900).map(\.height), [-1, 1, 3])
     }
 
+    func testDrawingIncludesTheLastOfficialSampleOffThePlotGrid() {
+        let p = preview([1, 2])
+        let end = start.addingTimeInterval(900)
+        XCTAssertEqual(p.heights(from: start, to: end, step: 600).last?.time, end)
+        XCTAssertEqual(p.heights(from: start, to: end, step: 600).last?.height, 2)
+        XCTAssertEqual(p.rates(from: start, to: end, step: 600).last?.time, end)
+    }
+
     func testGapCannotMasqueradeAsDownloadedCoverage() {
         let p = ChsTidePreview(stationID: "chs-test", fetchedAt: start, samples: [
             .init(time: start, height: 1),

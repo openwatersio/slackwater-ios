@@ -88,6 +88,87 @@ final class OfflineTransitionTests: ScreenshotTestCase {
         XCTAssert(row.staticTexts["Available offline"].appears(within: 5))
     }
 
+    func testOnlineDownloadEdgeShowsProgressUntilTheNextWindowLands() {
+        let id = "chs-sechelt-rapids"
+        let token = UUID().uuidString
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Vancouver")!
+        let start = calendar.startOfDay(for: Self.fixtureDate)
+        let nearEnd = start.addingTimeInterval(179 * 3_600)
+        let instant = ISO8601DateFormatter().string(from: nearEnd)
+        let app = launch(["-chsResetModels", "-seedOnlineWindow", id, "-chsFitOnly", id,
+                          "-chsFixture", token, "-chsFixtureScenario", "hold-first", "-scrubInstant", instant])
+        openSearch(app, "skookumchuck")
+        pickSearchResult(app, app.staticTexts["Sechelt Rapids"].firstMatch)
+        let strip = app.otherElements["timeline-strip"].firstMatch
+        let progress = app.descendants(matching: .any)["online-edge-download-progress"].firstMatch
+        XCTAssert(strip.appears(within: 15))
+        settleScrub(app)
+        for _ in 0..<3 where !progress.exists {
+            scrubStrip(app)
+            settleScrub(app)
+        }
+        XCTAssert(progress.appears(within: 5))
+        XCTAssertGreaterThanOrEqual(progress.frame.minY, strip.frame.maxY)
+        XCTAssertFalse(app.descendants(matching: .any)["end-of-prediction"].exists)
+        save(app, "online-forecast-download-edge.png")
+        releaseFixture(token, "\(id)-first-chunk")
+        XCTAssert(progress.disappears(within: 20))
+        XCTAssert(strip.exists)
+    }
+
+    func testOnlinePredictionEndUsesTheAlertRowSlot() {
+        let (app, _) = fixture("online-prediction-end", "chs-sechelt-rapids")
+        openSearch(app, "skookumchuck")
+        pickSearchResult(app, app.staticTexts["Sechelt Rapids"].firstMatch)
+        let notice = app.descendants(matching: .any)["end-of-prediction"].firstMatch
+        let strip = app.otherElements["timeline-strip"].firstMatch
+        XCTAssert(strip.appears(within: 15), "a confirmed short window must show its downloaded curve")
+        XCTAssertFalse(notice.exists)
+
+        for _ in 0..<3 where !notice.exists {
+            scrubStrip(app)
+            settleScrub(app)
+        }
+        XCTAssert(notice.appears(within: 5))
+        XCTAssertEqual(notice.label, "Slackwater can't predict beyond this point")
+        XCTAssertGreaterThanOrEqual(notice.frame.minY, strip.frame.maxY)
+        XCTAssertFalse(app.descendants(matching: .any)["alert-line"].exists)
+        save(app, "online-prediction-end.png")
+
+        returnToNow(app)
+        XCTAssert(notice.disappears(within: 5))
+
+        app.terminate()
+        app.launchArguments = testArguments([])
+        app.launch()
+        openSearch(app, "skookumchuck")
+        pickSearchResult(app, app.staticTexts["Sechelt Rapids"].firstMatch)
+        XCTAssert(strip.appears(within: 10), "the downloaded samples must still draw after an offline relaunch")
+        let download = app.descendants(matching: .any)["prediction-download-edge"].firstMatch
+        for _ in 0..<3 where !download.exists {
+            scrubStrip(app)
+            settleScrub(app)
+        }
+        XCTAssert(download.appears(within: 5))
+        XCTAssertFalse(notice.exists, "a new process needs a fresh confirmation")
+
+        app.terminate()
+        app.launchArguments = testArguments(["-chsFitOnly", "chs-sechelt-rapids",
+                                             "-chsFixture", UUID().uuidString,
+                                             "-chsFixtureScenario", "online-refresh-fail"])
+        app.launch()
+        openSearch(app, "skookumchuck")
+        pickSearchResult(app, app.staticTexts["Sechelt Rapids"].firstMatch)
+        XCTAssert(strip.appears(within: 10), "a failed refresh must leave saved samples visible")
+        for _ in 0..<3 where !download.exists {
+            scrubStrip(app)
+            settleScrub(app)
+        }
+        XCTAssert(download.appears(within: 5))
+        XCTAssertFalse(notice.exists)
+    }
+
     func testTidePreviewStaysUsableOfflineThenFinishesInOpenDetail() {
         let (app, token) = fixture("tide-preview-final", "chs-victoria", fix: ("48.4235", "-123.3705"))
         openSearch(app, "victoria")
@@ -108,12 +189,22 @@ final class OfflineTransitionTests: ScreenshotTestCase {
         save(app, "tide-preview.png")
 
         app.terminate()
-        app.launchArguments = testArguments(["-nowOffsetDays", "1"])
+        app.launchArguments = testArguments(["-nowOffsetDays", "4.5"])
         app.launch()
         openSearch(app, "victoria")
         pickSearchResult(app, app.staticTexts["Victoria"].firstMatch)
         XCTAssert(preview.appears(within: 5))
         XCTAssert(app.staticTexts["More data will download when you reconnect"].exists)
+        let edge = app.descendants(matching: .any)["prediction-download-edge"].firstMatch
+        for _ in 0..<3 where !edge.exists {
+            scrubStrip(app)
+            settleScrub(app)
+        }
+        XCTAssert(edge.appears(within: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["end-of-prediction"].exists)
+        save(app, "tide-preview-download-edge.png")
+        returnToNow(app)
+        XCTAssert(edge.disappears(within: 5))
         XCTAssertFalse(scheduleValues(app, "\\b\\d+\\.\\d+ (?:ft|m)\\b").isEmpty)
 
         app.terminate()
@@ -169,7 +260,7 @@ final class OfflineTransitionTests: ScreenshotTestCase {
         )).firstMatch.appears(within: 30), "final tide model never replaced the downloaded preview")
 
         app.terminate()
-        app.launchArguments = testArguments(["-nowOffsetDays", "1"])
+        app.launchArguments = testArguments(["-nowOffsetDays", "4.5"])
         app.launch()
         openSearch(app, "victoria")
         pickSearchResult(app, app.staticTexts["Victoria"].firstMatch)
@@ -242,7 +333,7 @@ final class OfflineTransitionTests: ScreenshotTestCase {
             NSPredicate(format: "label BEGINSWITH 'Refining'")).firstMatch.exists)
 
         app.terminate()
-        app.launchArguments = testArguments(["-nowOffsetDays", "1"])
+        app.launchArguments = testArguments(["-nowOffsetDays", "4.5"])
         app.launch()
         openSearch(app, "johnstone")
         pickSearchResult(app, app.staticTexts["Johnstone Strait - Central"].firstMatch)

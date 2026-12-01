@@ -94,6 +94,9 @@ final class ChsFitService: ObservableObject {
     }
     func bumpOnlineFetchStamp() { onlineFetchStamp += 1 }
 
+    // Re-established from IWLS after relaunch rather than inferred from disk coverage.
+    var onlinePredictionEnds: [String: Date] = [:]
+
     func observeRequest(seconds: TimeInterval) {
         observedSecondsPerRequest += 0.2 * (max(seconds, 2.5) - observedSecondsPerRequest)
     }
@@ -679,7 +682,11 @@ final class ChsFitService: ObservableObject {
         for gate in gates {
             let requests = onlineRequestCount(gate)
             let state = onlineStates[gate.id] ?? .idle
-            let covered = ChsModelStore.loadOnline(gate.id)?.block(covering: todayLocal(gate.tz)) != nil
+            let now = appNow(), today = dayLocal(now, gate.tz)
+            let store = ChsModelStore.loadOnline(gate.id)
+            let cutoff = onlinePredictionEnds[gate.id]
+            let covered = store?.block(covering: today, predictionEnd: cutoff).map { now <= $0.end } == true
+                || store?.shortBlock(covering: today, through: now) != nil
             let queued = onlinePending.contains { $0.id == gate.id }
             // A failed gate's "Try again" keeps `.failed` until its fetch starts.
             let held = onlineHolds[gate.id] != nil && !covered
@@ -835,7 +842,7 @@ final class ChsFitService: ObservableObject {
     /// fetch that covered today must not read as queued for that turn.
     private func onlineHeldUncovered(_ id: String) -> Bool {
         guard let gate = onlineHolds[id]?.gate else { return false }
-        return ChsModelStore.loadOnline(id)?.block(covering: todayLocal(gate.tz)) == nil
+        return ChsModelStore.loadOnline(id)?.block(covering: todayLocal(gate.tz), predictionEnd: onlinePredictionEnds[id]) == nil
     }
 
     func holdOnline(_ gate: ChsCurrentGateInfo) {
@@ -917,7 +924,7 @@ final class ChsFitService: ObservableObject {
         onlineRetryTimers[id]?.cancel()
         onlineRetryTimers[id] = nil
         if let gate = ChsCurrentGateInfo.all.first(where: { $0.id == id }),
-           ChsModelStore.loadOnline(id)?.block(covering: todayLocal(gate.tz)) != nil {
+           ChsModelStore.loadOnline(id)?.block(covering: todayLocal(gate.tz), predictionEnd: onlinePredictionEnds[id]) != nil {
             releaseRequest(id)
         }
         onlineStates[id] = .idle
@@ -929,7 +936,9 @@ final class ChsFitService: ObservableObject {
     /// covered, otherwise once a day while the copy reaches less than a month.
     func onlineRefreshDue(_ gate: ChsCurrentGateInfo, constrained: Bool = Connectivity.shared.constrained) -> Bool {
         let today = todayLocal(gate.tz)
-        guard let store = ChsModelStore.loadOnline(gate.id), let block = store.block(covering: today) else {
+        let predictionEnd = onlinePredictionEnds[gate.id]
+        guard let store = ChsModelStore.loadOnline(gate.id),
+              let block = store.block(covering: today, predictionEnd: predictionEnd) else {
             return !(constrained && ChsModelStore.loadLegacyOnline(gate.id)?.blocks.contains { $0.end >= today } == true)
         }
         let end = today.addingTimeInterval(Timeline.onlineFetchDays * 86_400).timeIntervalSince1970
@@ -941,7 +950,7 @@ final class ChsFitService: ObservableObject {
                     && magnitudes[index] > 0 && directions[index] == nil
             }
         return onlineRefreshedOn[gate.id] != today
-            && (missingBearings || store.needsRefresh(today: today, lowData: constrained))
+            && (missingBearings || store.needsRefresh(today: today, lowData: constrained, predictionEnd: predictionEnd))
     }
 
     func markOnlineRefresh(_ gate: ChsCurrentGateInfo) {
@@ -973,7 +982,8 @@ final class ChsFitService: ObservableObject {
     private func onlineNeedsDownload(_ gate: ChsCurrentGateInfo) -> Bool {
         if case .failed = onlineState(gate.id) { return false }
         return onlineState(gate.id) == .fetching
-            || ChsModelStore.loadOnline(gate.id)?.block(covering: todayLocal(gate.tz)) == nil
+            || ChsModelStore.loadOnline(gate.id)?.block(covering: todayLocal(gate.tz),
+                                                       predictionEnd: onlinePredictionEnds[gate.id]) == nil
     }
 
     func onlineFetchCancelled(_ gate: ChsCurrentGateInfo) {
@@ -1030,6 +1040,7 @@ final class ChsFitService: ObservableObject {
         onlineRetryTimers = [:]
         onlineDesired = [:]
         onlineRefreshedOn = [:]
+        onlinePredictionEnds = [:]
         requestedDownloads.subtract(ChsCurrentGateInfo.all.filter(\.isOnline).map(\.id))
         AppGroup.defaults.set(requestedDownloads.sorted(), forKey: AppGroup.requestedDownloadsKey)
         onlinePending = []

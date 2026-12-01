@@ -55,6 +55,7 @@ struct OnlineGateDetailView: View {
     /// their samples sorted and deduped by time. Re-read in `rebuild()`.
     @State private var stored: (covered: [Range<Date>], points: [CurrentPoint])?
 
+    private var predictionEnd: Date? { ChsFitService.shared.onlinePredictionEnds[gate.id] }
     private var tz: TimeZone { gate.tz }
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -85,6 +86,13 @@ struct OnlineGateDetailView: View {
     /// frame (#231).
     @State private var timeline: TimelineData?
 
+    private var displayedTimeline: TimelineData? {
+        guard var timeline else { return nil }
+        timeline.hasDownloadEdge = timeline.hasDownloadEdge
+            || (pendingAnchor.map { $0 > anchor } == true && timeline.predictionEnd != timeline.end)
+        return timeline
+    }
+
     private func lead(_ tl: TimelineData, _ window: ChsOnlineWindow, ink: Color = .white) -> CurrentLead {
         let vector = tl.currentPoints.vector(at: scrubTime, flood: window.floodDirection, ebb: window.ebbDirection)
         let point = onlineLeadPoint(at: scrubTime, speed: tl.velocityAt(scrubTime),
@@ -110,7 +118,7 @@ struct OnlineGateDetailView: View {
         // Bare gate.id as favoriteId, per PR #31 — left as-is (task-5-brief).
         ScrubDetailScaffold(name: gate.name, region: gate.region,
                             favoriteId: gate.id, tz: tz,
-                            timeline: timeline,
+                            timeline: displayedTimeline,
                             entries: { tl in
                                 guard let window else { return [] }
                                 return scheduleEntries(tl, floodDeg: window.floodDirection,
@@ -124,6 +132,7 @@ struct OnlineGateDetailView: View {
                             onPickerOpen: prefetchNextBlock,
                             onPicked: { _ in pendingAnchor = nil; applyAnchor() },
                             topBackdrop: AnyView(SkyBackdrop(sky: sky)),
+                            edgeDownloadNotice: displayedTimeline?.hasDownloadEdge == true ? AnyView(edgeDownloadRow) : nil,
                             printable: printable,
                             above: { EmptyView() },
                             card: { tl in
@@ -140,7 +149,9 @@ struct OnlineGateDetailView: View {
                             },
                             links: { tl, jump in
                                 VStack(spacing: 12) {
-                                    if pendingAnchor != nil { extendingCard }
+                                    if pendingAnchor != nil, !tl.hasDownloadEdge || !tl.isAtFogEnd(scrubTime) {
+                                        extendingCard.padding(.horizontal, -16)
+                                    }
                                     // `tl`, never this view's `timeline`: that
                                     // property rebuilds the whole TimelineData
                                     // on every read, and the scaffold has
@@ -196,10 +207,12 @@ struct OnlineGateDetailView: View {
                         ?? folded.map { Timeline.reanchor(settledAt: $0, anchor: today, tz: tz) ?? today } ?? today
                 }
                 fetchState = ChsFitService.shared.onlineState(gate.id)
-                if window == nil { window = ChsModelStore.loadOnline(gate.id)?.block(covering: anchor) }
+                if window == nil {
+                    window = ChsModelStore.loadOnline(gate.id)?.block(covering: anchor, predictionEnd: predictionEnd)
+                }
                 rebuild()
                 RecentsStore.shared.record(gate.id)
-                if window?.covers(anchor: anchor) != true, net.online {
+                if window?.covers(anchor: anchor, predictionEnd: predictionEnd) != true, net.online {
                     fetchNow(from: anchor)
                 } else {
                     ChsFitService.shared.refreshOnline(gate)
@@ -222,7 +235,7 @@ struct OnlineGateDetailView: View {
             .onReceive(ChsFitService.shared.$onlineFetchStamp) { _ in
                 legacyOnlineStore = ChsModelStore.loadLegacyOnline(gate.id)
                 if let pendingAnchor { landIfCovered(pendingAnchor) }
-                window = ChsModelStore.loadOnline(gate.id)?.block(covering: anchor) ?? window
+                window = ChsModelStore.loadOnline(gate.id)?.block(covering: anchor, predictionEnd: predictionEnd) ?? window
                 rebuild()
             }
             .onReceive(ChsFitService.shared.$onlineStates
@@ -233,7 +246,7 @@ struct OnlineGateDetailView: View {
                     // A fetch this view did not ask for (the daily refresh)
                     // made `fetchNow` drop a week picked meanwhile; ask once.
                     let fetchPicked = fetchState == .fetching && state == .idle && !resumePending
-                        && timeline == nil && net.online && requestedFrom != anchor
+                        && (timeline == nil || timeline?.hasDownloadEdge == true) && net.online && requestedFrom != anchor
                     fetchState = state
                     if resumePending { fetchPending() }
                     if fetchPicked { fetchNow(from: anchor) }
@@ -244,17 +257,24 @@ struct OnlineGateDetailView: View {
                 if let tl = timeline, tl.today != dayLocal(now, tz) { rebuild() }
             }
             .onChange(of: net.online) { _, online in
-                if online, timeline == nil { fetchNow(from: anchor) }
-                if online { fetchPending() }
+                if online {
+                    if timeline == nil || timeline?.hasDownloadEdge == true { fetchNow(from: anchor) }
+                    fetchPending()
+                } else {
+                    rebuild()
+                }
             }
             // The strip ends with its window, so a scrub carried to either end
             // has nowhere left to go. Once it rests there, move the window —
             // the same rest rule the endless details settle by.
             .task(id: scrubTime) {
-                guard (try? await Task.sleep(for: .milliseconds(600))) != nil, timeline != nil,
+                guard (try? await Task.sleep(for: .milliseconds(600))) != nil,
+                      let timeline,
                       let next = Timeline.edgeReanchor(settledAt: scrubTime, anchor: anchor,
                                                        viewportPts: viewportPts, tz: tz)
                 else { return }
+                if next > anchor, timeline.predictionEnd == timeline.end ||
+                    (pendingAnchor != nil && scrubTime == timeline.end) { return }
                 extend(to: next)
             }
     }
@@ -263,12 +283,14 @@ struct OnlineGateDetailView: View {
     private var printable: PrintableConfig? {
         guard let stored, let window else { return nil }
         let points = stored.points, tz = tz, lat = gate.latitude, lon = gate.longitude
+        let predictionEnd = timeline?.predictionEnd ?? predictionEnd
         let now = live, threshold = normalizedSlackThresholdKn(slackWindowSpeed)
         let speedUnit = speedUnit, flood = window.floodDirection, ebb = window.ebbDirection
         return PrintableConfig(
             source: .fetched(covered: stored.covered, timeline: { w in
-                TimelineData.build(onlinePoints: points, tz: tz, lat: lat, lon: lon,
-                                   now: now, anchor: w, threshold: threshold)
+                guard predictionEnd.map({ w <= $0 }) ?? true else { return nil }
+                return TimelineData.build(onlinePoints: points, tz: tz, lat: lat, lon: lon,
+                                          now: now, anchor: w, threshold: threshold, predictionEnd: predictionEnd)
             }),
             kind: .current(floodDeg: flood, ebbDeg: ebb),
             facts: PrintFacts(name: gate.name, region: gate.region,
@@ -297,6 +319,7 @@ struct OnlineGateDetailView: View {
         guard let window, net.online, fetchState != .fetching,
               !ChsFitService.shared.onlineCooldownActive(gate.id) else { return }
         let from = prefetchAnchor(after: window, tz: tz)
+        if let predictionEnd, from > predictionEnd { return }
         ChsFitService.startOnlineWork(for: gate) { _ = try? await ChsFitService.fetchOnlineWindow(for: gate, from: from) }
     }
 
@@ -304,9 +327,15 @@ struct OnlineGateDetailView: View {
     /// to a week the app has must be a disk read, never a refetch (#67 item 4) —
     /// so re-pick first; only then is a nil timeline a real gap worth a fetch.
     private func applyAnchor() {
-        if let block = ChsModelStore.loadOnline(gate.id)?.block(covering: anchor) { window = block }
+        if let predictionEnd, anchor > predictionEnd {
+            anchor = dayLocal(predictionEnd, tz)
+            scrubTime = predictionEnd
+        }
+        if let block = ChsModelStore.loadOnline(gate.id)?.block(covering: anchor, predictionEnd: predictionEnd) {
+            window = block
+        }
         rebuild()
-        if timeline == nil, net.online {
+        if (timeline == nil || timeline?.hasDownloadEdge == true), net.online {
             if ChsFitService.shared.onlineCooldownActive(gate.id) { _ = ChsFitService.shared.prepareOnlineUpdate(gate) }
             fetchNow(from: anchor)
         }
@@ -329,12 +358,13 @@ struct OnlineGateDetailView: View {
     @discardableResult
     private func landIfCovered(_ next: Date, fetched: ChsOnlineWindow? = nil) -> Bool {
         guard pendingAnchor == next,
-              let block = ChsModelStore.loadOnline(gate.id)?.block(covering: next)
-                ?? fetched.flatMap({ $0.covers(anchor: next) ? $0 : nil })
+              let block = ChsModelStore.loadOnline(gate.id)?.block(covering: next, predictionEnd: predictionEnd)
+                ?? fetched.flatMap({ $0.covers(anchor: next, predictionEnd: predictionEnd) ? $0 : nil })
         else { return false }
+        let atDownloadEnd = next > anchor && scrubTime == timeline?.end
         pendingAnchor = nil
-        guard Timeline.edgeReanchor(settledAt: scrubTime, anchor: anchor,
-                                    viewportPts: viewportPts, tz: tz) == next else { return true }
+        guard atDownloadEnd || Timeline.edgeReanchor(settledAt: scrubTime, anchor: anchor,
+                                                     viewportPts: viewportPts, tz: tz) == next else { return true }
         anchor = next
         window = block
         rebuild()
@@ -413,7 +443,7 @@ struct OnlineGateDetailView: View {
             StationDetailRow("On-device fit unavailable", gate.onlineExplanation(speedUnit: speedUnit))
             if let window {
                 // The card's last day, not the raw last sample a week later.
-                StationDetailRow("Downloaded", "\(monthDay(window.fetchedAt, tz)), covers to \(monthDay(window.offlineValidUntil, tz))")
+                StationDetailRow("Downloaded", "\(monthDay(window.fetchedAt, tz)), covers to \(monthDay(window.offlineValidUntil(predictionEnd: timeline?.predictionEnd ?? predictionEnd), tz))")
             }
         }
     }
@@ -486,12 +516,19 @@ struct OnlineGateDetailView: View {
                      headline: String(localized: "Downloads cover about a month and can be refreshed at any time.", comment: "Offline-prediction download explanation."),
                      action: downloadAction, identifier: "online-extending-card", status: downloadStatus) {
             if downloadStatus == .downloading { showDownloads = true; return }
-            guard let next = pendingAnchor, net.online, pendingFetchAnchor == nil else { return }
-            if landIfCovered(next, fetched: window) { return }
+            guard net.online, pendingFetchAnchor == nil else { return }
+            if let next = pendingAnchor, landIfCovered(next, fetched: window) { return }
             guard ChsFitService.shared.prepareOnlineUpdate(gate) else { return }
-            fetchPending()
+            if pendingAnchor != nil { fetchPending() } else { fetchNow(from: anchor) }
         }
-        .padding(.horizontal, -16)
+    }
+
+    @ViewBuilder private var edgeDownloadRow: some View {
+        if downloadStatus == .downloading {
+            OnlineEdgeDownloadProgress(stationID: gate.id)
+        } else {
+            extendingCard.padding(.horizontal, -16)
+        }
     }
 
     private var downloadStatus: CardStatus {
@@ -530,8 +567,11 @@ struct OnlineGateDetailView: View {
             : String(localized: "Connect for a moment to download about a month of predictions.", comment: "Offline-prediction download explanation while offline.")]
         // Deliberate: a disk read per body evaluation, but this only renders
         // on the honesty path — re-pick into state if it ever shows in a trace.
-        if let window = ChsModelStore.loadOnline(gate.id)?.reachBlock(today: todayLocal(tz)) {
-            let validity = onlineDownloadValidity(end: window.offlineValidUntil, calendar: calendar, standalone: true)
+        let today = todayLocal(tz)
+        if let window = ChsModelStore.loadOnline(gate.id)?.reachBlock(today: today, predictionEnd: predictionEnd) {
+            let cachedEnd = window.shortCoverageEnd(anchor: today, through: live)
+            let end = window.offlineValidUntil(predictionEnd: predictionEnd ?? cachedEnd)
+            let validity = onlineDownloadValidity(end: end, calendar: calendar, standalone: true)
             lines.append(String(localized: "\(validity).", comment: "Offline-prediction validity sentence. The value is a localized expiry phrase."))
         }
         if case .deferred = fetchState {
@@ -571,12 +611,50 @@ struct OnlineGateDetailView: View {
     /// honesty card's cue, and the picker's way back stays on screen.
     private func rebuild() {
         let store = ChsModelStore.loadOnline(gate.id)
-        reach = store?.reachBlock(today: todayLocal(tz))
+        reach = store?.reachBlock(today: todayLocal(tz), predictionEnd: predictionEnd)
         stored = store.flatMap { onlinePrintable($0.blocks) }
-        guard let window, window.covers(anchor: anchor) else { timeline = nil; return }
-        timeline = TimelineData.build(onlinePoints: window.points, tz: tz,
-                                      lat: gate.latitude, lon: gate.longitude, now: live, anchor: anchor,
-                                      threshold: normalizedSlackThresholdKn(slackWindowSpeed))
+        let today = todayLocal(tz)
+        let requiredInstant = anchor == today ? live : anchor
+        let confirmedEnd = predictionEnd
+        if window?.covers(anchor: anchor, predictionEnd: confirmedEnd) != true,
+           let short = store?.shortBlock(covering: anchor, through: requiredInstant) {
+            window = short
+        }
+        let shortEnd = window?.shortCoverageEnd(anchor: anchor, through: requiredInstant)
+        let end = confirmedEnd ?? shortEnd
+        guard let window, window.covers(anchor: anchor, predictionEnd: end) else {
+            timeline = nil
+            return
+        }
+        var built = TimelineData.build(onlinePoints: window.points, tz: tz,
+                                       lat: gate.latitude, lon: gate.longitude, now: live, anchor: anchor,
+                                       threshold: normalizedSlackThresholdKn(slackWindowSpeed),
+                                       predictionEnd: end)
+        built.hasDownloadEdge = confirmedEnd == nil && shortEnd != nil
+        if built.fogEnd == built.end {
+            if scrubTime > built.end { scrubTime = built.end }
+            if let pendingAnchor, pendingAnchor > anchor { self.pendingAnchor = nil }
+        }
+        timeline = built
+    }
+}
+
+private struct OnlineEdgeDownloadProgress: View {
+    let stationID: String
+    @ObservedObject private var downloads = ChsFitService.shared
+
+    var body: some View {
+        let progress = downloads.onlineProgress[stationID] ?? 0
+        VStack(spacing: 6) {
+            Text("Downloading").accessibilityHidden(true)
+            StationDownloadProgress(value: progress)
+                .accessibilityValue(Text(verbatim: (progress / 10).formatted(.percent.precision(.fractionLength(0)))))
+        }
+        .font(.caption)
+        .foregroundStyle(SN.foam.opacity(0.85))
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .accessibilityIdentifier("online-edge-download-progress")
     }
 }
 

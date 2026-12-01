@@ -1283,6 +1283,34 @@ private struct FoldPageTestHarness: View {
         override func location(in view: UIView?) -> CGPoint { point }
     }
 
+    func testPredictionEndCanReachTheCenterlineAndTemporarilyHidesTheAlertAction() {
+        let now = Date(timeIntervalSince1970: 1_788_868_800)
+        let tz = TimeZone(secondsFromGMT: 0)!
+        let end = now.addingTimeInterval(3_600)
+        let points = [CurrentPoint(time: now, speed: 1), CurrentPoint(time: end, speed: 2)]
+        var data = TimelineData.build(onlinePoints: points, tz: tz, lat: 48.5, lon: -123,
+                                      now: now, anchor: dayLocal(now, tz), predictionEnd: end)
+        XCTAssertTrue(data.isAtPredictionEnd(end))
+        data.hasDownloadEdge = true
+        XCTAssertEqual(data.fogEnd, end)
+        XCTAssertTrue(data.isAtFogEnd(end))
+        XCTAssertFalse(data.isAtPredictionEnd(end))
+        let selection = Selection(now)
+        let m = mountedStrip(data, selection, now: now, alerts: AlertHost(offered: true))
+        defer { m.window.isHidden = true }
+
+        m.co.syncEndInset(m.sv)
+        m.co.move(m.sv, to: end.addingTimeInterval(3_600), ride: false)
+        m.co.publishCenter(m.sv)
+        XCTAssertEqual(selection.time, end)
+        XCTAssertEqual(m.sv.contentOffset.x + m.sv.bounds.width / 2, data.x(end), accuracy: 0.01)
+        XCTAssertFalse(m.sv.accessibilityCustomActions?.contains { $0.name == "Set an alert" } ?? true)
+
+        m.co.move(m.sv, to: now, ride: false)
+        m.co.publishCenter(m.sv)
+        XCTAssertTrue(m.sv.accessibilityCustomActions?.contains { $0.name == "Set an alert" } ?? false)
+    }
+
     /// A host with nothing to alert on gets no press and no "Set an alert"; a preview's model landing adds both under the same strip.
     func testThePressAndItsActionFollowTheHostsAlertOffer() throws {
         let now = Date(timeIntervalSince1970: 1788868800)
@@ -1956,6 +1984,48 @@ private struct FoldPageTestHarness: View {
         let events = sampleEvents(pts([1, 0, 0, -1]))
         XCTAssertEqual(events.filter { $0.kind == .slack }.count, 1)
         XCTAssertEqual(events.filter { $0.kind == .slack }[0].time.timeIntervalSince(t0), 900, accuracy: 1)
+    }
+
+    func testOnlinePredictionEndRequiresAnUninterruptedMatchedTail() {
+        let anchor = Date(timeIntervalSince1970: 1_784_592_000)
+        let end = anchor.addingTimeInterval(3_600)
+        let through = anchor.addingTimeInterval(7_200)
+        let block = ChsOnlineWindow(stationID: "test", iwlsName: "Test", timezone: "UTC",
+                                    fetchedAt: anchor, start: anchor, end: end,
+                                    floodDirection: 0, ebbDirection: 180, times: [], speeds: [])
+        let samples = stride(from: anchor.timeIntervalSince1970, through: end.timeIntervalSince1970,
+                             by: ChsOnlineWindow.sampleInterval).map { ChsSample(t: $0 * 1000, v: 1) }
+        let beyondRequest = ChsSample(t: through.addingTimeInterval(600).timeIntervalSince1970 * 1000, v: 0)
+        XCTAssertEqual(ChsFitService.shortOnlineEnd([block], speeds: samples, directions: samples,
+                                                    requestedStart: anchor, requestedEnd: through), end)
+        XCTAssertNil(ChsFitService.shortOnlineEnd([block], speeds: samples + [beyondRequest], directions: samples,
+                                                  requestedStart: anchor, requestedEnd: through))
+        XCTAssertNil(ChsFitService.shortOnlineEnd([block], speeds: samples, directions: samples + [beyondRequest],
+                                                  requestedStart: anchor, requestedEnd: through))
+        let directionsWithGap = samples.enumerated().compactMap { $0.offset == 1 ? nil : $0.element }
+        XCTAssertNil(ChsFitService.shortOnlineEnd([block], speeds: samples, directions: directionsWithGap,
+                                                  requestedStart: anchor, requestedEnd: through))
+        XCTAssertNil(ChsFitService.shortOnlineEnd([block], speeds: samples, directions: samples,
+                                                  requestedStart: anchor, requestedEnd: end))
+        XCTAssertNil(ChsFitService.shortOnlineEnd([block], speeds: samples, directions: samples,
+                                                  requestedStart: anchor.addingTimeInterval(-600), requestedEnd: through))
+    }
+
+    func testPredictionEndLimitsFetchedTimeline() {
+        let tz = TimeZone(secondsFromGMT: 0)!
+        let anchor = dayLocal(Date(timeIntervalSince1970: 1_784_592_000), tz)
+        let end = anchor.addingTimeInterval(24 * 3600)
+        let points = stride(from: -48, through: 30, by: 1).map {
+            CurrentPoint(time: anchor.addingTimeInterval(Double($0) * 3600), speed: sin(Double($0)))
+        }
+        let data = TimelineData.build(onlinePoints: points, tz: tz, lat: 48.5, lon: -123,
+                                      now: anchor, anchor: anchor, predictionEnd: end)
+        XCTAssertEqual(data.end, end)
+        XCTAssertEqual(data.currentPoints.last?.time, end)
+        XCTAssertEqual(data.scheduleRange.upperBound, end)
+        XCTAssertTrue(data.stops(showingSun: false).contains(end))
+        XCTAssertFalse(data.isAtPredictionEnd(end.addingTimeInterval(-60)))
+        XCTAssertTrue(data.isAtPredictionEnd(end))
     }
 
     /// The online-gate path: build directly from fetched points (no engine

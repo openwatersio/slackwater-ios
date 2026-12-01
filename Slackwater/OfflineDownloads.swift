@@ -220,7 +220,10 @@ struct OnlineDownloadLines: View {
         guard let window else { return String(localized: "Not downloaded", comment: "Predictions are not stored on this device.") }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = gate.tz
-        return onlineDownloadValidity(end: window.offlineValidUntil, calendar: calendar)
+        let now = appNow()
+        let cachedEnd = window.shortCoverageEnd(anchor: dayLocal(now, gate.tz), through: now)
+        let end = window.offlineValidUntil(predictionEnd: service.onlinePredictionEnds[gate.id] ?? cachedEnd)
+        return onlineDownloadValidity(end: end, now: now, calendar: calendar)
     }
 
     private var activity: String? {
@@ -616,15 +619,19 @@ struct OfflineManagerList: View {
     }
 
     private func onlineWindow(_ gate: ChsCurrentGateInfo) -> ChsOnlineWindow? {
-        ChsModelStore.loadOnline(gate.id)?.reachBlock(today: todayLocal(gate.tz))
+        ChsModelStore.loadOnline(gate.id)?.reachBlock(today: todayLocal(gate.tz),
+                                                     predictionEnd: service.onlinePredictionEnds[gate.id])
             ?? ChsModelStore.loadLegacyOnline(gate.id)?.reachBlock(today: todayLocal(gate.tz))
     }
 
     private func remainingDays(_ gate: ChsCurrentGateInfo) -> Int? {
         guard let window = onlineWindow(gate) else { return nil }
         let calendar = gateCalendar(gate)
-        return calendar.dateComponents([.day], from: calendar.startOfDay(for: appNow()),
-                                       to: calendar.startOfDay(for: window.offlineValidUntil)).day
+        let now = appNow()
+        let cachedEnd = window.shortCoverageEnd(anchor: dayLocal(now, gate.tz), through: now)
+        let end = window.offlineValidUntil(predictionEnd: service.onlinePredictionEnds[gate.id] ?? cachedEnd)
+        return calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
+                                       to: calendar.startOfDay(for: end)).day
     }
 
     private func managedState(_ download: ManagedDownload) -> (state: ManagedDownloadState, days: Int?) {
@@ -782,9 +789,10 @@ struct OfflineManagerList: View {
 }
 
 extension ChsOnlineWindow {
-    /// Last day the ordinary forward-looking strip is fully backed by this
-    /// download, rather than the last raw sample in the file.
-    var offlineValidUntil: Date {
-        end.addingTimeInterval(-Timeline.forwardHours * 3600)
+    /// A confirmed cutoff is itself viewable. Other downloads need a full
+    /// forward strip for the day they advertise.
+    func offlineValidUntil(predictionEnd: Date?) -> Date {
+        if predictionEnd == end { return end }
+        return end.addingTimeInterval(-Timeline.forwardHours * 3600)
     }
 }

@@ -58,8 +58,9 @@ func printDays(timelines: [TimelineData], entries: (TimelineData) -> [ScheduleEn
     for tl in timelines {
         for d in tl.days where sun[d.start] == nil { sun[d.start] = (d.sunrise, d.sunset) }
         for e in entries(tl) {
+            let isEndpoint = tl.predictionEnd == e.time
             guard range.contains(e.time),
-                  covered?.contains(where: { $0.contains(e.time) }) ?? true,
+                  covered?.contains(where: { $0.contains(e.time) || (isEndpoint && $0.upperBound == e.time) }) ?? true,
                   seen.insert(e.id).inserted else { continue }
             byDay[cal.startOfDay(for: e.time), default: []].append(e)
         }

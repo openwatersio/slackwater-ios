@@ -831,6 +831,30 @@ final class ChsCurrentGateTests: XCTestCase {
                        "an older copy that ran out reads as expired")
     }
 
+    func testCutoffConfirmationsBypassTheHTTPResponseCache() {
+        let configuration = IwlsFetcher.cutoffConfirmationSession.configuration
+        XCTAssertNil(configuration.urlCache)
+        XCTAssertFalse(configuration.waitsForConnectivity)
+        XCTAssertEqual(configuration.requestCachePolicy, .reloadIgnoringLocalCacheData)
+        XCTAssertEqual(configuration.httpAdditionalHeaders?["Cache-Control"] as? String, "no-cache")
+    }
+
+    func testConfirmedShortDownloadRemainsAvailableThroughItsCutoff() {
+        let today = Date(timeIntervalSince1970: 1_788_868_800)
+        let start = Timeline.window(anchor: today).start
+        let end = today.addingTimeInterval(3_600)
+        let window = ChsOnlineWindow(axisOnly: true, stationID: "test", iwlsName: "Test", timezone: "UTC",
+                                     fetchedAt: today, start: start, end: end, floodDirection: 0, ebbDirection: 180,
+                                     times: [start.timeIntervalSince1970, end.timeIntervalSince1970], speeds: [0, 0])
+        let store = ChsOnlineStore(stationID: window.stationID, blocks: [window])
+        XCTAssertLessThan(window.offlineValidUntil(predictionEnd: nil), today)
+        XCTAssertEqual(window.offlineValidUntil(predictionEnd: end), end)
+        XCTAssertFalse(store.needsRefresh(today: today, lowData: true, predictionEnd: end))
+        XCTAssertTrue(store.needsRefresh(today: today, predictionEnd: end))
+        XCTAssertEqual(store.shortBlock(covering: today, through: today)?.end, end)
+        XCTAssertNil(store.shortBlock(covering: today, through: end.addingTimeInterval(1)))
+    }
+
     // MARK: - Merging (the 30-day fetch, unioned on save)
 
     /// A window whose bounds are exactly its own samples — the shape a fetch
