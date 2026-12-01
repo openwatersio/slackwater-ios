@@ -69,6 +69,8 @@ Sections, top to bottom:
 | 8 | Station details | ✓ | ✓ | ✓ | ✓ |
 | 9 | Nearby | ✓ | ✓ | ✓ | ✓ |
 
+The alert row's slot shows the end-of-prediction notice at a confirmed online cutoff. At a Canadian tide preview's last sample or the forward edge waiting on an online download, the row shows download progress or status. Swiping away restores the usual row for that station. See [scrubber §12.6](scrubber.md#126-confidence-fog-and-the-end-of-prediction).
+
 The derived gate adds its large-tide note, when it has one, beneath its tiles. The online gate adds "Large-tide context: <note>. This is not a prediction for this pass." above its footer when it has one.
 
 An online gate with no scrubber shows the week-range bar alone, but only when some downloaded window exists; a gate that has never downloaded shows no bar.
@@ -448,7 +450,7 @@ A station the catalog lists without predictions opens this page: the header with
 
 ## 14. Alerts
 
-On tide, current, and derived-gate pages, a quiet "Set an alert" line sits under the scrubber; a press held on the scrubber parks that moment and the line names it, and the line's tap opens the alert sheet (scrubber §6.5.1; alerts.md §7). The online gate, and a Canadian tide station still in preview, offer no alerts: no line, no press, and no VoiceOver "Set an alert" action. When the selection stops at the end of a source's prediction, which only an online gate and a Canadian tide preview have, the line's row carries the end-of-prediction notice instead (scrubber §12.6).
+On tide, current, and derived-gate pages, a quiet "Set an alert" line sits under the scrubber; a press held on the scrubber parks that moment and the line names it, and the line's tap opens the alert sheet (scrubber §6.5.1; alerts.md §7). The online gate, and a Canadian tide station still in preview, offer no alerts: no line, no press, and no VoiceOver "Set an alert" action. When the selection stops at the end of a source's prediction, the line's row carries the end-of-prediction notice for a confirmed cutoff, or download progress or status at a temporary edge (scrubber §12.6).
 
 ## 15. Sharing a moment
 

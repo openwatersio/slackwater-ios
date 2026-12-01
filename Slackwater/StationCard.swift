@@ -379,8 +379,12 @@ struct ChsCurrentGateCardView: View {
     /// carries the strip `onlineGateStatus` picks — never a queue status this
     /// gate can't be in.
     @ViewBuilder private var onlineCard: some View {
-        let today = dayLocal(cardCalculationTime(refreshTime), gate.tz)
-        if let block = onlineStore?.block(covering: today) {
+        let now = cardCalculationTime(refreshTime)
+        let today = dayLocal(now, gate.tz)
+        let cutoff = service.onlinePredictionEnds[gate.id]
+        let short = onlineStore?.shortBlock(covering: today, through: now)
+        if let block = onlineStore?.block(covering: today, predictionEnd: cutoff) ?? short,
+           now <= block.end {
             OnlineGateCardView(gate: gate, window: block, km: km)
         } else if let speed = legacyOnlineStore?.blocks.lazy.compactMap({ $0.signedSpeed(at: cardCalculationTime(refreshTime)) }).first {
             let fetchState = service.onlineState(gate.id)

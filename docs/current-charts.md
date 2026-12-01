@@ -565,13 +565,13 @@ The table (§13) stays under both views and is the accessible reading; its direc
 
 ## 11. Confidence
 
-Prediction quality is not uniform: bundled harmonic models, on-demand official fetches, and offset-derived timings are three different levels of certainty, and certainty also degrades the further out in time the reader scrolls.
+Bundled harmonic models, downloaded official predictions, and offset-derived timings carry different kinds of uncertainty. Source and fit uncertainty appear in the reading and provenance. Fog marks the last six hours of a confirmed prediction cutoff or a temporary download edge.
 
 **This must not become a badge.** A badge is a label the reader learns to ignore, and it makes confidence a property of the station rather than of the moment being read, which is wrong, because the same station is more certain tomorrow than in six weeks.
 
 The chart itself gets harder to see as confidence drops: **fog**. A translucent wash in the canvas colour lies over the curve, its fill and its marks and thickens as confidence falls, so the drawing sinks into the ground without changing shape or colour. Desaturation, a softening curve and a widening band were considered. Desaturation reads as the past fade, softening reads as a rendering fault, and a band widens with the timing bound but says nothing about a source that is weak for another reason.
 
-Fog alone looks like a broken chart, so **the end of prediction is stated in words**. A source's prediction ends where its data does: an online gate at the last sample CHS has published, known only when a full-span fetch came back short and its retries are spent ([scrubber](scrubber.md) §4.2), and a Canadian tide preview at its last sample. A constituent-backed model has no end. When the selection stops at that edge, the alert line's row under the strip becomes a notice instead of the alert control: an emoji and one sentence saying that Slackwater cannot predict beyond this point ([scrubber](scrubber.md) §12.6). The reader then knows the app is working and the data has run out. Bounded, provisional and final sources stay distinguishable in text (§9, [CHS data model](chs-data-model.md) §4); the fog never carries that distinction alone.
+Fog alone looks like a broken chart, so **the end of prediction is stated in words**. A source's prediction ends where its data does: an online gate at the last matched sample of a short full-span fetch, after two fresh checks agree on its tail ([scrubber](scrubber.md) §4.2). A Canadian tide preview and an online gate waiting for the next window use the same wash, with download progress or status in the alert row at their temporary edge. Bundled harmonic, subordinate, derived, and CHS-fitted predictions continue without an end in the strip. Elapsed forecast time and a fit's error bound do not add fog. When the selection stops at the confirmed cutoff, the alert line's row under the strip becomes a notice instead of the alert control: an emoji and one sentence saying that Slackwater cannot predict beyond this point ([scrubber](scrubber.md) §12.6). The reader then knows the app is working and the data has run out. Bounded, provisional and final sources stay distinguishable in text (§9, [CHS data model](chs-data-model.md) §4); the fog never carries that distinction alone.
 
 ---
 
@@ -771,8 +771,6 @@ scrubber §18 holds the detail strip's own list. Fixing one should remove it her
 - **No hodograph** (§10). A rotary station has only the major-axis strip, and the detail offers
   no view switch. The bundle carries slackwater-database's class as `rotary` and
   `CurrentStationRecord.isRotary` reads it, but nothing draws from it yet (#971).
-- **No fog and no end-of-prediction notice** (§11, scrubber §12.6). The strip draws every sample
-  at full strength to the edge of its data, and the alert line never changes into a notice.
 - **"Set" still reaches people** (§10, detail §8.6 and §10.1, list §6.2). The printed current
   table's column, the Station details rows and provenance footers, and the spoken card reading
   still say set; the documents say direction.

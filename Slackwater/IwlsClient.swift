@@ -67,10 +67,18 @@ final class IwlsFetcher {
         }
     }
 
+    private static let fixturePredictionEnd = appNow().addingTimeInterval(2 * 3600)
+
     private static func fixtureSamples(_ code: String, _ chunk: ChsChunk, grid: IwlsSampleGrid) -> [ChsSample] {
         var out: [ChsSample] = []
+        let end: Date
+        if fixtureScenario == "online-prediction-end", code == "wcsp1" || code == "wcdp1" {
+            end = min(chunk.end, fixturePredictionEnd)
+        } else {
+            end = chunk.end
+        }
         var date = chunk.start
-        while date <= chunk.end {
+        while date <= end {
             let phase = 2 * Double.pi * date.timeIntervalSince1970 / (12.42 * 3600)
             let value: Double
             switch code {
@@ -88,9 +96,19 @@ final class IwlsFetcher {
     static let fixtureScenario: String? = nil
 #endif
 
-    init(killSwitch: Bool = networkKillSwitch) {
+    static let cutoffConfirmationSession: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.waitsForConnectivity = false
+        configuration.timeoutIntervalForResource = 300
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.httpAdditionalHeaders = ["Cache-Control": "no-cache"]
+        return URLSession(configuration: configuration)
+    }()
+
+    init(killSwitch: Bool = networkKillSwitch, session: URLSession? = nil) {
         self.killSwitch = killSwitch
-        client = IwlsClient(chunkCache: Self.chunkCache, beforeRequest: {
+        client = IwlsClient(session: session, chunkCache: Self.chunkCache, beforeRequest: {
             guard !killSwitch else { throw ChsError.networkDisabled }
         }) { seconds in
             await MainActor.run { ChsFitService.shared.observeRequest(seconds: seconds) }
@@ -156,8 +174,10 @@ final class IwlsFetcher {
         try IwlsSampleGrid(sampleMinutes: code == "wlp" ? ChsTideFit.sampleMinutes : ChsCurrentFit.sampleMinutes)
     }
 
-    func series(_ code: String, stationID: String, chunk: ChsChunk, cacheEmpty: Bool = true) async throws -> [ChsSample] {
-        try await cached(code, stationID: stationID, chunk: chunk, grid: Self.grid(for: code), cacheEmpty: cacheEmpty)
+    func series(_ code: String, stationID: String, chunk: ChsChunk, cacheEmpty: Bool = true,
+                cache: Bool = true) async throws -> [ChsSample] {
+        try await cached(code, stationID: stationID, chunk: chunk, grid: Self.grid(for: code),
+                         cache: cache, cacheEmpty: cacheEmpty)
     }
 
     func wlp(stationID: String, chunk: ChsChunk, cache: Bool = true) async throws -> [ChsSample] {
@@ -169,6 +189,9 @@ final class IwlsFetcher {
         try Task.checkCancellation()
 #if DEBUG
         if Self.usesFixture {
+            if Self.fixtureScenario == "online-refresh-fail", code == "wcsp1" || code == "wcdp1" {
+                throw ChsError.transient("fixture: online refresh failed")
+            }
             if Self.fixtureScenario == "tide-preview-fail", code == "wlp" {
                 throw ChsError.permanent("fixture: additional tide download failed")
             }

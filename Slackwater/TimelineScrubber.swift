@@ -221,6 +221,7 @@ struct TimelineScrubber: UIViewRepresentable {
         // final position.
         co.refreshCanvas(sv)
         guard sv.bounds.width > 0 else { return }
+        co.syncEndInset(sv)
         // Read against the old origin, before a new window can move it.
         let held = previousStart.addingTimeInterval(Double((sv.contentOffset.x + sv.bounds.width / 2) / Timeline.pph) * 3600)
         // The window's width is a constant 228h for every anchor (the 48h
@@ -343,6 +344,7 @@ struct TimelineScrubber: UIViewRepresentable {
         /// the store's, not the data's, and can move under unchanged data.
         struct CanvasKey: Equatable {
             let revision: UInt64
+            let fogEnd: Date?
             let height: CGFloat
             let tideMid: Double, tideSpan: Double, maxAbsCur: Double
             let now: Date
@@ -363,7 +365,7 @@ struct TimelineScrubber: UIViewRepresentable {
             let tiles = TimelineScrubber.mountedTiles(offset: sv.contentOffset.x,
                                                       viewport: sv.bounds.width,
                                                       total: data.totalWidth)
-            let key = CanvasKey(revision: data.revision,
+            let key = CanvasKey(revision: data.revision, fogEnd: data.fogEnd,
                                 height: geo.height, tideMid: geo.tideMid,
                                 tideSpan: geo.tideSpan, maxAbsCur: geo.maxAbsCur,
                                 now: parent.now, imperial: parent.imperial,
@@ -389,6 +391,7 @@ struct TimelineScrubber: UIViewRepresentable {
         /// Every `layoutSubviews`: the one-shot opening centre, then the
         /// width check that keeps the same time under the centerline.
         func layoutDidRun(_ sv: UIScrollView) {
+            syncEndInset(sv)
             centerIfNeeded(sv)
             reanchorIfResized(sv)
             publishCenter(sv)
@@ -431,7 +434,7 @@ struct TimelineScrubber: UIViewRepresentable {
         /// the only signal a UI test has for whether the curve agrees with it.
         func publishCenter(_ sv: UIScrollView) {
             guard sv.bounds.width > 0 else { return }
-            let t = parent.data.time(atX: sv.contentOffset.x + sv.bounds.width / 2)
+            let t = centerTime(sv)
             sv.accessibilityLabel = parent.geo.hasTide
                 ? String(localized: "Tide timeline", comment: "VoiceOver label for the interactive tide chart.")
                 : String(localized: "Current timeline", comment: "VoiceOver label for the interactive current chart.")
@@ -452,9 +455,11 @@ struct TimelineScrubber: UIViewRepresentable {
             // The press and hold, as an action. A sighted press turns the line under the strip
             // and leaves the tap to the user; VoiceOver has nothing to go and find, so the host
             // opens the sheet for the centerline moment in the same step (docs/alerts.md §7.1).
-            if let onAlertAction = parent.onAlertAction {
+            if let onAlertAction = parent.onAlertAction, !parent.data.isAtFogEnd(t) {
                 sv.accessibilityCustomActions?.append(
-                    UIAccessibilityCustomAction(name: String(localized: "Set an alert", comment: "VoiceOver chart action.")) { _ in
+                    UIAccessibilityCustomAction(name: String(localized: "Set an alert", comment: "VoiceOver chart action.")) { [weak self, weak sv] _ in
+                        guard let self, let sv else { return false }
+                        guard !self.parent.data.isAtFogEnd(self.centerTime(sv)) else { return false }
                         onAlertAction(); return true
                     })
             }
@@ -488,11 +493,33 @@ struct TimelineScrubber: UIViewRepresentable {
             }
         }
 
+        func syncEndInset(_ sv: UIScrollView) {
+            let inset = parent.data.fogEnd == parent.data.end ? sv.bounds.width / 2 : 0
+            guard sv.contentInset.right != inset else { return }
+            let wasReanchoring = reanchoring
+            reanchoring = true
+            sv.contentInset.right = inset
+            reanchoring = wasReanchoring
+        }
+
+        private func maxOffset(_ sv: UIScrollView) -> CGFloat {
+            max(parent.data.totalWidth - sv.bounds.width + sv.contentInset.right, 0)
+        }
+
+        private func centerTime(_ sv: UIScrollView) -> Date {
+            if parent.data.fogEnd == parent.data.end, sv.contentOffset.x >= maxOffset(sv) {
+                return parent.data.end
+            }
+            return parent.data.time(atX: sv.contentOffset.x + sv.bounds.width / 2)
+        }
+
         /// The reachable offset nearest `target`, and the instant actually under the centerline there.
         func reach(_ sv: UIScrollView, _ target: Date) -> (offset: CGFloat, time: Date) {
-            let maxOffset = max(parent.data.totalWidth - sv.bounds.width, 0)
+            if parent.data.fogEnd == parent.data.end, parent.data.isAtFogEnd(target) {
+                return (maxOffset(sv), parent.data.end)
+            }
             let ideal = parent.data.x(target) - sv.bounds.width / 2
-            let offset = min(max(ideal, 0), maxOffset)
+            let offset = min(max(ideal, 0), maxOffset(sv))
             return (offset, abs(ideal - offset) < 0.5 ? target : parent.data.time(atX: offset + sv.bounds.width / 2))
         }
 
@@ -511,7 +538,7 @@ struct TimelineScrubber: UIViewRepresentable {
         func move(_ sv: UIScrollView, to target: Date, ride: Bool = true) {
             halt(sv)
             let (offset, landing) = reach(sv, target)
-            let maxOffset = max(parent.data.totalWidth - sv.bounds.width, 0)
+            let maxOffset = maxOffset(sv)
             let from = sv.contentOffset.x
             let travel = abs(offset - from)
             // From off the new data there is nothing to ride through.
@@ -562,6 +589,12 @@ struct TimelineScrubber: UIViewRepresentable {
             let start = parent.scrubTime
             let isIntro = abs(start.timeIntervalSince(Timeline.introStart(for: parent.now))) < 2
             let destination = isIntro ? parent.now : start
+            if parent.data.isAtFogEnd(destination) {
+                sv.contentOffset = CGPoint(x: maxOffset(sv), y: 0)
+                laidOutWidth = sv.bounds.width
+                selectLater(parent.data.end)
+                return
+            }
             let startX = parent.data.x(start) - sv.bounds.width / 2
             let destinationX = parent.data.x(destination) - sv.bounds.width / 2
 
@@ -683,7 +716,7 @@ struct TimelineScrubber: UIViewRepresentable {
             publishCenter(sv)
             refreshCanvas(sv)
             guard sv.bounds.width > 0, didInitialCenter, !reanchoring, !updatingView else { return }
-            select(parent.data.time(atX: sv.contentOffset.x + sv.bounds.width / 2))
+            select(centerTime(sv))
         }
         /// A touch during the opening, a ride, or a settle leaves the strip where the user grabbed it.
         func scrollViewWillBeginDragging(_ sv: UIScrollView) {
@@ -795,6 +828,7 @@ struct TimelineScrubber: UIViewRepresentable {
             // The plot region only, so `tapTarget` always takes its plot branch here — the same
             // magnet the strip settles into: a press near a turn means that turn.
             guard p.y <= rowSplit, let target = tapTarget(x: p.x, y: p.y, showingSun: parent.showsSun) else { return }
+            guard !parent.data.isAtFogEnd(reach(sv, target).time) else { return }
             move(sv, to: target, ride: false)
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             parent.onLongPress?()
@@ -825,8 +859,8 @@ struct TimelineScrubber: UIViewRepresentable {
             // else; only the date is a different question.
             let sun = nearest(data.visibleDays.flatMap { day in
                 [day.sunrise, day.sunset].compactMap { $0 }
-            }, toX: x)
-            let date = nearest(data.visibleDays.map(data.dayLabelTime), toX: x)
+            }.filter(data.showsDayMark(at:)), toX: x)
+            let date = nearest(data.visibleDays.map(data.dayLabelTime).filter(data.showsDayMark(at:)), toX: x)
             guard let sun, sun.dx < (date?.dx ?? .greatestFiniteMagnitude) else { return nil }
             return sun.time
         }

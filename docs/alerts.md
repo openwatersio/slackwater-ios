@@ -410,11 +410,7 @@ CHS station while its download runs. On a CHS tide station `alertOffer` is nil e
 is still a preview (§8), so the notice has the space while there is nothing to alert on and the
 line takes it the moment the station can alert. A CHS current gate on a provisional model can
 alert (§8), so there the notice and the line both show. An online gate has neither, but its
-row still exists: it carries the end-of-prediction notice when the selection reaches the last
-sample CHS has published, once a full-span fetch has proved there is nothing beyond it
-(docs/scrubber.md §4.2, §12.6), as the preview's row does at its last sample.
-On a page with an alert line the notice would take the row over Rest, Pressed and Set alike, but
-no such page's source ends, so today the row only ever shows the notice where there is no line.
+row still exists. It carries the end-of-prediction notice at a confirmed online cutoff and shows download progress or status at a temporary edge, including a downloaded tide preview. See [scrubber §12.6](scrubber.md#126-confidence-fog-and-the-end-of-prediction).
 
 The line lives in `ScrubDetailScaffold`, not in the detail views, so the four phone details draw
 it from one place. The scaffold also resolves the moments the station's rules are for inside the

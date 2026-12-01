@@ -106,6 +106,9 @@ struct TideDetailView: View {
 
     var body: some View {
         let lead = lead
+        let downloadNotice = activePreview?.coverage.map { coverage in
+            AnyView(ChsDownloadNotice(stationID: record.id, end: coverage.upperBound, tz: tz))
+        }
         let sky = SkyState(time: scrubTime, latitude: record.latitude, longitude: record.longitude,
                            days: timeline?.days ?? [],
                            eclipses: timeline?.eclipses ?? [])
@@ -131,6 +134,8 @@ struct TideDetailView: View {
                                     onEclipseContact: isOnEclipseContact(scrubTime, timeline?.eclipses ?? []),
                                     heightM: scrubHeight, rising: reading.rising, imperial: imperial)
                             } : nil,
+                            downloadNotice: timeline?.isAtFogEnd(scrubTime) == true ? nil : downloadNotice,
+                            edgeDownloadNotice: downloadNotice,
                             printable: printable,
                             above: { EmptyView() },
                             card: { tl in
@@ -152,9 +157,6 @@ struct TideDetailView: View {
                             },
                             links: { tl, jump in
                                 VStack(spacing: 12) {
-                                    if let coverage = activePreview?.coverage {
-                                        ChsDownloadNotice(stationID: record.id, end: coverage.upperBound, tz: tz)
-                                    }
                                     SummaryTiles(primary: range,
                                                  primaryDetail: rangeDetail(jump: jump),
                                                  primaryOutlook: AnyView(RangeOutlook(timeline: tl,

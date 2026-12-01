@@ -41,6 +41,9 @@ struct ChsTidePreview: Codable, Sendable {
             if let height = height(at: time) { points.append(TidePoint(time: time, height: height)) }
             time = time.addingTimeInterval(step)
         }
+        if end == coverage.upperBound, points.last?.time != end, let height = height(at: end) {
+            points.append(TidePoint(time: end, height: height))
+        }
         return points
     }
 

@@ -170,7 +170,7 @@ final class CardRefreshTests: XCTestCase {
     }
 
     @MainActor
-    func testOnlineCardDropsExpiredCachedWindowAfterDayRollover() async throws {
+    func testOnlineCardDropsExpiredCacheAfterTheLastSample() async throws {
         let gate = ChsCurrentGateInfo(id: "chs-clock-\(UUID().uuidString)", name: "Test", region: "Test",
                                      aliases: [], latitude: 49, longitude: -123, timezone: "UTC",
                                      tideReference: nil, fitDays: 0, provisionalSlackMinutes: nil, online: true)
@@ -184,8 +184,11 @@ final class CardRefreshTests: XCTestCase {
             speeds: offsets.map { sin($0 / (6.21 * 3600) * .pi) })
         try ChsModelStore.saveOnline(cached)
         defer { try? FileManager.default.removeItem(at: ChsModelStore.onlineUrl(gate.id)) }
-        let block = try XCTUnwrap(ChsModelStore.loadOnline(gate.id)?.block(covering: day))
-        XCTAssertNil(ChsModelStore.loadOnline(gate.id)?.block(covering: day.addingTimeInterval(86_400)))
+        let store = try XCTUnwrap(ChsModelStore.loadOnline(gate.id))
+        let block = try XCTUnwrap(store.block(covering: day))
+        let nextDay = day.addingTimeInterval(86_400)
+        XCTAssertNil(store.block(covering: nextDay))
+        XCTAssertNotNil(store.shortBlock(covering: nextDay, through: nextDay.addingTimeInterval(43_200)))
         var mounted = false
         func page(_ time: Date) -> AnyView {
             AnyView(ChsCurrentGateCardView(gate: gate).environment(\.cardRefreshTime, time)
@@ -225,15 +228,15 @@ final class CardRefreshTests: XCTestCase {
             host.view.layoutIfNeeded()
             return mounted && differingFraction(expected, snapshot(host.view)) < 0.001
         }
-        guard loaded else { return XCTFail("The cached online card did not load its reading before rollover") }
-        host.rootView = page(day.addingTimeInterval(86_400 + 43_200))
+        guard loaded else { return XCTFail("The cached online card did not load its reading before expiry") }
+        host.rootView = page(block.end.addingTimeInterval(900))
         let expired = await waitForCardRedraw {
             host.view.layoutIfNeeded()
             let image = snapshot(host.view)
             // The idle gate waits online and reports expired coverage offline; neither shows old readings.
             return [offline, online].contains { differingFraction($0, image) < 0.001 }
         }
-        XCTAssertTrue(expired, "The online card kept yesterday's reading after its cached coverage expired")
+        XCTAssertTrue(expired, "The online card kept its reading after the last cached sample")
     }
 
     @MainActor

@@ -56,6 +56,8 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
     /// What the strip offers to alert on for the centerline's moment (spec §7.1). Nil — the
     /// online gate, a CHS tide preview — means no line and a press does nothing.
     var alertOffer: AlertTrigger? = nil
+    var downloadNotice: AnyView? = nil
+    var edgeDownloadNotice: AnyView? = nil
     /// What the schedule card's Printable tables row prints (docs/detail.md §8.6).
     /// Nil hides the row: an online gate with nothing stored has nothing to print.
     var printable: PrintableConfig? = nil
@@ -204,7 +206,7 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
                 : FoldHandoff.Page(anchor: anchor, showingSchedule: showingSchedule || restoreSchedule))
             .environment(\.stripMoveRequests, moveRequests)
             .environment(\.stripPressed, stripPressed)
-            .environment(\.stripIsPressed, pressedMoment != nil)
+            .environment(\.stripIsPressed, pressedMoment != nil && timeline?.isAtFogEnd(scrubTime) != true)
             .environment(\.stripAlertAction, stripAlertAction)
             .environment(\.stripAlertMoments, alertMoments)
             .onChange(of: alertRules.rules) { _, _ in refreshAlertMoments() }
@@ -212,7 +214,8 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
             // A scrub, fling, return-to-now or shared link after a press drops the line back to
             // Rest; compared by minute so the strip's own settle does not.
             .onChange(of: scrubTime) { _, t in
-                if let p = pressedMoment, alertMinute(p) != alertMinute(t) { pressedMoment = nil }
+                if let p = pressedMoment, alertMinute(p) != alertMinute(t),
+                   timeline?.isAtFogEnd(t) != true { pressedMoment = nil }
             }
             .sheet(item: $alertSubject) { subject in
                 AlertSheet(rule: subject.rule, stationName: name,
@@ -387,10 +390,20 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
             // strip's own opening slide-into-place is the affordance now —
             // `TimelineScrubber.centerIfNeeded`.
             card(tl)
-            // Under the strip, above the links (§7.1). Absent while there is nothing to alert on:
-            // an online gate, or a CHS station still a preview — the download notice has the
-            // space then.
-            if let alertOffer {
+            // A finite source borrows the alert line's slot at its last sample (§12.6).
+            if let downloadNotice {
+                downloadNotice.padding(.horizontal, 16)
+            }
+            if tl.hasDownloadEdge, tl.isAtFogEnd(scrubTime) {
+                if let edgeDownloadNotice {
+                    edgeDownloadNotice
+                        .padding(.horizontal, 16)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("prediction-download-edge")
+                }
+            } else if tl.isAtPredictionEnd(scrubTime) {
+                EndOfPredictionNotice().padding(.horizontal, 16)
+            } else if let alertOffer {
                 AlertLine(state: alertLineState(alertRules.rules, stationID: favoriteId,
                                                 offer: alertOffer, at: scrubTime,
                                                 pressed: pressedMoment != nil, now: appNow()),
@@ -462,7 +475,8 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
 
     private func scheduleCard(_ tl: TimelineData) -> some View {
         VStack(spacing: 0) {
-            WeekRangeBar(anchor: tl.anchor, today: tl.today, tz: tz, onTap: { showPicker = true })
+            WeekRangeBar(anchor: tl.anchor, today: tl.today, tz: tz, end: tl.predictionEnd,
+                         onTap: { showPicker = true })
                 .disabled(!canPickDate)
             Divider().overlay(Color.white.opacity(0.08))
             // Both dates, never one: `anchor` keys the day groups (it is what
@@ -507,16 +521,18 @@ struct WeekRangeBar: View {
     let anchor: Date
     let today: Date
     let tz: TimeZone
+    var end: Date? = nil
     let onTap: () -> Void
 
     var body: some View {
+        let label = weekRangeLabel(anchor: anchor, today: today, tz: tz, end: end)
         Button(action: onTap) {
             HStack(spacing: 8) {
                 Image(systemName: "calendar")
                     .font(.footnote)
                     .foregroundStyle(SN.foam.opacity(0.7))
                 // No away badge: the strip's Now button already says it, and another week isn't a fault.
-                Text(weekRangeLabel(anchor: anchor, today: today, tz: tz))
+                Text(label)
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.white)
                 Spacer()
@@ -530,7 +546,7 @@ struct WeekRangeBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("week-range-bar")
-        .accessibilityLabel("Showing \(weekRangeLabel(anchor: anchor, today: today, tz: tz)). Tap to choose a date.")
+        .accessibilityLabel("Showing \(label). Tap to choose a date.")
     }
 }
 
