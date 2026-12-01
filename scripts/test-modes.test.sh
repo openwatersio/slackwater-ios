@@ -141,8 +141,9 @@ assert_lacks "-only-testing:"
 SLACKWATER_SETTINGS_SMOKE=1 run_mode --full
 assert_lacks "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsIn"
 assert_count '^xcodebuild ' 2
-assert_has "xcrun simctl create Slackwater iPad Pro 11-inch (M5) · repo"
-assert_has "id=SIM-Slackwater_iPad_Pro_11-inch_(M5)_·_repo"
+ipad_name="Slackwater iPad Pro 11-inch (M5) · ${first_phone#* · }"
+assert_has "xcrun simctl create $ipad_name iPad Pro 11-inch (M5)"
+assert_has "id=SIM-${ipad_name// /_} "
 assert_has "-skip-testing:SlackwaterUITests/LiveFetchTests"
 assert_has "-collect-test-diagnostics never"
 assert_lacks "NationalScaleTests"
