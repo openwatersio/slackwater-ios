@@ -270,10 +270,11 @@ import XCTest
         // builds a row once it scrolls into view.
         for _ in 0..<10 where !(addPlace.exists && addPlace.isHittable) { app.swipeUp() }
         tap(addPlace, until: field)
-        field.tap()
+        let done = app.buttons["Done"]
+        tap(field, until: done)
         app.typeText(query)
         // The watch's text input is a sheet; nothing reaches the field until Done.
-        app.buttons["Done"].tap()
+        done.tap()
     }
 
     private func tapButton(_ label: String) {
