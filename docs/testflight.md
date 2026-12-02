@@ -1,6 +1,6 @@
 # TestFlight — headless signing & upload
 
-Slackwater ships from the Open Waters Apple team (`Z59BQLF5VQ`). The Nightly workflow (`.github/workflows/nightly.yml`) runs `scripts/nightly.sh` on a GitHub-hosted macOS runner: it numbers the build one past the highest on App Store Connect (or `CURRENT_PROJECT_VERSION`, if that is higher), and archives and uploads it with `scripts/testflight.sh`. After processing, a separate job publishes the GitHub prerelease and tags the validated commit `nightly-<version>-<build>`. Nightly sets `TESTFLIGHT_DEFER_NOTES=1` so it owns the post-upload wait: up to 15 minutes for listing, up to 30 minutes total for processing, then a separate five minutes for automatic group assignment. Build-list polling allows three API-error retries across the wait, with a separate error if listing keeps failing. The release job has a 90-minute cap for setup, archive/upload, and polling. It attaches What to Test notes as soon as the build is valid, before checking its groups. Manual `testflight.sh` uploads attach their own notes. It commits nothing and runs no tests; CI runs `--full` on both simulators for every push to `main`, on the Studio or on hosted runners. Everything below is the one-time state that relies on, and how to rebuild it.
+Slackwater ships from the Open Waters Apple team (`Z59BQLF5VQ`). The Nightly workflow (`.github/workflows/nightly.yml`) runs `scripts/nightly.sh` on a GitHub-hosted macOS runner: it numbers the build one past the highest on App Store Connect (or `CURRENT_PROJECT_VERSION`, if that is higher), and archives and uploads it with `scripts/testflight.sh`. After processing, a separate job publishes the GitHub prerelease and tags the validated commit `nightly-<version>-<build>`. Nightly sets `TESTFLIGHT_DEFER_NOTES=1` so it owns the post-upload wait: up to 15 minutes for listing, up to 30 minutes total for processing, then a separate five minutes for automatic group assignment. Build-list polling allows three API-error retries across the wait, with a separate error if listing keeps failing. The release job has a 90-minute cap for setup, archive/upload, and polling. It attaches What to Test notes as soon as the build is valid, before checking its groups. Manual `testflight.sh` uploads attach their own notes. It commits nothing and runs no tests. Each main push eligible for release runs `--full` on iPhone and iPad and the watch UI suite. Docs-only pushes are ineligible. Everything below is the one-time state that relies on, and how to rebuild it.
 
 Set the `NIGHTLY_RELEASE_TOKEN` secret in the repository's `testflight` environment to a fine-grained GitHub token scoped to `openwatersio/slackwater-ios` with read and write access to Contents and Workflows. The owner gate checks that GitHub accepts the token before upload. The publishing job runs on a separate runner from the archive and upload. GitHub requires Workflows access when the validated commit's workflow files differ from the default branch. If upload succeeds and publication fails, fix the credential and rerun only the failed publishing job to reuse the existing TestFlight build. [GitHub release permissions](https://docs.github.com/en/rest/releases/releases#create-a-release)
 
@@ -237,8 +237,8 @@ Two smaller pieces of the same story:
   outright. CI's hosted path passes the runner image's stock `iPhone 17` to keep
   that lane iPhone-only, and the Studio path passes the slot's own
   `SlackwaterCI-<slot>-<device>`; locally it is how you run on a clean device instead of the base one.
-- Every run writes screenshots to `/tmp/slackwater-shots` unless `SHOT_DIR` says
-  otherwise, so two local runs overwrite each other's images.
+- `scripts/test.sh` writes its screenshots to the worktree’s `build/shots/`. Set `SHOT_DIR` to
+  send a run's images elsewhere.
 
 | Mode | Devices | Contents | Wall clock |
 |---|---|---|---|
@@ -253,10 +253,10 @@ Run fast while iterating. Before `scripts/testflight.sh`, check that CI's push r
 Run `--live` separately when real-service compatibility needs checking; green
 offline runs intentionally make no claim about current IWLS availability.
 
-Fast and unit modes pass `-collect-test-diagnostics never`. Failed assertions,
+All test modes pass `-collect-test-diagnostics never`. Failed assertions,
 screenshots, and the result bundle remain available, while Xcode skips the
 multi-minute simulator diagnostics collection that otherwise delays routine
-failure feedback. Full and live modes retain `on-failure` diagnostics.
+failure feedback.
 
 Screenshots: `ScreenshotTestCase` reads `M1_SHOT_DIR` **inside the UI-test runner process**, so
 the script exports `TEST_RUNNER_M1_SHOT_DIR` — xcodebuild strips that prefix and sets the

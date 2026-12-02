@@ -304,7 +304,7 @@ final class ChsFitService: ObservableObject {
         return (jobIDs, online)
     }
 
-    init() {
+    init(onlineStatus: Published<Bool>.Publisher = Connectivity.shared.$online) {
         ChsModelStore.resetIfRequested()
         let now = appNow()
         onlineIncompleteRetryAfter = (UserDefaults.standard.dictionary(forKey: Self.incompleteRetryKey) as? [String: Date] ?? [:])
@@ -390,7 +390,7 @@ final class ChsFitService: ObservableObject {
         queue.prioritize(lat: firstRunFix.lat, lon: firstRunFix.lon)
         markFailOnly()
         Self.sweepOrphans(files)
-        observeConnectivity()
+        observeConnectivity(onlineStatus)
         observeDataMode()
         Task { [weak self] in
             let ids = await Task.detached(priority: .utility) {
@@ -1221,8 +1221,8 @@ final class ChsFitService: ObservableObject {
         }
     }
 
-    private func observeConnectivity() {
-        connectivity = Connectivity.shared.$online
+    private func observeConnectivity(_ onlineStatus: Published<Bool>.Publisher) {
+        connectivity = onlineStatus
             .removeDuplicates()
             .dropFirst()
             .sink { [weak self] online in

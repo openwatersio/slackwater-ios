@@ -1,8 +1,10 @@
 """Compare a current-source Xcode export with the saved string catalog."""
+import argparse
 import json
 from collections import Counter
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -86,10 +88,18 @@ def source_keys(export, catalog_path):
     return keys
 
 
-def main():
+def project_inputs(entries):
+    for entry in entries:
+        path = entry.get("path")
+        if not path:
+            yield from project_inputs(entry.get("children", []))
+        elif not path.startswith("<PRODUCTS>/"):
+            yield path
+
+
+def main(source_packages):
     paths = sorted(Path("Slackwater").glob("*.xcstrings"))
-    saved = {path: path.read_bytes() for path in paths}
-    catalogs = {path: json.loads(value) for path, value in saved.items()}
+    catalogs = {path: json.loads(path.read_bytes()) for path in paths}
     project = json.loads(subprocess.check_output([
         "plutil", "-convert", "json", "-o", "-", "Slackwater.xcodeproj/project.xcproj",
     ]))
@@ -100,25 +110,35 @@ def main():
         raise ValueError("No translation locales configured")
     Path("build").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="localization-", dir="build") as directory:
-        export = Path(directory).resolve()
-        try:
-            # Xcode exports stale translated entries unless the input catalog starts empty.
-            for path, catalog in catalogs.items():
-                path.write_text(json.dumps({**catalog, "strings": {}}))
-            with (Path("build") / "localization-export.log").open("w") as log:
-                result = subprocess.run([
-                    "xcodebuild", "-exportLocalizations", "-project", "Slackwater.xcodeproj",
-                    "-localizationPath", str(export), "-exportLanguage", source_language,
-                    "-clonedSourcePackagesDirPath", "build/SourcePackages",
-                    "SWIFT_EMIT_LOC_STRINGS=YES", "CODE_SIGNING_ALLOWED=NO",
-                ], stdout=log, stderr=subprocess.STDOUT)
+        snapshot = Path(directory).resolve()
+        for name in [*project_inputs(project["files"]), "Slackwater.xcodeproj", "TestPlans", "Slackwater.storekit"]:
+            destination = snapshot / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if Path(name).is_dir():
+                shutil.copytree(name, destination, dirs_exist_ok=True)
+            else:
+                shutil.copy2(name, destination)
+        # Xcode exports stale translations unless its input catalogs start empty.
+        for path, catalog in catalogs.items():
+            (snapshot / path).write_text(json.dumps({**catalog, "strings": {}}))
+        export = snapshot / "export"
+        export.mkdir()
+        log_path = snapshot / "localization-export.log"
+        with log_path.open("w+") as log:
+            result = subprocess.run([
+                "xcodebuild", "-exportLocalizations", "-project", "Slackwater.xcodeproj",
+                "-scheme", "Slackwater", "-derivedDataPath", str(snapshot / "DerivedData"),
+                "-localizationPath", str(export), "-exportLanguage", source_language,
+                "-clonedSourcePackagesDirPath", str(source_packages.resolve()),
+                "SWIFT_EMIT_LOC_STRINGS=YES", "CODE_SIGNING_ALLOWED=NO",
+            ], cwd=snapshot, stdout=log, stderr=subprocess.STDOUT)
+            log.flush()
+            log_path.replace("build/localization-export.log")
             if result.returncode:
-                print(Path("build/localization-export.log").read_text()[-12000:])
+                log.seek(0)
+                print(log.read()[-12000:])
                 return result.returncode
-            sources = {path: source_keys(export, path) for path in paths}
-        finally:
-            for path, value in saved.items():
-                path.write_bytes(value)
+        sources = {path: source_keys(export, path) for path in paths}
     errors = []
     for path, catalog in catalogs.items():
         problems = check(sources[path], catalog["strings"], locales, catalog["sourceLanguage"])
@@ -130,4 +150,6 @@ def main():
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-packages", type=Path, default=Path("build/SourcePackages"))
+    raise SystemExit(main(parser.parse_args().source_packages))

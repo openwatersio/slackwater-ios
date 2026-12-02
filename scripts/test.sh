@@ -20,6 +20,43 @@ case $#:${1:-} in
   *) print -u2 "usage: $0 [--full|--unit|--live]"; exit 2 ;;
 esac
 
+# The hosted catch-all supplies only skips so new tests automatically run there.
+typeset -aU only=() skip=()
+[[ -n ${SLACKWATER_SKIP:-} ]] && skip=("${(@s/,/)SLACKWATER_SKIP}")
+scope=''
+case $MODE in
+  fast|full) skip+=(SlackwaterUITests/LiveFetchTests) ;;
+  unit) scope=SlackwaterTests ;;
+  live) scope=SlackwaterUITests/LiveFetchTests ;;
+esac
+if [[ -n ${SLACKWATER_ONLY:-} ]]; then
+  for t in "${(@s/,/)SLACKWATER_ONLY}"; do
+    if [[ -z $scope || $t == "$scope" || $t == "$scope/"* ]]; then
+      only+=("$t")
+    elif [[ $scope == "$t/"* ]]; then
+      only+=("$scope")
+    else
+      print -u2 -- "$t is outside --$MODE ($scope)"
+      exit 2
+    fi
+  done
+elif [[ -n $scope ]]; then
+  only=("$scope")
+fi
+if [[ $MODE == fast && ${SLACKWATER_SETTINGS_SMOKE:-} == 1 ]]; then
+  for lang in French Spanish Japanese German Portuguese Dutch Norwegian Danish Finnish Italian EuropeanPortuguese Swedish; do
+    skip+=("SlackwaterUITests/SettingsLayoutTests/testSettingsIn$lang")
+  done
+fi
+if (( ${#only} )); then
+  # xcodebuild gives an explicit only selector precedence over an identical skip.
+  only=("${(@)only:|skip}")
+  (( ${#only} )) || { print -u2 "Every requested test was excluded"; exit 2; }
+fi
+selection=()
+for t in "${only[@]}"; do selection+=("-only-testing:$t"); done
+for t in "${skip[@]}"; do selection+=("-skip-testing:$t"); done
+
 # Live access is opt-in per invocation. Do not let a parent shell turn an
 # offline run live, including through the retired full-mode switch.
 unset TEST_RUNNER_SLACKWATER_LIVE SLACKWATER_LIVE
@@ -69,20 +106,20 @@ if [[ -z "${SLACKWATER_TEST_LOCK:-}" ]]; then
   exec lockf "$wtlock" "$0" "$@"
 fi
 
-cd "$(dirname "$0")/.."
+cd -P "$(dirname "$0")/.."
 
 # TEST_RUNNER_ prefix: xcodebuild strips it and sets the rest on the UI-test
 # RUNNER process, which is where ScreenshotTestCase reads M1_SHOT_DIR. A bare
 # M1_SHOT_DIR in this shell never reaches it (the tests fall back to /tmp).
-export TEST_RUNNER_M1_SHOT_DIR="${SHOT_DIR:-/tmp/slackwater-shots}"
+shots=${SHOT_DIR:-build/shots}
+export TEST_RUNNER_M1_SHOT_DIR="${shots:a}"
 mkdir -p "$TEST_RUNNER_M1_SHOT_DIR"
 
 # Every wait in the UI target and the unit tests' wall-clock budgets were
 # calibrated on this Mac running one suite alone. Several worktrees now run at
 # once, and under overlap the same tests ran ~2× slower (31/42/45 s alone,
-# 50/91/71 s overlapped) and three of twelve tripped their waits. CI sets 4 for
-# its hosted runners and leaves the default on the Studio
-# (.github/workflows/ci.yml), and that is taken as given.
+# 50/91/71 s overlapped) and three of twelve tripped their waits.
+# The hosted and Studio CI jobs set their own scale.
 export TEST_RUNNER_SLACKWATER_PERF_SCALE="${TEST_RUNNER_SLACKWATER_PERF_SCALE:-2}"
 
 # SLACKWATER_XCTESTRUN names a .xctestrun from an earlier build-for-testing
@@ -122,35 +159,35 @@ fi
 # configuration that runs the same experiment CI does.
 #
 # Its own devices, never yours, and one per WORKTREE: `Slackwater <type> ·
-# <worktree>` is created on first run. Your `iPhone 17` keeps the favourites
+# <worktree>-<path hash>` is created on first run. Your `iPhone 17` keeps the favourites
 # you put there, and another worktree's run must never erase or clone the base
 # device this one is cloning — two runs booting one device was the first
 # documented way to get "Test crashed with signal kill" (docs/testflight.md).
 # An explicit SLACKWATER_SIMS is taken as given and NOT erased for the same
 # reason — it may be the device you use by hand.
 own_sim() {
-  local type=$1 name="Slackwater $1 · ${PWD:t}" found count udid
-  found=$(xcrun simctl list devices available | grep -F "$name (") || true
-  count=$(printf '%s' "$found" | grep -c . || true)
-  # Two devices with one name is not hypothetical — it has happened here, and
-  # `-destination name=` then fails with "multiple devices matched". Refuse
-  # rather than guess which one; the run below addresses the device by id.
-  if [[ $count -gt 1 ]]; then
-    echo "error: $count simulators are named '$name'. Delete the extras:" >&2
-    printf '%s\n' "$found" >&2
-    exit 1
-  fi
-  if [[ $count -eq 0 ]]; then
-    udid=$(xcrun simctl create "$name" "$type")
-  else
-    udid=$(printf '%s' "$found" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+  local type=$1 udid digest name
+  # Codex checkouts of different branches can all be named slackwater-ios.
+  digest=$(print -rn -- "$PWD" | shasum -a 256)
+  name="Slackwater $type · ${PWD:t}-${digest[1,12]}"
+  udid=$(jq -er --arg name "$name" '
+    [.devices[][] | select(.name == $name) | .udid]
+    | if length == 0 then ""
+      elif length == 1 then first | select(type == "string" and length > 0)
+      else error("Multiple simulators named \($name): \(join(", "))") end
+  ' <<< "$inventory") || return 1
+  if [[ -z $udid ]]; then
+    udid=$(xcrun simctl create "$name" "$type") || return 1
   fi
   xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
-  xcrun simctl erase "$udid"
+  xcrun simctl erase "$udid" || return 1
   printf '%s' "$udid"
 }
 
 dests=()
+if (( ! ${+SLACKWATER_SIMS} )); then
+  inventory=$(xcrun simctl list devices available -j)
+fi
 for sim in "${sims[@]}"; do
   if (( ${+SLACKWATER_SIMS} )); then
     # SLACKWATER_SIM_OS pins the runtime. Without it the destination means
@@ -159,24 +196,11 @@ for sim in "${sims[@]}"; do
     # though xcodebuild lists it. Both CI paths set it (.github/workflows/ci.yml).
     dests+=("platform=iOS Simulator,name=$sim${SLACKWATER_SIM_OS:+,OS=$SLACKWATER_SIM_OS}")
   else
-    dests+=("platform=iOS Simulator,id=$(own_sim "$sim")")
+    udid=$(own_sim "$sim")
+    dests+=("platform=iOS Simulator,id=$udid")
   fi
 done
 
-# testHybridDirectionHasFullCoverageAndMatchesBaseline sweeps every bundled tide
-# station 20 times, most of the unit target's time, and every offline plan runs it: an
-# engine pin bump or a change to MapPinState.swift or TideStation.swift breaks
-# it as surely as a bundle change does, and the UI tests dwarf its seconds.
-# -skip-testing rather than an env gate: the TEST_RUNNER_ route below reaches
-# the UI-test runner process only, never the app process that hosts the unit
-# bundle.
-selection=()
-case $MODE in
-  fast) selection=(-skip-testing:SlackwaterUITests/LiveFetchTests) ;;
-  full) selection=(-skip-testing:SlackwaterUITests/LiveFetchTests) ;;
-  unit) selection=(-only-testing:SlackwaterTests) ;;
-  live) selection=(-only-testing:SlackwaterUITests/LiveFetchTests) ;;
-esac
 # Never, because "on-failure" is not what it says. xcodebuild runs
 # `simctl diagnose` on EVERY run and discards the result on success, and on
 # this Mac the `log collect` inside the clone hangs until diagnose's own
@@ -190,16 +214,6 @@ esac
 # under `never` left an .mp4 and the hierarchy .txt in an 11 MB bundle, 60 s
 # end to end. Only the sysdiagnose-style simctl_diagnostics directory is gone.
 diagnostics=never
-
-# One shard's share of the suite, comma-separated. CI's matrix sets exactly one
-# of these per shard (.github/workflows/ci.yml); a local run sets neither and
-# gets the lot.
-#
-# SLACKWATER_SKIP is what makes the split safe to leave alone: the last shard
-# names no tests of its own, it skips the other five, so a class added later
-# runs there rather than running nowhere and reporting green.
-[[ -n "${SLACKWATER_ONLY:-}" ]] && for t in "${(@s/,/)SLACKWATER_ONLY}"; do selection+=("-only-testing:$t"); done
-[[ -n "${SLACKWATER_SKIP:-}" ]] && for t in "${(@s/,/)SLACKWATER_SKIP}"; do selection+=("-skip-testing:$t"); done
 
 # A run is only evidence if the source held still for it. This Mac carries a
 # dozen worktrees and several agent sessions, and a second session editing a

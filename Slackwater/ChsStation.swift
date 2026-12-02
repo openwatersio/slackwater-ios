@@ -137,11 +137,19 @@ enum WidgetReload {
     }
 }
 
-/// One JSON file per station under Application Support/ChsModels — keyed by
-/// registry key, so a future second region is just more files, no migration.
+/// Station downloads live under ChsModels in the app group so widgets can read them.
 enum ChsModelStore {
+    static let sharedDirectory = AppGroup.container.appendingPathComponent("ChsModels", isDirectory: true)
+
     static let dir: URL = {
-        let dest = AppGroup.container.appendingPathComponent("ChsModels", isDirectory: true)
+        #if DEBUG
+        // Xcode injects a bundle into the unit-test host. UI tests launch the app in a separate process.
+        if ProcessInfo.processInfo.environment["XCInjectBundleInto"] != nil {
+            return FileManager.default.temporaryDirectory
+                .appendingPathComponent("ChsModels-\(UUID())", isDirectory: true)
+        }
+        #endif
+        let dest = sharedDirectory
         let legacy = FileManager.default.urls(for: .applicationSupportDirectory,
                                               in: .userDomainMask)[0]
             .appendingPathComponent("ChsModels", isDirectory: true)

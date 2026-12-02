@@ -876,7 +876,7 @@ import notify
         let header = app.buttons["Month"].firstMatch
         XCTAssert(header.appears(within: 5), "the picker has no month header")
         let chevron = app.buttons[direction].firstMatch
-        XCTAssert(waitFor(chevron, "exists == true AND isHittable == true", timeout: 5),
+        XCTAssert(waitFor(chevron, "isHittable == true"),
                   "the picker's \(direction) button never became hittable")
         let before = header.value as? String ?? ""
         let after = adjacentMonth(before, direction)

@@ -230,6 +230,9 @@ func alertSentenceInstructions(kind: StationCalendarKind, imperial: Bool) -> Str
 /// without Apple Intelligence, a device language it does not support, a model still
 /// downloading — hides the field and the sheet works as it does for a press.
 var alertSentenceAvailable: Bool {
+    #if DEBUG
+    if CommandLine.arguments.contains("-alertSentenceUnavailable") { return false }
+    #endif
     if case .available = SystemLanguageModel.default.availability { return true }
     return false
 }

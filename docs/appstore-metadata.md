@@ -196,7 +196,7 @@ SLACKWATER_SIMS="Slackwater IAP review shot" \
   ./scripts/test.sh
 ```
 
-It saves `support-sheet.png` in `/tmp/slackwater-shots`. Shoot it again whenever the purchase sheet changes, and delete the simulator afterwards.
+It saves `support-sheet.png` in `build/shots/`. Shoot it again whenever the purchase sheet changes, and delete the simulator afterwards.
 
 Review notes for Premium Yearly:
 

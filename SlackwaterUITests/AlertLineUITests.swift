@@ -80,8 +80,8 @@ final class AlertLineUITests: ScreenshotTestCase {
     /// A current detail's press reaches the line with a current-flavoured offer, never a tide one.
     func testALongPressOnACurrentStripOffersACurrentAlert() {
         let app = launch("-resetAlerts")
-        openSearch(app, "deception")
-        pickSearchResult(app, app.staticTexts["Deception Pass (Narrows)"].firstMatch)
+        openDeepLink(URL(string: "slackwater://station/current%3Anoaa%2FPUG1701")!)
+        XCTAssert(app.staticTexts["Deception Pass (Narrows)"].firstMatch.appears(within: 20))
         XCTAssert(line(app).appears(within: 5))
         pressStrip(app)
 
@@ -94,8 +94,7 @@ final class AlertLineUITests: ScreenshotTestCase {
         // Review Focus 5.
         let app = launch("-resetAlerts")
         openFridayHarbor(app)
-        XCTAssert(line(app).appears(within: 5))
-        line(app).tap()
+        openSheetForSetup(app)
         XCTAssert(app.buttons["alert-sheet-save"].appears(within: 5))
         app.buttons["alert-sheet-save"].tap()
 
@@ -135,17 +134,11 @@ final class AlertLineUITests: ScreenshotTestCase {
         XCTAssertEqual(line(app).label, "Set an alert")
     }
 
-    /// Review Focus 4 of the sentence plan: without the model — every hosted runner — the sheet
-    /// is the one the press path uses, and nothing waits on a field that is not there.
-    func testTheSheetWorksWithoutTheField() throws {
-        let app = launch("-resetAlerts")
+    func testTheSheetWorksWithoutTheField() {
+        let app = launch("-resetAlerts", "-alertSentenceUnavailable")
         openFridayHarbor(app)
-        XCTAssert(line(app).appears(within: 5))
-        line(app).tap()
-        XCTAssert(sheet(app).appears(within: 5))
-        if app.textFields["alert-sentence"].exists {
-            throw XCTSkip("the on-device model is here; the fieldless sheet is covered on hosted runners")
-        }
+        openSheetForSetup(app)
+        XCTAssertFalse(app.textFields["alert-sentence"].exists)
         XCTAssertTrue(app.staticTexts["alert-summary"].label.contains("Low tide"))
         XCTAssert(app.buttons["alert-sheet-save"].exists)
     }

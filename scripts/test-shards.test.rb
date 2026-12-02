@@ -16,11 +16,15 @@ selectors = shards.flat_map { |s| %w[only skip].flat_map { |key| s.fetch(key, ""
 
 tests = JSON.parse(File.read("#{root}/TestPlans/Slackwater.xctestplan")).fetch("testTargets").flat_map do |entry|
   target = entry.fetch("target").fetch("name")
-  Dir.glob("#{root}/#{target}/*.swift").flat_map do |path|
-    source = File.read(path)
-    klass = source[/class (\w+)\s*:\s*(?:XCTestCase|ScreenshotTestCase|ShotWalk)\b/, 1]
-    next [] unless klass
-    source.scan(/func (test\w+)\s*\(/).flatten.map { |method| "#{target}/#{klass}/#{method}" }
+  # The suites use top-level classes and extensions, with their closing brace at column one.
+  scopes = Dir.glob("#{root}/#{target}/*.swift").flat_map do |path|
+    File.read(path).scan(/^(?:[\w@]+ +)*(?:class|extension) +(\w+)([^\n{]*)\{(.*?)^\}/m)
+  end
+  test_classes = scopes.select { |_, bases, _| bases.match?(/\A\s*:\s*(?:XCTestCase|ScreenshotTestCase|ShotWalk)\b/) }.map(&:first)
+  scopes.flat_map do |klass, _, body|
+    next [] unless test_classes.include?(klass)
+    methods = body.scan(/^    (?:@\w+ +|(?:public|internal|override|final) +)*func (test\w+)\s*\(\s*\)/).flatten
+    methods.map { |method| "#{target}/#{klass}/#{method}" }
   end
 end
 matches = ->(test, selector) { test == selector || test.start_with?("#{selector}/") }
@@ -45,6 +49,12 @@ raise "docs-only workflows must not cancel app validation" if workflow.key?("con
 # Nightly's validator expects, and gated so exactly one path runs.
 jobs = workflow.fetch("jobs")
 studio = jobs.fetch("studio") { raise "missing the studio job" }
+%w[app studio].each do |lane|
+  job = jobs.fetch(lane)
+  run = job.fetch("steps").find { |step| step["id"] == "tests" }
+  raise "#{lane} must run the Settings walks selected by the classifier" unless
+    job.fetch("needs").include?("changes") && run&.dig("env", "SLACKWATER_SETTINGS_SMOKE") == "${{ needs.changes.outputs.settings_smoke }}"
+end
 raise "studio must target the Studio's labels" unless studio.fetch("runs-on") == %w[self-hosted macOS studio]
 devices_expr = studio.fetch("strategy").fetch("matrix").fetch("device")
 raise "studio must pick devices the way app does" unless devices_expr == %q(${{ fromJSON(github.event_name == 'push' && '["iPhone", "iPad"]' || '["iPhone"]') }})
@@ -144,7 +154,7 @@ end
 raise "the workflow must pin CI_XCODE_VERSION as major.minor" unless workflow.dig("env", "CI_XCODE_VERSION").to_s.match?(/\A\d+\.\d+\z/)
 xcode_cases = { "Xcode 27.1" => true, "Xcode 27.1.1" => true, "Xcode 27.1.12" => true, "Xcode 27.10" => false,
                 "Xcode 27.2" => false, "Xcode 27.1beta" => false, "Xcode 27.1." => false, "Xcode 2701" => false, "Xcode 27.1.1 " => false }
-[["studio", studio], ["build", jobs.fetch("build")]].each do |label, job|
+[["studio", studio], ["build", jobs.fetch("build")], ["watch", jobs.fetch("watch")]].each do |label, job|
   xcode_check = job.fetch("steps")[1].fetch("run", "")
   raise "#{label} must check xcodebuild -version right after checkout" unless job.fetch("steps")[0].fetch("uses", "").start_with?("actions/checkout@") && xcode_check.include?("xcodebuild -version") && xcode_check.include?("CI_XCODE_VERSION")
   # Run the step as a macOS run step does (bash -e), against a stand-in xcodebuild.
@@ -181,7 +191,51 @@ raise "the hosted build must yield to the Studio" unless jobs.fetch("build").fet
 # The route's trust rule must match scripts/ci-runner/hook-job-started.sh.
 trusted = jobs.fetch("route").fetch("steps").first.fetch("env").fetch("TRUSTED")
 raise "route must trust a push to main or a person's same-repository, non-Dependabot pull request" unless trusted == "${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type == 'User' && !startsWith(github.event.pull_request.head.ref, 'dependabot/')) }}"
-raise "Required checks must wait for both paths" unless (%w[route studio build app] - jobs.fetch("required").fetch("needs")).empty?
+watch = jobs.fetch("watch")
+evidence = watch.fetch("steps").find { |step| step.dig("with", "name") == "watch-results" }
+before_evidence = watch.fetch("steps").take_while { |step| step != evidence }
+raise "leave time to upload watch diagnostics if setup or XCTest times out" unless
+  before_evidence.sum { |step| step.fetch("timeout-minutes") } + 5 <= watch.fetch("timeout-minutes")
+watch_tests = before_evidence.find { |step| step["id"] == "tests" }
+watch_retry = before_evidence.last
+retry_if = "steps.tests.outputs.failed == 'true'"
+raise "only a completed watch test failure can request recovery on the same device" unless
+  watch_retry.fetch("if") == "github.event_name == 'pull_request' && #{retry_if}" &&
+    watch_retry.fetch("run").include?('python3 scripts/watch-retry.py "$WATCH_UDID"') &&
+    watch_retry.dig("env", "WATCH_UDID") == watch_tests.dig("env", "WATCH_UDID")
+raise "every failed or retried watch attempt must retain its own log and result bundle" unless
+  evidence.fetch("if") == "failure() || cancelled() || #{retry_if}" &&
+    (%w[build/watch.log build/watch.xcresult build/watch-retry.log build/watch-retry.xcresult] - evidence.dig("with", "path").split).empty?
+Dir.mktmpdir do |dir|
+  Dir.mkdir("#{dir}/scripts")
+  File.write("#{dir}/xcodebuild", "#!/bin/sh\nexit 65\n")
+  File.write("#{dir}/scripts/test-failures.sh", "#!/bin/sh\necho 'First watch run failed'\n")
+  File.write("#{dir}/python3", "#!/bin/sh\n[ \"$*\" = 'scripts/watch-retry.py --check' ] && exit \"$ELIGIBILITY\"\nexit 64\n")
+  File.chmod(0o755, "#{dir}/xcodebuild", "#{dir}/scripts/test-failures.sh", "#{dir}/python3")
+  [["pull_request", 0, true], ["pull_request", 1, false], ["push", 0, false]].each do |event, eligibility, expected|
+    output = "#{dir}/output"
+    File.write(output, "")
+    env = { "GITHUB_EVENT_NAME" => event, "ELIGIBILITY" => eligibility.to_s, "WATCH_UDID" => "watch",
+            "GITHUB_OUTPUT" => output, "GITHUB_STEP_SUMMARY" => "#{dir}/summary", "PATH" => "#{dir}:#{ENV['PATH']}" }
+    ok = system(env, "/bin/bash", "-ec", watch_tests.fetch("run"), chdir: dir, out: File::NULL, err: File::NULL)
+    raise "initial watch result mishandled #{event} with eligibility #{eligibility}" unless ok == expected &&
+      File.read(output).include?("failed=true") == expected
+  end
+end
+
+required = jobs.fetch("required")
+raise "Required checks must evaluate all selected lanes" unless required.fetch("if") == "always()" &&
+  (%w[changes route studio build app watch] - required.fetch("needs")).empty?
+gate = required.fetch("steps").find { |step| step["name"] == "Verify required jobs" }
+raise "Required checks must read the watch selection and job result" unless
+  gate.dig("env", "WATCH_NEEDED") == "${{ needs.changes.outputs.watch }}" && gate.dig("env", "WATCH_RESULT") == "${{ needs.watch.result }}"
+checks = { "CHANGES" => "success", "DATA" => "success", "FEEDBACK" => "success", "LOCKFILE" => "success", "APP_NEEDED" => "false" }
+[["true", "success", true], ["true", "failure", false], ["true", "cancelled", false],
+ ["true", "skipped", false], ["false", "skipped", true]].each do |needed, result, expected|
+  env = checks.merge("WATCH_NEEDED" => needed, "WATCH_RESULT" => result)
+  ok = system(env, "/bin/bash", "-e", "-c", gate.fetch("run"), out: File::NULL, err: File::NULL)
+  raise "Required checks returned #{ok} for WATCH_NEEDED=#{needed}, WATCH_RESULT=#{result}" unless ok == expected
+end
 
 %w[build app studio].each do |job|
   raise "cancel only obsolete PR validation" unless workflow.fetch("jobs").fetch(job).dig("concurrency", "cancel-in-progress") == "${{ github.event_name == 'pull_request' }}"

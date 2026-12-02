@@ -7,6 +7,48 @@ import Combine
 @testable import Slackwater
 
 final class ChsQueueTests: XCTestCase {
+    private final class Reachability {
+        @Published var online = false
+    }
+
+    @MainActor
+    func testReconnectingRequestsTheDeferredGateAndKeepsTheTerminalFailure() async throws {
+        let transient = try XCTUnwrap(ChsCurrentGateInfo.all.first {
+            $0.isOnline && ChsModelStore.loadOnline($0.id) == nil && ChsModelStore.loadLegacyOnline($0.id) == nil
+        })
+        let terminal = try XCTUnwrap(ChsCurrentGateInfo.all.first { $0.isOnline && $0.id != transient.id })
+        let markers = savedDownloadMarkers()
+        let cooldowns = UserDefaults.standard.object(forKey: ChsFitService.incompleteRetryKey)
+        let reachability = Reachability()
+        let service = ChsFitService(onlineStatus: reachability.$online)
+        service.resetOnlineStateForTesting()
+        defer {
+            service.resetOnlineStateForTesting()
+            restoreDownloadMarkers(markers)
+            UserDefaults.standard.set(cooldowns, forKey: ChsFitService.incompleteRetryKey)
+        }
+        var requested: [String] { AppGroup.defaults.stringArray(forKey: AppGroup.requestedDownloadsKey) ?? [] }
+        service.captureCohort(ids: [transient.id, terminal.id], heroID: transient.id)
+        // Finishing a request for another week releases it while today's predictions are still missing.
+        service.finishOnlineFetch(transient.id)
+        service.beginOnlineFetch(transient)
+        let failedAt = appNow()
+        service.noteOnlineFailure(transient.id, error: "lost signal", permanent: false, at: failedAt)
+        service.noteOnlineFailure(terminal.id, error: "no predictions", permanent: true, at: failedAt)
+        XCTAssertEqual(service.onlineStates[transient.id], .deferred(failedAt.addingTimeInterval(ChsQueue.backoff(attempts: 1))))
+        XCTAssertFalse(requested.contains(transient.id))
+
+        let reconnected = expectation(description: "reconnection releases the retry backoff")
+        let observation = service.$onlineStates.first { $0[transient.id] == .idle }
+            .sink { _ in reconnected.fulfill() }
+        defer { observation.cancel() }
+        reachability.online = true
+        await fulfillment(of: [reconnected], timeout: 2)
+        XCTAssertTrue(requested.contains(transient.id), "the uncovered gate needs a new download request")
+        XCTAssertEqual(service.onlineStates[terminal.id], .failed("no predictions"))
+        XCTAssertFalse(requested.contains(terminal.id))
+    }
+
     @MainActor
     func testLocationUpdatesDoNotRememberAPermanentlyFailedAutomaticGate() throws {
         let markers = savedDownloadMarkers()

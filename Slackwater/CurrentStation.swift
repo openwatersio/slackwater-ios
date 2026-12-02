@@ -275,6 +275,11 @@ func currentPhase(signed: Double, inWindow: Bool) -> CurrentPhase {
     inWindow ? .slack : signed >= 0 ? .flood : .ebb
 }
 
+extension CurrentPoint {
+    /// A measured nonzero speed without a bearing has no known flood or ebb projection.
+    var hasUnknownAxis: Bool { magnitudeIsKnown && direction == nil && magnitude > 0 }
+}
+
 func rotaryDirectionIsUnknown(speed: Double, magnitude: Double, direction: Double?) -> Bool {
     direction == nil && magnitude > abs(speed) + 1e-9
 }

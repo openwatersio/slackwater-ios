@@ -16,7 +16,7 @@ for tool in node open xcodegen xcodebuild sysctl; do
   cat > "$scratch/bin/$tool" <<'STUB'
 #!/bin/zsh
 [[ ${0:t} == sysctl ]] && { print 34359738368; exit 0; }
-print -r -- "${0:t} $* | live=${TEST_RUNNER_SLACKWATER_LIVE:-} full=${TEST_RUNNER_SLACKWATER_FULL:-} perf=${TEST_RUNNER_SLACKWATER_PERF_SCALE:-}" >> "$CALL_LOG"
+print -r -- "${0:t} $* | live=${TEST_RUNNER_SLACKWATER_LIVE:-} full=${TEST_RUNNER_SLACKWATER_FULL:-} perf=${TEST_RUNNER_SLACKWATER_PERF_SCALE:-} shots=${TEST_RUNNER_M1_SHOT_DIR:-}" >> "$CALL_LOG"
 [[ ${0:t} == open && $* == '-a DeviceHub' && ${NO_DEVICE_HUB:-0} == 1 ]] && exit 1
 [[ ${0:t} == node && ${FAIL_PREPARE:-0} == 1 ]] && {
   print -u2 -- "IWLS recording missing; run: node scripts/iwls-fixtures.mjs refresh"
@@ -53,6 +53,14 @@ cat > "$scratch/bin/xcrun" <<'STUB'
 #!/bin/zsh
 print -r -- "xcrun $*" >> "$CALL_LOG"
 case "$1 $2" in
+  "simctl list")
+    inventory=${SIM_INVENTORY:-'{"devices":{}}'}
+    if [[ $* == *' -j' ]]; then
+      print -r -- "$inventory"
+    else
+      jq -r '.devices[][] | "    \(.name) (\(.udid)) (Shutdown)"' <<< "$inventory"
+    fi
+    exit "${SIM_LIST_STATUS:-0}" ;;
   "simctl create") print "SIM-${3// /_}" ;;
   "xcresulttool get") [[ ${UNAVAILABLE_RESULTS:-0} == 1 ]] && exit 1; [[ ${UNAVAILABLE_RESULTS:-0} == 2 ]] && { print "partial JSON"; exit 0; }; print "{\"passedTests\": ${RAN_TESTS:-1}, \"failedTests\": 0}" ;;
 esac
@@ -72,7 +80,7 @@ chmod +x "$scratch/bin/lockf"
 run_mode() {
   : > "$log"
   PATH="$scratch/bin:$PATH" CALL_LOG="$log" SLACKWATER_TEST_LOCK=1 \
-    zsh "$scratch/repo/scripts/test.sh" "$@" >/dev/null
+    zsh "${test_repo:-$scratch/repo}/scripts/test.sh" "$@" >/dev/null
 }
 
 assert_has() { grep -Fq -- "$1" "$log" || { print -u2 -- "missing: $1"; cat "$log"; exit 1; }; }
@@ -82,9 +90,12 @@ assert_count() { [[ $(grep -c -- "$1" "$log") == "$2" ]] || { print -u2 -- "wron
 run_mode
 assert_has "node scripts/iwls-fixtures.mjs prepare"
 assert_lacks "xcodegen"
-assert_has "xcrun simctl create Slackwater iPhone 17 · repo iPhone 17"
-assert_has "xcrun simctl erase SIM-Slackwater_iPhone_17_·_repo"
-assert_has "id=SIM-Slackwater_iPhone_17_·_repo"
+phone_name() { sed -n 's/^xcrun simctl create \(Slackwater iPhone 17 .*\) iPhone 17$/\1/p' "$log"; }
+first_phone=$(phone_name)
+[[ -n $first_phone ]]
+assert_has "xcrun simctl erase SIM-${first_phone// /_}"
+assert_has "id=SIM-${first_phone// /_}"
+assert_has "shots=${scratch:A}/repo/build/shots"
 assert_has "-skip-testing:SlackwaterUITests/LiveFetchTests"
 assert_lacks "NationalScaleTests"
 assert_has "-collect-test-diagnostics never"
@@ -96,10 +107,86 @@ assert_lacks "live=1"
   exit 1
 }
 
-run_mode --full
+mkdir -p "$scratch/second"
+cp -R "$scratch/repo" "$scratch/second/repo"
+test_repo="$scratch/second/repo" run_mode
+second_phone=$(phone_name)
+[[ -n $second_phone && $second_phone != $first_phone ]]
+assert_has "shots=${scratch:A}/second/repo/build/shots"
+SHOT_DIR="$scratch/custom-shots" run_mode
+[[ $(phone_name) == $first_phone ]]
+assert_has "shots=$scratch/custom-shots"
+assert_lacks "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsIn"
+SHOT_DIR='build/custom shots' run_mode
+assert_has "shots=${scratch:A}/repo/build/custom shots"
+[[ -d "$scratch/repo/build/custom shots" ]]
+
+backup=AAAA0000-0000-0000-0000-000000000000
+owned=BBBB0000-0000-0000-0000-000000000000
+backup_json=$(jq -nc --arg name "Backup of $first_phone" --arg id "$backup" \
+  '{devices: {iOS: [{name: $name, udid: $id}]}}')
+SIM_INVENTORY=$backup_json run_mode
+[[ $(phone_name) == $first_phone ]]
+assert_lacks "$backup"
+owned_json=$(jq -c --arg name "$first_phone" --arg id "$owned" \
+  '.devices.iOS += [{name: $name, udid: $id}]' <<< "$backup_json")
+SIM_INVENTORY=$owned_json run_mode
+assert_lacks "simctl create"
+assert_lacks "$backup"
+assert_has "simctl erase $owned"
+assert_has "id=$owned "
+
+duplicate_json=$(jq -c --arg name "$first_phone" --arg id "$backup" \
+  '.devices.older = [{name: $name, udid: $id}]' <<< "$owned_json")
+if SIM_INVENTORY=$duplicate_json run_mode 2>"$scratch/duplicates"; then
+  print -u2 "accepted duplicate owned simulators"; exit 1
+fi
+grep -Fq "$first_phone" "$scratch/duplicates"
+assert_lacks "simctl erase"
+assert_lacks "simctl create"
+if SIM_LIST_STATUS=1 run_mode --full; then
+  print -u2 "accepted a failed simulator listing"; exit 1
+fi
+assert_lacks "simctl create"
+assert_lacks "simctl shutdown"
+assert_lacks "simctl erase"
+assert_lacks "xcodebuild test"
+
+SLACKWATER_SETTINGS_SMOKE=1 SLACKWATER_ONLY='A/B' SLACKWATER_SKIP='C/D' run_mode
+assert_has "-only-testing:A/B -skip-testing:C/D"
+assert_lacks "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsInKorean"
+assert_lacks "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testWidgetsAndAboutAreInSettings"
+for lang in French Spanish Japanese German Portuguese Dutch Norwegian Danish Finnish Italian EuropeanPortuguese Swedish; do
+  assert_has "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsIn$lang"
+done
+
+french=SlackwaterUITests/SettingsLayoutTests/testSettingsInFrench
+korean=SlackwaterUITests/SettingsLayoutTests/testSettingsInKorean
+SLACKWATER_SETTINGS_SMOKE=1 SLACKWATER_ONLY="$french,$korean" run_mode
+assert_has "-only-testing:$korean"
+assert_lacks "-only-testing:$french"
+assert_has "-skip-testing:$french"
+
+if SLACKWATER_SETTINGS_SMOKE=1 SLACKWATER_ONLY="$french" run_mode 2>"$scratch/excluded"; then
+  print -u2 -- "a fully excluded explicit selection ran the suite"
+  exit 1
+fi
+grep -Fq "Every requested test was excluded" "$scratch/excluded"
+assert_lacks "xcodebuild test"
+
+# A skip-only catch-all still admits new tests.
+SLACKWATER_SETTINGS_SMOKE=1 SLACKWATER_SKIP='A/B' run_mode
+assert_has "-skip-testing:A/B"
+assert_has "-skip-testing:$french"
+assert_lacks "-only-testing:"
+
+SLACKWATER_SETTINGS_SMOKE=1 run_mode --full
+assert_lacks "-skip-testing:SlackwaterUITests/SettingsLayoutTests/testSettingsIn"
 assert_count '^xcodebuild ' 2
-assert_has "xcrun simctl create Slackwater iPad Pro 11-inch (M5) · repo iPad Pro 11-inch (M5)"
-assert_has "id=SIM-Slackwater_iPad_Pro_11-inch_(M5)_·_repo"
+assert_count '^xcrun simctl list devices available -j$' 1
+ipad_name="Slackwater iPad Pro 11-inch (M5) · ${first_phone#* · }"
+assert_has "xcrun simctl create $ipad_name iPad Pro 11-inch (M5)"
+assert_has "id=SIM-${ipad_name// /_} "
 assert_has "-skip-testing:SlackwaterUITests/LiveFetchTests"
 assert_has "-collect-test-diagnostics never"
 assert_lacks "NationalScaleTests"
@@ -118,6 +205,27 @@ assert_has "-only-testing:SlackwaterUITests/LiveFetchTests"
 assert_has "-collect-test-diagnostics never"
 assert_has "live=1 full="
 
+unit_case=SlackwaterTests/TimelineTests/testInitialCenterDoesNotPublishFromLayout
+live_case=SlackwaterUITests/LiveFetchTests/testLiveOnlineGateFetch
+SLACKWATER_ONLY=$unit_case run_mode --unit
+assert_has "-only-testing:$unit_case "
+assert_lacks "-only-testing:SlackwaterTests "
+SLACKWATER_ONLY=$live_case run_mode --live
+assert_has "-only-testing:$live_case "
+assert_lacks "-only-testing:SlackwaterUITests/LiveFetchTests "
+SLACKWATER_ONLY=SlackwaterUITests run_mode --live
+assert_has "-only-testing:SlackwaterUITests/LiveFetchTests "
+assert_lacks "-only-testing:SlackwaterUITests "
+
+for spec in "--unit:$unit_case,$live_case" "--live:SlackwaterUITests/LiveFetchTestsExtra"; do
+  mode=${spec%%:*}
+  if SLACKWATER_ONLY=${spec#*:} run_mode "$mode" 2>"$scratch/incompatible"; then
+    print -u2 "accepted an incompatible $mode selector"; exit 1
+  fi
+  grep -Fq -- "$mode" "$scratch/incompatible"
+  [[ ! -s "$log" ]] || { print -u2 "incompatible selector ran tools"; exit 1; }
+done
+
 TEST_RUNNER_SLACKWATER_LIVE=1 TEST_RUNNER_SLACKWATER_FULL=1 run_mode
 assert_lacks "live=1"
 assert_lacks "full=1"
@@ -125,6 +233,7 @@ assert_lacks "full=1"
 # An explicit device is taken as given: addressed by name, never erased.
 SLACKWATER_SIMS='Mine' run_mode
 assert_has "name=Mine"
+assert_lacks "simctl list"
 assert_lacks "simctl erase"
 assert_lacks "simctl create"
 assert_lacks ",OS="

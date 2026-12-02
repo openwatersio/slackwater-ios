@@ -69,7 +69,7 @@ private struct FoldPageTestHarness: View {
                                             writes.append($0)
                                             if writes.count == 1 { published?.fulfill() }
                                         }))
-            let co = TimelineScrubber.Coordinator(strip)
+            let co = TimelineScrubber.Coordinator(strip, isReduceMotionEnabled: { false })
             defer { co.stopIntro() }
             let sv = TimelineScrubber.ScrubScrollView(frame: CGRect(x: 0, y: 0, width: 400, height: geo.height))
             sv.contentSize = CGSize(width: data.totalWidth, height: geo.height)
@@ -130,16 +130,18 @@ private struct FoldPageTestHarness: View {
     func testInstantOpeningSurvivesUpdatesBeforeItsSelectionPublishes() async throws {
         let now = Date(timeIntervalSince1970: 1788868800)
         let data = TimelineData.build(tide: friday, current: nil, now: now, anchor: dayLocal(now, friday.tz))
+        let start = Timeline.introStart(for: now)
         for resized in [false, true] {
-            let sel = Selection(now.addingTimeInterval(-7200))
-            let m = mountedStrip(data, sel, now: now)
+            let sel = Selection(start)
+            let m = mountedStrip(data, sel, now: now, opening: true, isReduceMotionEnabled: { true })
             defer { m.window.isHidden = true }
+            XCTAssertEqual(m.sv.contentOffset.x + m.sv.bounds.width / 2, data.x(now), accuracy: 0.5)
             if resized {
                 m.sv.frame.size.width = 504
                 m.co.layoutDidRun(m.sv)
             }
             m.strip(0).updateUIView(m.sv, coordinator: m.co)
-            XCTAssertEqual(sel.time, now.addingTimeInterval(-7200), "layout and view updates defer the binding write")
+            XCTAssertEqual(sel.time, start, "layout and view updates defer the binding write")
             try await settle(m.co)
             XCTAssertEqual(sel.time, now, "an intervening update must not cancel the opening's deferred selection")
             XCTAssertEqual(data.time(atX: m.sv.contentOffset.x + m.sv.bounds.width / 2).timeIntervalSince(now),
@@ -374,7 +376,7 @@ private struct FoldPageTestHarness: View {
                                             if $0 == moment { landed.fulfill() }
                                         }), stationID: "fh",
                                         foldPage: .init(anchor: data.anchor, showingSchedule: true))
-            let co = TimelineScrubber.Coordinator(strip)
+            let co = TimelineScrubber.Coordinator(strip, isReduceMotionEnabled: { false })
             defer { co.stopIntro() }
             let sv = TimelineScrubber.ScrubScrollView(frame: CGRect(x: 0, y: 0, width: 400, height: geo.height))
             sv.contentSize = CGSize(width: data.totalWidth, height: geo.height)
@@ -533,15 +535,6 @@ private struct FoldPageTestHarness: View {
             XCTAssertFalse(source.contains("threshold: slackThresholdKn"), file)
             XCTAssertFalse(source.contains("slackWindow(tl.currentPoints"), file)
         }
-    }
-
-    func testOnlineGatesShareTheDownloadSurfaceAndCopy() throws {
-        let manager = try repoSource("Slackwater/OfflineDownloads.swift")
-        let detail = try repoSource("Slackwater/OnlineGateDetailView.swift")
-        let service = try repoSource("Slackwater/ChsFitService.swift")
-        XCTAssertTrue(manager.contains("case .online(let gate): onlineRow(gate)"))
-        XCTAssertTrue(service.contains("private func observeConnectivity()"))
-        XCTAssertFalse(detail.contains("No offline prediction here"))
     }
 
     /// `now:` used to be a dead parameter — `today` was always derived from the
@@ -921,63 +914,6 @@ private struct FoldPageTestHarness: View {
             .contains("오전 \u{2007}7:05"))
     }
 
-    /// A programmatic move — a pill, return-to-now, a schedule row, a tap —
-    /// rides the animated path so the curve eases under the centerline, except
-    /// under Reduce Motion, where it lands directly. A source scan, not a
-    /// behaviour test: the branch needs a live `UIAccessibility`, which this
-    /// target cannot inject. The UI suite covers what a scrub actually does;
-    /// this only guards the accessibility branch from being simplified away.
-    ///
-    /// The branch asks `landsInstantly`, which is the Reduce Motion question
-    /// with `-uiTestQuiet` folded in, so `assertLandsInstantly` below keeps
-    /// the name honest rather than letting the indirection hide its removal.
-    func testExternalScrubHonoursReduceMotion() throws {
-        let source = try repoSource("Slackwater/TimelineScrubber.swift")
-        let lines = source.components(separatedBy: .newlines)
-        guard let start = lines.firstIndex(where: { $0.contains("func move(_ sv: UIScrollView, to target: Date") }),
-              let end = lines[(start + 1)...].firstIndex(where: { $0.contains("syncGate(sv)") })
-        else { return XCTFail("the move was not found — this tripwire needs retargeting") }
-        let move = lines[start...end].joined(separator: "\n")
-        assertLandsInstantlyAsksAboutReduceMotion(source)
-        XCTAssertTrue(move.contains("landsInstantly"),
-                      "the move must ask about Reduce Motion before animating")
-        XCTAssertTrue(move.contains("sv.contentOffset = CGPoint(x: offset, y: 0)"),
-                      "the direct landing sets the offset rather than riding to it")
-        XCTAssertTrue(move.contains("animated: true"),
-                      "and the ordinary path animates the travel")
-    }
-
-    /// A drag-end magnetic settle rides the standard scroll animation, except
-    /// under Reduce Motion, where it parks on the target directly (scenario
-    /// 11). The same source-scan shape as the jump tripwire above, for the
-    /// same reason: `magnet` needs a live `UIScrollView` and `UIAccessibility`.
-    func testDragEndMagnetHonoursReduceMotion() throws {
-        let source = try repoSource("Slackwater/TimelineScrubber.swift")
-        let lines = source.components(separatedBy: .newlines)
-        guard let start = lines.firstIndex(where: { $0.contains("private func magnet(_ sv: UIScrollView)") }),
-              let end = lines[(start + 1)...].firstIndex(where: { $0.contains("animated: true") })
-        else { return XCTFail("the magnet was not found — this tripwire needs retargeting") }
-        let magnet = lines[start...end].joined(separator: "\n")
-        assertLandsInstantlyAsksAboutReduceMotion(source)
-        XCTAssertTrue(magnet.contains("landsInstantly"),
-                      "the drag-end magnet must ask about Reduce Motion before animating")
-        XCTAssertTrue(magnet.contains("move(sv, to: target, ride: false)"),
-                      "the direct landing parks on the target itself")
-    }
-
-    /// Both tripwires above read `landsInstantly` rather than the flag itself,
-    /// so they are only as good as what that name means. A scrubber that asks
-    /// it but has quietly stopped asking about Reduce Motion is the exact
-    /// regression they exist to catch.
-    private func assertLandsInstantlyAsksAboutReduceMotion(_ source: String) {
-        let lines = source.components(separatedBy: .newlines)
-        guard let decl = lines.firstIndex(where: { $0.contains("private var landsInstantly: Bool") })
-        else { return XCTFail("landsInstantly was not found — these tripwires need retargeting") }
-        XCTAssertTrue(lines[decl...min(decl + 3, lines.count - 1)]
-            .joined(separator: "\n").contains("UIAccessibility.isReduceMotionEnabled"),
-                      "landsInstantly must still be the Reduce Motion question")
-    }
-
     /// The chrome pills fade in once the scrub rests; under Reduce Motion the
     /// opacity flips with no animation (§ 15). SwiftUI's environment cannot be
     /// injected into a view body from this target, so a source scan guards
@@ -1081,6 +1017,7 @@ private struct FoldPageTestHarness: View {
     /// In a window, so its animated scrolls run.
     private func mountedStrip(_ data: TimelineData, _ sel: Selection, now: Date,
                               gate: ScrollGate? = nil, opening: Bool = false, pills: [CGRect] = [],
+                              isReduceMotionEnabled: @escaping @MainActor () -> Bool = { false },
                               alerts: AlertHost? = nil, onPickDate: @escaping () -> Void = {},
                               scrollView: (CGRect) -> UIScrollView = { TimelineScrubber.ScrubScrollView(frame: $0) })
         -> (window: UIWindow, sv: UIScrollView, co: TimelineScrubber.Coordinator, strip: (Int) -> TimelineScrubber) {
@@ -1093,7 +1030,7 @@ private struct FoldPageTestHarness: View {
                              onAlertAction: alerts.flatMap { host in host.offered ? { host.actions += 1 } : nil },
                              restingPills: pills)
         }
-        let co = TimelineScrubber.Coordinator(strip(0))
+        let co = TimelineScrubber.Coordinator(strip(0), isReduceMotionEnabled: isReduceMotionEnabled)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: geo.height))
         let sv = scrollView(window.bounds)
         sv.contentSize = CGSize(width: data.totalWidth, height: geo.height)
@@ -1108,6 +1045,32 @@ private struct FoldPageTestHarness: View {
     private func settle(_ co: TimelineScrubber.Coordinator) async throws {
         for _ in 0..<150 where co.magneting || co.nudging { try await Task.sleep(for: .milliseconds(20)) }
         try await Task.sleep(for: .milliseconds(20))
+    }
+
+    func testReducedMotionLandsBothRequestedAndMagneticMovesImmediately() throws {
+        let now = Date(timeIntervalSince1970: 1788868800)
+        let data = TimelineData.build(tide: friday, current: nil, now: now, anchor: dayLocal(now, friday.tz))
+        let stop = try XCTUnwrap(data.stops(showingSun: true).first { stop in
+            stop > now.addingTimeInterval(12 * 3600) && data.magnetTarget(nearX: data.x(stop) + 2) == stop
+        })
+        let sel = Selection(now)
+        var reduceMotion = false
+        let m = mountedStrip(data, sel, now: now, isReduceMotionEnabled: { reduceMotion })
+        reduceMotion = true
+        defer { m.window.isHidden = true }
+
+        // Inside the magnet's reach, but far enough away to require movement on lift.
+        let near = stop.addingTimeInterval(2 * 3600 / Double(Timeline.pph))
+        sel.time = near
+        m.strip(1).updateUIView(m.sv, coordinator: m.co)
+        XCTAssertFalse(m.co.magneting)
+        XCTAssertEqual(m.sv.contentOffset.x + m.sv.bounds.width / 2, data.x(near), accuracy: 0.5)
+
+        m.co.scrollViewWillBeginDragging(m.sv)
+        m.co.scrollViewDidEndDragging(m.sv, willDecelerate: false)
+        XCTAssertFalse(m.co.magneting)
+        XCTAssertEqual(sel.time, stop)
+        XCTAssertEqual(m.sv.contentOffset.x + m.sv.bounds.width / 2, data.x(stop), accuracy: 0.5)
     }
 
     /// A rest a hair off a stop reads the stop's own time without a redundant animation.
