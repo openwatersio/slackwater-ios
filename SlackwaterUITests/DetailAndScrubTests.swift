@@ -122,8 +122,10 @@ final class DetailAndScrubTests: ScreenshotTestCase {
                       "the timeline did not land on \(clock): \(scrubClock(app))")
         XCTAssertTrue(row.appears(within: 5))
         let detailScroll = app.scrollViews.containing(.button, identifier: "sun-card-details").firstMatch
-        detailScroll.swipeUp()
-        detailScroll.swipeUp()
+        for _ in 0..<6 {
+            guard row.exists && row.isHittable else { break }
+            detailScroll.swipeUp()
+        }
         XCTAssertFalse(row.exists && row.isHittable, "the card should be offscreen before reopening")
         openSunDetails()
         let perihelion = app.buttons["sun-perihelion"]
