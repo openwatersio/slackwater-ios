@@ -1492,6 +1492,7 @@ struct MultiDaySchedule: View {
                             Text(monthDay(group.start, tz))
                                 .font(.caption2)
                                 .foregroundStyle(SN.foam.opacity(0.55))
+                                .accessibilityIdentifier("schedule-date-\(Int(group.start.timeIntervalSince1970))")
                         }
                         Spacer(minLength: 0)
                         if !expanded, let day = days.first(where: { $0.offset == group.offset }) {

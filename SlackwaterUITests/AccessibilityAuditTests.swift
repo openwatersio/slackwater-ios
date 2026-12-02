@@ -34,6 +34,10 @@ final class AccessibilityAuditTests: ScreenshotTestCase {
         let printed = app.otherElements["premium-preview-print"].firstMatch
         let page = printed.exists ? printed.frame : .null
         var issues: [String] = []
+        // CI run 46699911006 captured the 273-point home indicator crossing a date at 3.97:1.
+        // The same date measured 5.18:1 when scrolled clear on the 11-inch iPad simulator.
+        let indicatorBand = CGRect(x: window.midX - 137, y: window.maxY - 13, width: 274, height: 6)
+        var obscuredDateIDs = Set<String>()
         try app.performAccessibilityAudit(for: audits) { issue in
             // An issue without an element cannot be located or measured; the
             // list's unnamed card glyphs report this way (see the card note
@@ -55,11 +59,34 @@ final class AccessibilityAuditTests: ScreenshotTestCase {
                    app.scrollViews.containing(e.elementType, identifier: e.label).firstMatch.exists { return true }
                 if bar.exists, bar.frame.intersects(f), e.elementType != .navigationBar { return true }
                 let darkText = e.elementType == .staticText && page.contains(f)
-                if let ratio = self.renderedContrast(e, darkText: darkText), ratio >= 4.5 { return true }
+                if let ratio = self.renderedContrast(e, darkText: darkText) {
+                    if UIDevice.current.userInterfaceIdiom == .pad, e.elementType == .staticText,
+                       e.identifier.hasPrefix("schedule-date-"), indicatorBand.intersects(f) {
+                        obscuredDateIDs.insert(e.identifier)
+                        return true
+                    }
+                    if ratio >= 4.5 { return true }
+                }
             }
             issues.append("\(issue.auditType.rawValue) \(e.elementType.rawValue) id=\(e.identifier) label=\(e.label) "
                           + "frame=\(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height)): \(issue.compactDescription)")
             return true
+        }
+        if !obscuredDateIDs.isEmpty {
+            // Run each deferred check even if the audit or another date also failed.
+            let previous = continueAfterFailure
+            continueAfterFailure = true
+            defer { continueAfterFailure = previous }
+            let clear = window.insetBy(dx: 0, dy: window.height / 4)
+            for id in obscuredDateIDs.sorted() {
+                let date = app.staticTexts[id]
+                scrollTo(date, in: app, visibleFrame: clear)
+                guard let frame = try? date.snapshot().frame, clear.contains(frame), let ratio = renderedContrast(date) else {
+                    XCTFail("\(screen): could not measure \(id) clear of the home indicator")
+                    continue
+                }
+                XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(screen): \(id) after scrolling clear of the home indicator")
+            }
         }
         XCTAssertTrue(issues.isEmpty, "\(screen) audit:\n" + issues.joined(separator: "\n"))
     }

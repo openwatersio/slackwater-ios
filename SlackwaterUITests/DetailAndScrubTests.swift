@@ -308,7 +308,12 @@ final class DetailAndScrubTests: ScreenshotTestCase {
         let sunrise = scrubClock(app)
         sun.tap()
         let rise = app.descendants(matching: .any)["sun-event-rise"].firstMatch
-        XCTAssertTrue(rise.appears(within: 5))
+        guard rise.appears(within: 5) else {
+            let sheet = app.navigationBars["Sun activity"].exists
+            let unavailable = app.staticTexts["Sun times unavailable."].exists
+            XCTFail("Missing sunrise after tapping the Sun card. Sheet visible: \(sheet). Sun times unavailable: \(unavailable).")
+            return
+        }
         XCTAssertTrue(rise.label.contains(sunrise),
                       "the sunrise tap left the centerline on \(sunrise), outside '\(rise.label)' (noon was \(noon))")
         app.buttons["Done"].tap()
