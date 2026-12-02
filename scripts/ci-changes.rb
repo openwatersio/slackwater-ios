@@ -68,7 +68,7 @@ module CIChanges
     watch_tests_only = pr && inputs.all? do |p|
       p.start_with?("SlackwaterWatchUITests/") && members.fetch(p, []).include?("SlackwaterWatchUITests/compile-sources")
     end
-    watch = routing || inputs.include?("scripts/watch-retry.py") || inputs.any? do |p|
+    watch = routing || !(inputs & %w[scripts/watch-retry.py scripts/test-failures.sh]).empty? || inputs.any? do |p|
       p.start_with?(*WATCH_TARGETS) || members.each_key.any? { |m| p == m || p.start_with?(m + "/") }
     end
     settings = routing || !(paths & SETTINGS_WALK).empty? || paths.any? do |p|

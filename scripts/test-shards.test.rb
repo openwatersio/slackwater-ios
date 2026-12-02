@@ -200,12 +200,28 @@ watch_tests = before_evidence.find { |step| step["id"] == "tests" }
 watch_retry = before_evidence.last
 retry_if = "steps.tests.outputs.failed == 'true'"
 raise "only a completed watch test failure can request recovery on the same device" unless
-  watch_tests.fetch("run").include?("echo 'failed=true'") && watch_retry.fetch("if") == retry_if &&
+  watch_retry.fetch("if") == "github.event_name == 'pull_request' && #{retry_if}" &&
     watch_retry.fetch("run").include?('python3 scripts/watch-retry.py "$WATCH_UDID"') &&
     watch_retry.dig("env", "WATCH_UDID") == watch_tests.dig("env", "WATCH_UDID")
 raise "every failed or retried watch attempt must retain its own log and result bundle" unless
   evidence.fetch("if") == "failure() || cancelled() || #{retry_if}" &&
     (%w[build/watch.log build/watch.xcresult build/watch-retry.log build/watch-retry.xcresult] - evidence.dig("with", "path").split).empty?
+Dir.mktmpdir do |dir|
+  Dir.mkdir("#{dir}/scripts")
+  File.write("#{dir}/xcodebuild", "#!/bin/sh\nexit 65\n")
+  File.write("#{dir}/scripts/test-failures.sh", "#!/bin/sh\necho 'First watch run failed'\n")
+  File.write("#{dir}/python3", "#!/bin/sh\n[ \"$*\" = 'scripts/watch-retry.py --check' ] && exit \"$ELIGIBILITY\"\nexit 64\n")
+  File.chmod(0o755, "#{dir}/xcodebuild", "#{dir}/scripts/test-failures.sh", "#{dir}/python3")
+  [["pull_request", 0, true], ["pull_request", 1, false], ["push", 0, false]].each do |event, eligibility, expected|
+    output = "#{dir}/output"
+    File.write(output, "")
+    env = { "GITHUB_EVENT_NAME" => event, "ELIGIBILITY" => eligibility.to_s, "WATCH_UDID" => "watch",
+            "GITHUB_OUTPUT" => output, "GITHUB_STEP_SUMMARY" => "#{dir}/summary", "PATH" => "#{dir}:#{ENV['PATH']}" }
+    ok = system(env, "/bin/bash", "-ec", watch_tests.fetch("run"), chdir: dir, out: File::NULL, err: File::NULL)
+    raise "initial watch result mishandled #{event} with eligibility #{eligibility}" unless ok == expected &&
+      File.read(output).include?("failed=true") == expected
+  end
+end
 
 required = jobs.fetch("required")
 raise "Required checks must evaluate all selected lanes" unless required.fetch("if") == "always()" &&

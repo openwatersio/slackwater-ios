@@ -39,30 +39,49 @@ SKIP = (C, "Skipped", [])
 
 
 class WatchRetryTest(unittest.TestCase):
-    def run_recovery(self, original, expected, rerun):
+    def run_recovery(self, original, expected, rerun, retry_status=0):
         self.reruns = []
         with tempfile.TemporaryDirectory() as directory:
             manifest = Path(directory) / "watch-expected.json"
+            summary = Path(directory) / "summary"
 
-            def xcode(args, check):
-                self.assertTrue(check)
+            def xcode(args, check=False):
                 self.assertIn("test-without-building", args)
                 self.assertIn("platform=watchOS Simulator,id=warm", args)
                 if "-enumerate-tests" in args:
+                    self.assertTrue(check)
                     manifest.write_text(json.dumps({"errors": [], "values": [{"enabledTests": [
                         {"identifier": watch.TARGET + "/" + name} for name in expected]}]}))
                 else:
                     self.reruns.append([s for s in args if s.startswith("-only-testing:")])
+                    return watch.subprocess.CompletedProcess(args, retry_status)
 
-            with redirect_stdout(io.StringIO()), patch.object(watch, "Path", return_value=manifest), patch.object(watch.subprocess, "run", side_effect=xcode), \
-                    patch.object(watch, "results", side_effect=[result(original), result(rerun)]):
-                watch.retry("warm")
+            with patch.dict(watch.os.environ, GITHUB_STEP_SUMMARY=str(summary)), redirect_stdout(io.StringIO()), \
+                    patch.object(watch, "Path", return_value=manifest), patch.object(watch.subprocess, "run", side_effect=xcode), \
+                    patch.object(watch, "results", side_effect=[result(original), result(rerun) if rerun is not None else OSError("missing bundle")]):
+                try:
+                    watch.retry("warm")
+                finally:
+                    self.summary = summary.read_text() if summary.exists() else ""
 
     def test_retries_only_named_service_failures_once(self):
         initial = [GOOD, (B, "Failed", [LAUNCH]), (C, "Failed", [STOP])]
         self.run_recovery(initial, [A, B, C], [(B, "Passed", []), (C, "Passed", [])])
         self.assertEqual(self.reruns, [["-only-testing:SlackwaterWatchUITests/WatchUITests/testB",
                                        "-only-testing:SlackwaterWatchUITests/WatchUITests/testC"]])
+        for name in (B, C):
+            self.assertIn(f"`{watch.TARGET}/{name}` — Passed", self.summary)
+
+    def test_failed_retry_reports_each_attempted_method(self):
+        initial = [GOOD, (B, "Failed", [LAUNCH]), (C, "Failed", [STOP])]
+        with self.assertRaises(watch.subprocess.CalledProcessError):
+            self.run_recovery(initial, [A, B, C], [(B, "Passed", []), (C, "Failed", [STOP])], retry_status=65)
+        self.assertIn(f"Retrying {watch.TARGET}/{B}, {watch.TARGET}/{C} on the same watch simulator.", self.summary)
+        self.assertIn(f"`{watch.TARGET}/{B}` — Passed", self.summary)
+        self.assertIn(f"`{watch.TARGET}/{C}` — Failed", self.summary)
+        with self.assertRaises(OSError):
+            self.run_recovery(initial, [A, B, C], None)
+        self.assertIn(f"`{watch.TARGET}/{B}` — No recorded result", self.summary)
 
     def test_refuses_empty_partial_unknown_or_mixed_first_attempt(self):
         for cases in ([], [GOOD], [GOOD, (B, "Failed", [STOP])], [GOOD, SKIP, (B, "Failed", [])],

@@ -1,5 +1,10 @@
-"""Rerun watch methods that XCTest could not launch or terminate the app for."""
+"""Retry watch app-lifecycle failures on pull requests.
+
+Xcode's launch and termination errors can also indicate an app startup fault.
+Main requires the first run to pass. An upstream simulator report awaits maintainer follow-up.
+"""
 import json
+import os
 import re
 import subprocess
 import sys
@@ -27,6 +32,13 @@ def results(bundle):
         return json.loads(subprocess.check_output(["xcrun", "xcresulttool", "get", "test-results", kind, "--path", bundle]))
 
     return read("summary"), read("tests")["testNodes"]
+
+
+def report(message):
+    print(message, flush=True)
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(path, "a", encoding="utf-8") as summary:
+            print(message, file=summary)
 
 
 def verify(summary, tree, *, rerun=False):
@@ -66,18 +78,30 @@ def retry(watch):
     expected = sorted(t["identifier"] for value in plan["values"] for t in value["enabledTests"])
     if plan["errors"] or seen != expected:
         raise ValueError("Original watch run did not finish the complete set of enabled tests")
-    print("::warning::Retrying XCTest service failures in " + ", ".join(failed), flush=True)
-    subprocess.run(command + ["-collect-test-diagnostics", "never", "-test-timeouts-enabled", "YES",
-                              "-default-test-execution-time-allowance", "360", "-resultBundlePath", "build/watch-retry.xcresult"]
-                   + ["-only-testing:" + test.removesuffix("()") for test in failed], check=True)
-    passed, _ = verify(*results("build/watch-retry.xcresult"), rerun=True)
+    report("Retrying " + ", ".join(failed) + " on the same watch simulator.")
+    outcomes = {}
+    try:
+        run = subprocess.run(command + ["-collect-test-diagnostics", "never", "-test-timeouts-enabled", "YES",
+                                       "-default-test-execution-time-allowance", "360", "-resultBundlePath", "build/watch-retry.xcresult"]
+                             + ["-only-testing:" + test.removesuffix("()") for test in failed])
+        summary, tree = results("build/watch-retry.xcresult")
+        outcomes = {bundle["name"] + "/" + case["nodeIdentifier"]: case["result"]
+                    for bundle in nodes(tree, "UI test bundle") for case in nodes([bundle], "Test Case")}
+    finally:
+        for test in failed:
+            report(f"- `{test}` — {outcomes.get(test, 'No recorded result')}")
+    run.check_returncode()
+    passed, _ = verify(summary, tree, rerun=True)
     if passed != failed:
         raise ValueError("Retry result does not match the exact failed watch methods")
-    print("Passed on retry: " + ", ".join(passed), flush=True)
 
 
 if __name__ == "__main__":
     try:
-        retry(sys.argv[1])
-    except (ValueError, KeyError, subprocess.CalledProcessError) as exc:
-        sys.exit(f"Watch retry failed: {exc}")
+        if sys.argv[1] == "--check":
+            verify(*results("build/watch.xcresult"))
+        else:
+            retry(sys.argv[1])
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+        report(f"Watch result check failed ({exc}).")
+        sys.exit(1)
