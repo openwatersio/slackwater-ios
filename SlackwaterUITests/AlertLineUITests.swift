@@ -94,8 +94,7 @@ final class AlertLineUITests: ScreenshotTestCase {
         // Review Focus 5.
         let app = launch("-resetAlerts")
         openFridayHarbor(app)
-        XCTAssert(line(app).appears(within: 5))
-        line(app).tap()
+        openSheetForSetup(app)
         XCTAssert(app.buttons["alert-sheet-save"].appears(within: 5))
         app.buttons["alert-sheet-save"].tap()
 
