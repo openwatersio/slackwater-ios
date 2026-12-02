@@ -1137,7 +1137,13 @@ struct ReadoutTile<Glyph: View, Value: View>: View {
         // A tap gesture, not a Button: Button press tracking goes dead in the
         // iPad split layout's detail column, the same reason MultiDaySchedule's
         // rows use one.
-        .onTapGesture { if detail != nil { showDetail = true } }
+        .onTapGesture {
+            guard detail != nil else { return }
+            #if DEBUG && os(iOS) && targetEnvironment(simulator)
+            ScrubTrace.mark("readout tap label=\(label) showDetail=\(showDetail)")
+            #endif
+            showDetail = true
+        }
         .sheet(isPresented: $showDetail) { detail?() }
     }
 }

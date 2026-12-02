@@ -1150,16 +1150,33 @@ struct TimelineScrubStrip: View {
 }
 
 // Opt-in native traces travel with CI's screenshot artifacts to diagnose gesture failures.
-@MainActor private enum ScrubTrace {
+@MainActor enum ScrubTrace {
     #if DEBUG && targetEnvironment(simulator)
-    static let path: URL? = {
+    private static let path: URL? = {
         guard let i = CommandLine.arguments.firstIndex(of: "-scrubTrace"),
               CommandLine.arguments.indices.contains(i + 1) else { return nil }
         return URL(fileURLWithPath: CommandLine.arguments[i + 1])
     }()
-    static var lines: [String] = []
-    static var pending = false
-    static let writer = DispatchQueue(label: "scrub-trace", qos: .utility)
+    private static var lines: [String] = []
+    private static var pending = false
+    private static let writer = DispatchQueue(label: "scrub-trace", qos: .utility)
+
+    static func mark(_ event: @autoclosure () -> String) {
+        guard let path else { return }
+        lines.append("\(Date().timeIntervalSince1970) \(event())")
+        save(to: path)
+    }
+
+    private static func save(to path: URL) {
+        let snapshot = lines
+        writer.async {
+            do {
+                try snapshot.joined(separator: "\n").write(to: path, atomically: true, encoding: .utf8)
+            } catch {
+                print("Could not save scrub trace: \(error)")
+            }
+        }
+    }
     #endif
 
     static func record(_ event: @autoclosure () -> String, _ sv: UIScrollView) {
@@ -1180,14 +1197,7 @@ struct TimelineScrubStrip: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             record("snapshot", sv)
             pending = false
-            let snapshot = lines
-            writer.async {
-                do {
-                    try snapshot.joined(separator: "\n").write(to: path, atomically: true, encoding: .utf8)
-                } catch {
-                    print("Could not save scrub trace: \(error)")
-                }
-            }
+            save(to: path)
         }
         #endif
     }
