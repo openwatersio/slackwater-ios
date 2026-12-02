@@ -261,6 +261,8 @@ Full data validation regenerates the bundles from local inputs with `npm run bui
 
 ### Reading a CI failure
 
+The watch job streams Xcode’s log and uploads it with the available result bundles in `watch-results` on a failure, cancellation or retry. When a complete suite reports only XCTest failures launching or terminating the watch app, CI reruns those exact methods once on the same simulator. A passing retry must account for every selected method. Assertion failures and incomplete runs keep the job red.
+
 `scripts/test.sh` pipes `xcodebuild` through `tail`, so the test step's log holds only the "Failing tests:" block, where names repeat even for a single attempt. The assertion text is in the job's "Failure messages" step and its step summary; the UI hierarchy and screen recording are in the `test-evidence-studio-<device>` artifact for a Studio job or `test-evidence-<shard>` for a hosted shard. The Studio job writes its screenshots under the runner's temp directory, so they travel in the artifact like the rest. A Studio failure is one job per device, so there is no shard to map it to; the hosted shard tables matter only when a run took the hosted path. To read the evidence:
 
 ```sh
