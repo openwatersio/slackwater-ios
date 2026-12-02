@@ -11,10 +11,10 @@ import XCTest
         // Isolate favorites, recents, and downloaded models; keep the location
         // prompt and real network traffic out of these fixture tests.
         app.launchArguments = ["-resetFavorites", "-resetRecents", "-locDenied", "-noCloudSync", "-networkKillSwitch", "-chsResetModels"]
-        app.launch()
     }
 
     func testNoLocationShowsTheLocationCardAndPlacesStill() {
+        app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["location-card"].waitForExistence(timeout: 15),
                       app.debugDescription)
         XCTAssertTrue(app.buttons["place-row"].firstMatch.waitForExistence(timeout: 10),
@@ -22,18 +22,21 @@ import XCTest
     }
 
     func testTypedQueryShowsResults() {
+        app.launch()
         search("port angeles")
         XCTAssertTrue(app.buttons["search-result"].firstMatch.waitForExistence(timeout: 10),
                       app.debugDescription)
     }
 
     func testQueryWithNoMatchesSaysSo() {
+        app.launch()
         search("zzqqxx")
         XCTAssertTrue(app.staticTexts["search-empty"].waitForExistence(timeout: 10),
                       app.debugDescription)
     }
 
     func testSwipesStarAndUnstarAPlace() {
+        app.launch()
         let first = app.buttons["place-row"].firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 15))
         let name = first.label.components(separatedBy: ",").first ?? first.label
@@ -60,12 +63,14 @@ import XCTest
     }
 
     func testCrownScrubShowsTheX() {
+        app.launch()
         openFirstPlace()
         XCUIDevice.shared.rotateDigitalCrown(delta: 2.0)
         XCTAssertTrue(app.buttons["return-to-now"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
     }
 
     func testXReturnsToNowAndThenTheList() {
+        app.launch()
         openFirstPlace()
         XCUIDevice.shared.rotateDigitalCrown(delta: 8.0)   // far enough to leave the loaded day
         // The toolbar repeats an item's identifier on its nested elements.
@@ -79,6 +84,7 @@ import XCTest
     }
 
     func testDetailSaysNotForNavigation() {
+        app.launch()
         openFirstPlace()
         app.buttons["reading-card"].tap()
         let line = app.staticTexts["not-for-navigation"]
@@ -89,6 +95,7 @@ import XCTest
     }
 
     func testCardOpensTheSheet() {
+        app.launch()
         openFirstPlace()
         let card = app.buttons["reading-card"]
         XCTAssertTrue(card.waitForExistence(timeout: 10))
@@ -100,6 +107,7 @@ import XCTest
     }
 
     func testDetailOffersHandoffToPhone() {
+        app.launch()
         openFirstPlace()
         app.buttons["reading-card"].tap()
         let phone = openOnPhoneInSheet()
@@ -108,12 +116,14 @@ import XCTest
         XCTAssertTrue(app.staticTexts["To continue, open the app switcher on your iPhone and tap Slackwater."].waitForExistence(timeout: 5))
     }
 
-    func testCanadianDownloadAppearsAfterFitAndSurvivesRelaunch() {
-        app.terminate()
+    private func launchDownloadFixture(_ station: String, arguments: [String] = []) {
         app.launchArguments.removeAll { $0 == "-networkKillSwitch" }
-        app.launchArguments += ["-chsResetModels", "-chsFitOnly", "chs-victoria",
-                                "-chsFixture", UUID().uuidString, "-seedFavorites", "chs-victoria"]
+        app.launchArguments += ["-chsFitOnly", station, "-chsFixture", UUID().uuidString, "-seedFavorites", station] + arguments
         app.launch()
+    }
+
+    func testCanadianDownloadAppearsAfterFitAndSurvivesRelaunch() {
+        launchDownloadFixture("chs-victoria")
         let victoria = app.buttons.matching(NSPredicate(
             format: "identifier == 'place-row' AND label CONTAINS 'Victoria' AND label CONTAINS 'Favorites'"))
         XCTAssertTrue(victoria.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
@@ -125,35 +135,21 @@ import XCTest
     }
 
     func testCanadianDownloadIgnoresUnsatisfiedLowLevelPath() {
-        app.terminate()
-        app.launchArguments.removeAll { $0 == "-networkKillSwitch" }
-        app.launchArguments += ["-chsFitOnly", "chs-victoria", "-seedFavorites", "chs-victoria",
-                                "-chsFixture", UUID().uuidString, "-connectivityUnsatisfied"]
-        app.launch()
+        launchDownloadFixture("chs-victoria", arguments: ["-connectivityUnsatisfied"])
         let victoria = app.buttons.matching(NSPredicate(
             format: "identifier == 'place-row' AND label CONTAINS 'Victoria' AND label CONTAINS 'Favorites'"))
         XCTAssertTrue(victoria.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
     }
 
     func testActivatingWatchRetriesDeferredDownloadImmediately() {
-        app.terminate()
-        app.launchArguments.removeAll { $0 == "-networkKillSwitch" }
-        app.launchArguments += ["-chsResetModels", "-chsFitOnly", "chs-victoria",
-                                "-chsDeferOnly", "chs-victoria", "-chsFixture", UUID().uuidString,
-                                "-seedFavorites", "chs-victoria"]
-        app.launch()
+        launchDownloadFixture("chs-victoria", arguments: ["-chsDeferOnly", "chs-victoria"])
         let victoria = app.buttons.matching(NSPredicate(
             format: "identifier == 'place-row' AND label CONTAINS 'Victoria' AND label CONTAINS 'Favorites'"))
         XCTAssertTrue(victoria.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
     }
 
     func testInterruptedDownloadStaysHiddenAndReportsInlineStatus() {
-        app.terminate()
-        app.launchArguments.removeAll { $0 == "-networkKillSwitch" }
-        app.launchArguments += ["-chsResetModels", "-chsFitOnly", "chs-victoria",
-                                "-chsFixture", UUID().uuidString,
-                                "-chsFixtureScenario", "hold-first", "-seedFavorites", "chs-victoria"]
-        app.launch()
+        launchDownloadFixture("chs-victoria", arguments: ["-chsFixtureScenario", "hold-first"])
         XCTAssertTrue(app.descendants(matching: .any)["watch-download-status"].firstMatch.waitForExistence(timeout: 15),
                       app.debugDescription)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
@@ -173,12 +169,7 @@ import XCTest
     }
 
     func testInterruptedRefinementKeepsItsUsableModel() {
-        app.terminate()
-        app.launchArguments.removeAll { $0 == "-networkKillSwitch" }
-        app.launchArguments += ["-chsResetModels", "-chsFitOnly", "chs-johnstone-strait-central",
-                                "-chsFixture", UUID().uuidString,
-                                "-chsFixtureScenario", "provisional-final", "-seedFavorites", "chs-johnstone-strait-central"]
-        app.launch()
+        launchDownloadFixture("chs-johnstone-strait-central", arguments: ["-chsFixtureScenario", "provisional-final"])
         let johnstone = app.buttons.matching(NSPredicate(
             format: "identifier == 'place-row' AND label CONTAINS 'Johnstone Strait'"))
         for _ in 0..<6 where !johnstone.firstMatch.exists {
@@ -208,12 +199,7 @@ import XCTest
     }
 
     func testBoundedCurrentSheetShowsLimitWithoutDownloadWording() {
-        app.terminate()
-        app.launchArguments.removeAll { $0 == "-networkKillSwitch" }
-        app.launchArguments += ["-chsFitOnly", "chs-blackney-passage",
-                                "-chsFixture", UUID().uuidString,
-                                "-seedFavorites", "chs-blackney-passage"]
-        app.launch()
+        launchDownloadFixture("chs-blackney-passage")
         let blackney = app.buttons.matching(NSPredicate(
             format: "identifier == 'place-row' AND label CONTAINS 'Blackney Passage'"))
         XCTAssertTrue(blackney.firstMatch.waitForExistence(timeout: 60), app.debugDescription)
@@ -239,7 +225,6 @@ import XCTest
     }
 
     private func checkPhoneAction(language: String, label: String) {
-        app.terminate()
         app.launchArguments += ["-AppleLanguages", "(\(language))", "-AppleLocale", language]
         app.launch()
         openFirstPlace()
