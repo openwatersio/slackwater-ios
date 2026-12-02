@@ -196,8 +196,16 @@ evidence = watch.fetch("steps").find { |step| step.dig("with", "name") == "watch
 before_evidence = watch.fetch("steps").take_while { |step| step != evidence }
 raise "leave time to upload watch diagnostics if setup or XCTest times out" unless
   before_evidence.sum { |step| step.fetch("timeout-minutes") } + 5 <= watch.fetch("timeout-minutes")
-raise "a failed or cancelled watch run must retain its log and result bundle" unless
-  evidence.fetch("if") == "failure() || cancelled()" && (%w[build/watch.log build/watch.xcresult] - evidence.dig("with", "path").split).empty?
+watch_tests = before_evidence.find { |step| step["id"] == "tests" }
+watch_retry = before_evidence.last
+retry_if = "steps.tests.outputs.failed == 'true'"
+raise "only a completed watch test failure can request recovery on the same device" unless
+  watch_tests.fetch("run").include?("echo 'failed=true'") && watch_retry.fetch("if") == retry_if &&
+    watch_retry.fetch("run").include?('python3 scripts/watch-retry.py "$WATCH_UDID"') &&
+    watch_retry.dig("env", "WATCH_UDID") == watch_tests.dig("env", "WATCH_UDID")
+raise "every failed or retried watch attempt must retain its own log and result bundle" unless
+  evidence.fetch("if") == "failure() || cancelled() || #{retry_if}" &&
+    (%w[build/watch.log build/watch.xcresult build/watch-retry.log build/watch-retry.xcresult] - evidence.dig("with", "path").split).empty?
 
 required = jobs.fetch("required")
 raise "Required checks must evaluate all selected lanes" unless required.fetch("if") == "always()" &&

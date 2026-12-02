@@ -106,6 +106,7 @@ jobs:
         run: |
           ruby scripts/ci-changes.test.rb
           ruby scripts/test-shards.test.rb
+          python3 scripts/watch-retry.test.py
           python3 scripts/nightly-validation.test.py
           python3 scripts/cancel-closed-ci.test.py
           ruby scripts/nightly-workflow.test.rb
@@ -800,7 +801,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.watch == 'true'
     runs-on: xcode-27
-    timeout-minutes: 48
+    timeout-minutes: 68
     concurrency:
       group: ci-watch-${{ github.event_name == 'push' && github.run_id || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -834,7 +835,8 @@ jobs:
           xcrun simctl bootstatus "$watch" -b
           echo "watch=$watch" >> "$GITHUB_OUTPUT"
       - name: Run watch behavior tests
-        timeout-minutes: 27
+        id: tests
+        timeout-minutes: 35
         env:
           WATCH_UDID: ${{ steps.devices.outputs.watch }}
         run: |
@@ -844,18 +846,37 @@ jobs:
             -destination "platform=watchOS Simulator,id=$WATCH_UDID" -only-testing:SlackwaterWatchUITests \
             -parallel-testing-enabled NO -collect-test-diagnostics never -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 360 -derivedDataPath build/DerivedData \
-            -clonedSourcePackagesDirPath build/SourcePackages -resultBundlePath build/watch.xcresult 2>&1 | tee build/watch.log
+            -clonedSourcePackagesDirPath build/SourcePackages -resultBundlePath build/watch.xcresult 2>&1 | tee build/watch.log || {
+              statuses=("${PIPESTATUS[@]}")
+              [[ ${statuses[0]} == 65 && ${statuses[1]} == 0 ]] || exit 1
+              scripts/test-failures.sh build/watch.xcresult | tee -a "$GITHUB_STEP_SUMMARY"
+              echo 'failed=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            }
           xcrun xcresulttool get test-results summary --path build/watch.xcresult \
-            | jq -ers 'first | select(.passedTests > 0) | "Watch UI tests — \(.passedTests) passed, \(.failedTests) failed, \(.skippedTests) skipped."' \
-            >> "$GITHUB_STEP_SUMMARY" || { echo "::error::No passing watch tests in the result bundle"; exit 1; }
-      - name: Upload watch results on failure or cancellation
-        if: failure() || cancelled()
+            | jq -ers 'first | select(.result == "Passed" and .passedTests > 0 and .failedTests == 0
+                                      and .totalTestCount == .passedTests + .skippedTests)
+                       | "Watch UI tests — \(.passedTests) passed, \(.failedTests) failed, \(.skippedTests) skipped."' \
+            >> "$GITHUB_STEP_SUMMARY" || { echo "::error::Watch bundle does not report a passing run"; exit 1; }
+      - name: Retry watch methods after an XCTest service failure
+        if: steps.tests.outputs.failed == 'true'
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          python3 scripts/watch-retry.py "$WATCH_UDID" 2>&1 | tee build/watch-retry.log
+        env:
+          WATCH_UDID: ${{ steps.devices.outputs.watch }}
+      - name: Upload watch results on failure, cancellation, or retry
+        if: failure() || cancelled() || steps.tests.outputs.failed == 'true'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: watch-results
           path: |
             build/watch.log
             build/watch.xcresult
+            build/watch-retry.log
+            build/watch-retry.xcresult
+            build/watch-expected.json
 
   required:
     name: Required checks

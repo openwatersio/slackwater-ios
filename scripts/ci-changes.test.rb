@@ -15,6 +15,7 @@ class CIChangesTest < Minitest::Test
       %w[tools/gen-noaa-currents.mjs tools/rotary-ratio.test.mjs] => %w[true full false 1],
       %w[SlackwaterUITests/SettingsLayoutTests.swift]           => %w[true full false 0],
       %w[Slackwater/StationListView.swift]                      => %w[true full false 0],
+      %w[scripts/watch-retry.py]                                => %w[true full true 1],
       %w[Slackwater/PremiumFeature.swift]                       => %w[true full false 0],
       %w[Slackwater/Palette.swift]                              => %w[true full true 0],
       %w[Slackwater/SettingsView.swift]                         => %w[true full false 0],
