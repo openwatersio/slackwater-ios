@@ -121,7 +121,7 @@ let seenTourKey = "slackwater.seenTour"
     /// (rather than calling `begin` here) means a half-finished tour cannot
     /// linger once the caller opens the real station and `begin` fires there
     /// with the real, freshly-derived flags.
-    /// It also turns Settings' sun, moon and stars back on, since the stars and moon steps point at them.
+    /// Replaying enables sky objects because the stars and moon steps point at them.
     func replay() {
         UnitsCloud.shared.set(true, forKey: AppGroup.skyBodiesKey)
         step = nil

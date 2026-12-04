@@ -6530,6 +6530,7 @@
       }
     },
     "Hide sky objects for a quieter chart." : {
+      "comment" : "Premium feature description. Sky objects are the sun, moon, stars and planets drawn above the station chart.",
       "localizations" : {
         "da" : {
           "stringUnit" : {
@@ -10536,7 +10537,7 @@
       }
     },
     "Sky controls" : {
-      "comment" : "Premium feature name, on the Premium sheet card and comparison table: settings that show or hide the sun, moon and stars above the station chart.",
+      "comment" : "Premium feature name on the Premium sheet card and comparison table. It controls the visibility of the sun, moon, stars and planets above the station chart.",
       "localizations" : {
         "da" : {
           "stringUnit" : {
@@ -17622,7 +17623,7 @@
       }
     },
     "With sky" : {
-      "comment" : "Premium sheet sky controls card: caption under the example chart drawn with the sun, moon and stars.",
+      "comment" : "Caption under the Premium sky controls example chart that shows the sun, moon, stars and planets.",
       "localizations" : {
         "da" : {
           "stringUnit" : {
@@ -17717,7 +17718,7 @@
       }
     },
     "Without sky" : {
-      "comment" : "Premium sheet sky controls card: caption under the example chart drawn without the sun, moon and stars.",
+      "comment" : "Caption under the Premium sky controls example chart with sky objects hidden.",
       "localizations" : {
         "da" : {
           "stringUnit" : {

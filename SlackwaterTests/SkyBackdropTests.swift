@@ -46,6 +46,64 @@ final class SkyBackdropTests: XCTestCase {
         XCTAssertLessThan(hypot(jupiter.point.x - paintedMoon.x, jupiter.point.y - paintedMoon.y), 25)
     }
 
+    func testMarsClearsTheMoonAtTheFormerProjectionTransition() throws {
+        let time = try XCTUnwrap(ISO8601DateFormatter().date(from: "2027-05-15T07:50:00Z"))
+        let days = try fridayHarborDays(around: time)
+        let sky = SkyState(time: time, latitude: 48.545, longitude: -123.013, days: days)
+        let size = CGSize(width: 390, height: 350)
+        let moon = try XCTUnwrap(sky.paintedMoonPoint(size: size, sunPoint: nil))
+        let mars = try XCTUnwrap(sky.planetMarks(size: size, moonPoint: moon).first { $0.id == .mars })
+        XCTAssertGreaterThan(mars.point.x - moon.x, 45, "The 22° pairing stays on the observed side and clear of the Moon")
+    }
+
+    func testJupiterMovesContinuouslyThroughOpposingBearings() throws {
+        let start = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-25T10:39:39Z"))
+        let days = try fridayHarborDays(around: start)
+        let size = CGSize(width: 390, height: 350)
+        func jupiter(at time: Date) throws -> CGPoint {
+            let sky = SkyState(time: time, latitude: 48.545, longitude: -123.013, days: days)
+            let moon = try XCTUnwrap(sky.paintedMoonPoint(size: size, sunPoint: nil))
+            return try XCTUnwrap(sky.planetMarks(size: size, moonPoint: moon).first { $0.id == .jupiter }).point
+        }
+        let before = try jupiter(at: start)
+        let after = try jupiter(at: start.addingTimeInterval(4))
+        XCTAssertLessThan(hypot(after.x - before.x, after.y - before.y), 2)
+    }
+
+    private func fridayHarborDays(around time: Date) throws -> [TimelineDay] {
+        let observer = try Observer(latitudeDeg: 48.545, longitudeDeg: -123.013)
+        return try (-2...1).map { offset in
+            let start = time.addingTimeInterval(Double(offset) * 86_400)
+            let end = start.addingTimeInterval(86_400)
+            let sun = try sunEvents(from: start, to: end, observer: observer)
+            let moon = try moonEvents(from: start, to: end, observer: observer)
+            return TimelineDay(offset: offset, start: start,
+                               sunrise: sun.first { $0.kind == .rise }?.time,
+                               sunset: sun.first { $0.kind == .set }?.time,
+                               moonrise: moon.first { $0.kind == .rise }?.time,
+                               moonset: moon.first { $0.kind == .set }?.time)
+        }
+    }
+
+    func testDistantPlanetsKeepTheStarFrameWithTheMoonUpOrDown() throws {
+        let formatter = ISO8601DateFormatter()
+        let cases: [(String, Planet, Bool)] = [
+            ("2026-12-04T14:00:00Z", .mars, true),
+            ("2026-12-01T07:20:00Z", .saturn, false),
+        ]
+        let size = CGSize(width: 390, height: 350)
+        for (utc, planet, moonIsUp) in cases {
+            let time = try XCTUnwrap(formatter.date(from: utc))
+            let sky = SkyState(time: time, latitude: 48.545, longitude: -123.013)
+            XCTAssertEqual(try XCTUnwrap(sky.moon).altDeg > 0, moonIsUp)
+            let moon = try XCTUnwrap(sky.paintedMoonPoint(size: size, sunPoint: nil))
+            let mark = try XCTUnwrap(sky.planetMarks(size: size, moonPoint: moon).first { $0.id == planet })
+            let location = mark.planet.position
+            XCTAssertEqual(mark.point, skyPoint(azimuth: location.azDeg, altitude: location.altDeg,
+                                               latitude: sky.latitude, span: sky.starSpan, size: size))
+        }
+    }
+
     /// Turning the bodies off is Premium; turning them back on is free to everyone.
     func testTurningTheSkyBodiesOffIsPremium() {
         XCTAssertFalse(skyBodiesSwitchAllowed(to: false, premium: false))
@@ -54,7 +112,7 @@ final class SkyBackdropTests: XCTestCase {
         XCTAssertTrue(skyBodiesSwitchAllowed(to: true, premium: true))
     }
 
-    /// Settings' sun, moon and stars switch empties the sky of its bodies and
+    /// Settings' sky switch empties the sky of its bodies and
     /// nothing else: the sun disc is gone, the day gradient behind it is not.
     @MainActor
     func testTheSkyBodiesSwitchHidesTheSunAndKeepsTheGradient() throws {

@@ -17,14 +17,14 @@ enum PremiumFeature: String, CaseIterable, Identifiable {
         }
     }
 
-    var detail: LocalizedStringKey {
+    var detail: LocalizedStringResource {
         switch self {
         case .print: "A week of tides and currents on paper or as a PDF, for the boat, the dock or the fridge."
         case .alerts: "A reminder before the slack or tide you're waiting for, right on your lock screen."
         case .calendars: "Tides and slack windows in your calendar, next to your plans."
         case .lockScreen: "The next tide without unlocking your phone."
         case .watch: "The tide on your watch face."
-        case .sky: "Hide sky objects for a quieter chart."
+        case .sky: LocalizedStringResource("Hide sky objects for a quieter chart.", comment: "Premium feature description. Sky objects are the sun, moon, stars and planets drawn above the station chart.")
         }
     }
 

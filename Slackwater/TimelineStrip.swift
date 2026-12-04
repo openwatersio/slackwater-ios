@@ -875,7 +875,7 @@ struct TimelineCanvas: View {
     /// a bearing there would be the schematic-curve mistake in glyph form.
     var floodDeg: Double? = nil
     var ebbDeg: Double? = nil
-    /// Settings' sun, moon and stars switch keeps the date row's sunrise and sunset.
+    /// The sky objects setting also controls sunrise and sunset in the date row.
     var showsSunMarks = true
 
     /// A `Canvas` renders into ONE backing texture and Metal caps that at

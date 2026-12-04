@@ -20,11 +20,13 @@ final class DetailAndScrubTests: ScreenshotTestCase {
         }
 
         let app = openDawn()
-        XCTAssertTrue(app.staticTexts["Venus"].firstMatch.appears(within: 5))
         save(app, "venus-at-dawn.png")
+        let venus = app.images["Venus"].firstMatch
+        XCTAssertTrue(venus.appears(within: 5))
+        XCTAssertGreaterThan(inkFraction(venus), 0.05, "The focused planet frame contains its drawn dot")
 
         let hidden = openDawn(["-skyBodiesOff"])
-        XCTAssertFalse(hidden.staticTexts["Venus"].exists)
+        XCTAssertFalse(hidden.images["Venus"].exists)
     }
 
     func testWideSummaryCards() throws {
