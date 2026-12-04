@@ -26,13 +26,22 @@ final class SkyBackdropTests: XCTestCase {
         XCTAssertTrue(daylight.visiblePlanets.isEmpty)
     }
 
+    func testDawnVenusAppearsLeftOfTheMoonAsSeenFromFridayHarbor() throws {
+        let time = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-04T15:30:00Z"))
+        let sky = SkyState(time: time, latitude: 48.545, longitude: -123.013)
+        let size = CGSize(width: 390, height: 320)
+        let moon = try XCTUnwrap(sky.paintedMoonPoint(size: size, sunPoint: nil))
+        let venus = try XCTUnwrap(sky.planetMarks(size: size, moonPoint: moon).first { $0.id == .venus })
+        XCTAssertLessThan(venus.point.x, moon.x - moonGlyphSize / 2)
+    }
+
     func testCloseJupiterFollowsTheDrawnMoonAboveItsLimb() throws {
         let time = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-27T15:00:00Z"))
         let sky = SkyState(time: time, latitude: 48.4237, longitude: -123.3656)
         let paintedMoon = CGPoint(x: 85, y: 170)
         let marks = sky.planetMarks(size: CGSize(width: 320, height: 260), moonPoint: paintedMoon)
         let jupiter = try XCTUnwrap(marks.first { $0.id == .jupiter })
-        XCTAssertGreaterThan(jupiter.point.x, paintedMoon.x, "The mirrored timeline puts the smaller azimuth to the right")
+        XCTAssertLessThan(jupiter.point.x, paintedMoon.x, "The planet appears to the left as seen from the ground")
         XCTAssertLessThan(jupiter.point.y, paintedMoon.y - moonGlyphSize / 2)
         XCTAssertLessThan(hypot(jupiter.point.x - paintedMoon.x, jupiter.point.y - paintedMoon.y), 25)
     }

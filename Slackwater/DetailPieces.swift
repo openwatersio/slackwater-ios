@@ -391,10 +391,10 @@ extension SkyState {
                 // time changes carry the planet away without swapping frames.
                 let local = max(0, min(1, (24 - separation) / 12)) * min(1, moon.altDeg / 5)
                 if local > 0 {
-                    let sign = (moonSpan?.facesSouth ?? (latitude >= 0)) ? -1.0 : 1.0
+                    // Nearby bodies share the ground-view orientation of the Moon's lit limb.
                     let gap = max(separation * skyAltitudeScale, moonGlyphSize / 2 + 5)
                     let near = length > 0
-                        ? CGPoint(x: moonPoint.x + sign * right / length * gap,
+                        ? CGPoint(x: moonPoint.x + right / length * gap,
                                   y: moonPoint.y - up / length * gap)
                         : CGPoint(x: moonPoint.x, y: moonPoint.y - gap)
                     point = CGPoint(x: wide.x + local * (near.x - wide.x),
@@ -430,12 +430,12 @@ private struct PlanetMarks: View {
                 let size = label.measure(in: skySize)
                 let gap = mark.radius + 4
                 let centeredX = max(bounds.minX, min(point.x - size.width / 2, bounds.maxX - size.width))
-                let centeredY = max(bounds.minY, min(point.y - size.height / 2, bounds.maxY - size.height))
+                let sideY = max(bounds.minY, min(point.y, bounds.maxY - size.height))
                 let origins = [
-                    CGPoint(x: point.x + gap, y: centeredY),
-                    CGPoint(x: point.x - gap - size.width, y: centeredY),
-                    CGPoint(x: centeredX, y: point.y - gap - size.height),
                     CGPoint(x: centeredX, y: point.y + gap),
+                    CGPoint(x: point.x + gap, y: sideY),
+                    CGPoint(x: point.x - gap - size.width, y: sideY),
+                    CGPoint(x: centeredX, y: point.y - gap - size.height),
                 ]
                 let candidates = origins.map { CGRect(origin: $0, size: size) }
                 if let frame = candidates.first(where: { frame in
