@@ -1,7 +1,7 @@
 import Foundation
 
 /// Display preferences that follow the person between devices: units, the set's
-/// format, the comfort current, and the sky's sun, moon and stars switch. The
+/// format, the comfort current, and the sky objects switch. The
 /// App Group copy is what every reader uses.
 @MainActor final class UnitsCloud {
     static let shared = UnitsCloud()

@@ -1000,17 +1000,20 @@ struct TimelineScrubStrip: View {
     private var chromeRow: some View {
         let past = scrubTime < now
         let showNow = onReturn != nil && scrubbedAway(scrubTime, from: now)
+        let capsuleInset = (Timeline.pillTarget - 30) / 2
         return ZStack {
             Commentary(content: commentary, tint: commentaryTint,
                        ink: chromeInk) {
                 jumpToken += 1
                 onCommentary()
             }
+            .reservesPlanetSpace(verticalInset: capsuleInset, when: settled)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { commentaryFrame = $0 }
             if showNow {
                 HStack {
                     if past { Spacer(minLength: 0) }
                     nowPill(past: past)
+                        .reservesPlanetSpace(verticalInset: capsuleInset, when: settled)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { nowFrame = $0 }
                     if !past { Spacer(minLength: 0) }
                 }
@@ -1031,7 +1034,7 @@ struct TimelineScrubStrip: View {
         }
         // The pills' 44-point semantic rows are centred on the 30-point
         // capsules the geometry places at `chromeY`.
-        .padding(.top, geo.chromeY - (Timeline.pillTarget - 30) / 2)
+        .padding(.top, geo.chromeY - capsuleInset)
         .padding(.horizontal, 16)
     }
 

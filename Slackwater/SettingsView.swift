@@ -109,13 +109,13 @@ struct SettingsView: View {
                                     UnitsCloud.shared.set(on, forKey: AppGroup.skyBodiesKey)
                                 })
                             ) {
-                                Text("Sun, moon and stars", comment: "Settings switch: draw the sun, moon and stars in the sky above the chart.")
+                                Text("Sun, moon, stars and planets", comment: "Settings switch for astronomical objects in the sky above the chart.")
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(SN.foam.opacity(0.85))
                             }
                             .tint(SN.leaf)
                             .accessibilityIdentifier("settings-sky-bodies")
-                            Text("Draw them in the sky above the chart as they stand at the selected time, and mark sunrise and sunset under each day. Off keeps the sky's day and night colors.", comment: "Settings footnote under the sun, moon and stars switch.")
+                            Text("Draw them in the sky above the chart as they stand at the selected time, and mark sunrise and sunset under each day. Off keeps the sky's day and night colors.", comment: "Settings footnote under the sky objects switch.")
                         }
                         Divider()
                         premiumRow(.alerts) {

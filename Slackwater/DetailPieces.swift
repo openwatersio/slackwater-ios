@@ -195,6 +195,7 @@ let brightStars: [Star] = {
 }()
 
 struct SkyState {
+    private let observer: Observer?
     let latitude: Double
     /// The scrub time this state was built for — what the eclipse is read at.
     let time: Date
@@ -245,6 +246,7 @@ struct SkyState {
         self.time = time
         eclipse = eclipses.first { $0.underway(at: time) }
         let observer = try? Observer(latitudeDeg: latitude, longitudeDeg: longitude)
+        self.observer = observer
         sun = observer.flatMap { try? sunAltAz(time, observer: $0) }
         stars = observer.map { o in
             brightStars.compactMap { s in
@@ -265,6 +267,20 @@ struct SkyState {
                       at: time, latitude: latitude, altAz: { try moonAltAz($0, observer: obs) },
                       declination: { try moonPosition($0).decDeg })
         }
+    }
+
+    func paintedMoonPoint(size: CGSize, sunPoint: CGPoint?) -> CGPoint? {
+        guard let moon, illumination != nil else { return nil }
+        let point = skyBodyPoint(azimuth: moon.azDeg, altitude: moon.altDeg, latitude: latitude,
+                                 span: moonSpan, pad: moonGlyphSize / 2, size: size)
+        guard let sunPoint, obscuration > 0 else { return point }
+        // The glyphs exaggerate disc size. Keep their true bearing but fit
+        // the separation to the covered fraction so a partial reads correctly.
+        let dx = point.x - sunPoint.x, dy = point.y - sunPoint.y
+        let length = hypot(dx, dy)
+        let gap = (sunDiscRadius + moonGlyphSize / 2) * (1 - obscuration)
+        return length > 0 ? CGPoint(x: sunPoint.x + dx / length * gap, y: sunPoint.y + dy / length * gap)
+                          : CGPoint(x: sunPoint.x + gap, y: sunPoint.y)
     }
 
     static func span(rises: [Date], sets: [Date], at time: Date, latitude: Double,
@@ -311,6 +327,206 @@ struct SkyState {
     var chromeGround: UInt32 { skyChromeGround(sunAltitude: litAltitude) }
 }
 
+#if os(iOS)
+struct SkyPlanet {
+    let id: Planet
+    let name: LocalizedStringResource
+    let position: AltAz
+    let magnitude: Double
+    let opacity: Double
+}
+
+struct SkyPlanetMark: Identifiable {
+    let planet: SkyPlanet
+    let point: CGPoint
+    let opacity: Double
+    var id: Planet { planet.id }
+    var radius: CGFloat { min(3, max(1.5, 2 - planet.magnitude * 0.2)) }
+}
+
+extension SkyState {
+    private static let planetNames: [(Planet, LocalizedStringResource)] = [
+        (.mercury, LocalizedStringResource("Mercury", comment: "Planet name in the timeline sky.")),
+        (.venus, LocalizedStringResource("Venus", comment: "Planet name in the timeline sky.")),
+        (.mars, LocalizedStringResource("Mars", comment: "Planet name in the timeline sky.")),
+        (.jupiter, LocalizedStringResource("Jupiter", comment: "Planet name in the timeline sky.")),
+        (.saturn, LocalizedStringResource("Saturn", comment: "Planet name in the timeline sky.")),
+    ]
+
+    var visiblePlanets: [SkyPlanet] {
+        guard let observer, sun != nil, litAltitude < 0 else { return [] }
+        // shortcut: chart contrast estimate, use an Almanac visibility model when one is available.
+        let limitingMagnitude = -5 + 9 * min(1, -litAltitude / 12)
+        let twilight = min(1, -litAltitude / 3)
+        return Self.planetNames.compactMap { planet, name -> SkyPlanet? in
+            guard let position = try? planetAltAz(planet, at: time, observer: observer), position.altDeg > 0,
+                  let light = try? planetIllumination(planet, at: time) else { return nil }
+            let horizon = min(1, position.altDeg / 8)
+            let glare = max(0, min(1, (light.elongationDeg - 5) / 10))
+            let contrast = max(0, min(1, (limitingMagnitude - light.magnitude) / 2))
+            let opacity = twilight * horizon * glare * contrast
+            guard opacity >= 0.2 else { return nil }
+            return SkyPlanet(id: planet, name: name, position: position, magnitude: light.magnitude,
+                             opacity: opacity)
+        }
+        .sorted { $0.magnitude < $1.magnitude }
+    }
+
+    func planetMarks(size: CGSize, moonPoint: CGPoint?) -> [SkyPlanetMark] {
+        let bounds = CGRect(x: 0, y: 0, width: size.width, height: max(0, size.height - skyHorizonOverlap))
+        let visibleMoon = moonPoint.flatMap { point in
+            moon.map { $0.altDeg > 0 } == true ? point : nil
+        }
+        return visiblePlanets.compactMap { planet in
+            let position = planet.position
+            let wide = skyPoint(azimuth: position.azDeg, altitude: position.altDeg,
+                                latitude: latitude, span: starSpan, size: size)
+            var point = wide
+            var opacity = planet.opacity
+            if let moon, let moonPoint = visibleMoon {
+                let radians = Double.pi / 180
+                let delta = (position.azDeg - moon.azDeg) * radians
+                let alt = position.altDeg * radians, moonAlt = moon.altDeg * radians
+                let right = cos(alt) * sin(delta)
+                let up = sin(alt) * cos(moonAlt) - cos(alt) * sin(moonAlt) * cos(delta)
+                let forward = sin(alt) * sin(moonAlt) + cos(alt) * cos(moonAlt) * cos(delta)
+                let separation = atan2(hypot(right, up), forward) / radians
+                let edgeDistance = min(moonPoint.x, size.width - moonPoint.x, moonPoint.y + moonGlyphSize / 2)
+                let inView = max(0, min(1, edgeDistance / 10, moon.altDeg / 5))
+                let weight = inView * max(0, min(1, (36 - separation) / 12))
+                if weight > 0 {
+                    let wideX = wide.x - moonPoint.x, wideY = wide.y - moonPoint.y
+                    let wideAngle = atan2(wideY, wideX)
+                    let observedAngle = right == 0 && up == 0 ? -.pi / 2 : atan2(-up, right)
+                    let x = (1 - weight) * cos(wideAngle) + weight * cos(observedAngle)
+                    let y = (1 - weight) * sin(wideAngle) + weight * sin(observedAngle)
+                    let directionLength = hypot(x, y)
+                    // Fade where opposite directions nearly cancel, so the projection cannot flip visibly.
+                    opacity *= min(1, directionLength / 0.35)
+                    guard opacity >= 0.2 else { return nil }
+                    let wideRadius = hypot(wideX, wideY)
+                    let gap = max(moonGlyphSize / 2 + 5, wideRadius + weight * (separation * skyAltitudeScale - wideRadius))
+                    point = CGPoint(x: moonPoint.x + x / directionLength * gap,
+                                    y: moonPoint.y + y / directionLength * gap)
+                }
+            }
+            guard bounds.contains(point) else { return nil }
+            if let visibleMoon, hypot(point.x - visibleMoon.x, point.y - visibleMoon.y) < moonGlyphSize / 2 + 3 {
+                return nil
+            }
+            return SkyPlanetMark(planet: planet, point: point, opacity: opacity)
+        }
+    }
+}
+
+struct SkyChromeBounds: PreferenceKey {
+    static let defaultValue: [CGRect] = []
+
+    static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
+        value.append(contentsOf: nextValue())
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var skyChromeBounds: [CGRect] = []
+}
+#endif
+
+extension View {
+    @ViewBuilder func reservesPlanetSpace(verticalInset: CGFloat = 0, when visible: Bool = true) -> some View {
+#if os(iOS)
+        background {
+            if visible {
+                GeometryReader { proxy in
+                    let frame = proxy.frame(in: .global).insetBy(dx: 0, dy: verticalInset)
+                    Color.clear.preference(key: SkyChromeBounds.self, value: frame.isEmpty ? [] : [frame])
+                }
+            }
+        }
+#else
+        self
+#endif
+    }
+}
+
+#if os(iOS)
+private struct PlanetMarks: View {
+    let marks: [SkyPlanetMark]
+    let skySize: CGSize
+    let moonPoint: CGPoint?
+    let sunPoint: CGPoint?
+    let chrome: [CGRect]
+
+    private var displayedMarks: [SkyPlanetMark] {
+        marks.compactMap { mark in
+            let original = disc(at: mark.point, radius: mark.radius)
+            guard let edge = chrome.filter({ $0.intersects(original) }).map(\.maxY).max() else { return mark }
+            // A small vertical nudge clears a text edge without changing the planet's side of the Moon.
+            let point = CGPoint(x: mark.point.x, y: edge + mark.radius + 1)
+            let adjusted = disc(at: point, radius: mark.radius)
+            guard point.y - mark.point.y <= 2 * mark.radius + 4,
+                  adjusted.maxY <= skySize.height - skyHorizonOverlap,
+                  !chrome.contains(where: { $0.intersects(adjusted) }) else { return nil }
+            if let moonPoint, hypot(point.x - moonPoint.x, point.y - moonPoint.y) < moonGlyphSize / 2 + mark.radius {
+                return nil
+            }
+            return SkyPlanetMark(planet: mark.planet, point: point, opacity: mark.opacity)
+        }
+    }
+
+    var body: some View {
+        let marks = displayedMarks
+        Canvas { context, _ in
+            let bounds = CGRect(x: 0, y: 0, width: skySize.width,
+                                height: max(0, skySize.height - skyHorizonOverlap)).insetBy(dx: 4, dy: 4)
+            var occupied = marks.map { disc(at: $0.point, radius: $0.radius + 2) }
+            occupied.append(contentsOf: chrome.map { $0.insetBy(dx: -2, dy: -2) })
+            if let moonPoint { occupied.append(disc(at: moonPoint, radius: moonGlyphSize / 2 + 2)) }
+            if let sunPoint { occupied.append(disc(at: sunPoint, radius: sunDiscRadius + 2)) }
+
+            for mark in marks {
+                let point = mark.point
+                let ink = Color.white.opacity(mark.opacity)
+                context.fill(Path(ellipseIn: disc(at: point, radius: mark.radius)), with: .color(ink))
+
+                var label = context.resolve(Text(mark.planet.name).font(.caption2.weight(.semibold)))
+                label.shading = .color(.white)
+                let size = label.measure(in: skySize)
+                let gap = mark.radius + 4
+                let centeredX = max(bounds.minX, min(point.x - size.width / 2, bounds.maxX - size.width))
+                let sideY = max(bounds.minY, min(point.y, bounds.maxY - size.height))
+                let origins = [
+                    CGPoint(x: centeredX, y: point.y + gap),
+                    CGPoint(x: point.x + gap, y: sideY),
+                    CGPoint(x: point.x - gap - size.width, y: sideY),
+                    CGPoint(x: centeredX, y: point.y - gap - size.height),
+                ]
+                let candidates = origins.map { CGRect(origin: $0, size: size) }
+                if let frame = candidates.first(where: { frame in
+                    bounds.contains(frame) && !occupied.contains { $0.intersects(frame) }
+                }) {
+                    context.draw(label, at: frame.origin, anchor: .topLeading)
+                    occupied.append(frame.insetBy(dx: -2, dy: -2))
+                }
+            }
+        }
+        .accessibilityChildren {
+            ForEach(marks) { mark in
+                Image(systemName: "circle.fill")
+                    .resizable()
+                    .frame(width: 12, height: 12)
+                    .accessibilityLabel(Text(mark.planet.name))
+                    .position(mark.point)
+            }
+        }
+    }
+
+    private func disc(at point: CGPoint, radius: CGFloat) -> CGRect {
+        CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2)
+    }
+}
+#endif
+
 struct SkyBackdrop: View {
     let sky: SkyState
     /// The strip's plot depth, which the sky runs on under: shorter on the watch.
@@ -318,7 +534,10 @@ struct SkyBackdrop: View {
     /// Draws the bodies whatever Settings says, or hides them: the Premium sheet's side-by-side.
     var bodies: Bool? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Settings' sun, moon and stars switch. Off leaves the gradient alone:
+#if os(iOS)
+    @Environment(\.skyChromeBounds) private var skyChromeBounds
+#endif
+    /// Settings' sky bodies switch. Off leaves the gradient alone:
     /// the sky still says day or night, without a second axis over the plot.
     @AppStorage(AppGroup.skyBodiesKey, store: AppGroup.defaults) private var settingShowsBodies = true
     private var showsBodies: Bool { bodies ?? settingShowsBodies }
@@ -332,6 +551,11 @@ struct SkyBackdrop: View {
             let size = CGSize(width: proxy.size.width,
                               height: proxy.size.height - plotDepth + skyHorizonOverlap)
             let horizonStop = size.height / proxy.size.height
+            let sunPoint = showsBodies ? sky.sun.map {
+                skyBodyPoint(azimuth: $0.azDeg, altitude: $0.altDeg, latitude: sky.latitude,
+                             span: sky.sunSpan, pad: sunDiscRadius, size: size)
+            } : nil
+            let moonPoint = showsBodies ? sky.paintedMoonPoint(size: size, sunPoint: sunPoint) : nil
             ZStack {
                 LinearGradient(stops: [.init(color: Color(hex: paint.top), location: 0),
                                        .init(color: Color(hex: paint.bottom), location: horizonStop),
@@ -367,33 +591,14 @@ struct SkyBackdrop: View {
                     }
                 }
                 // Below the horizon a body is past an edge; the clip hides it.
-                let sunPoint = showsBodies ? sky.sun.map {
-                    skyBodyPoint(azimuth: $0.azDeg, altitude: $0.altDeg, latitude: sky.latitude,
-                                 span: sky.sunSpan, pad: sunDiscRadius, size: size)
-                } : nil
                 if let point = sunPoint {
                     Circle().fill(SN.sun.opacity(0.24)).blur(radius: 12)
                         .frame(width: sunGlowRadius * 2, height: sunGlowRadius * 2).position(point)
                     Circle().fill(SN.sun)
                         .frame(width: sunDiscRadius * 2, height: sunDiscRadius * 2).position(point)
                 }
-                if showsBodies, let moon = sky.moon, let illumination = sky.illumination {
+                if let point = moonPoint, let illumination = sky.illumination {
                     let glowRadius = moonGlowRadius(fraction: illumination.fraction)
-                    let truePoint = skyBodyPoint(azimuth: moon.azDeg, altitude: moon.altDeg,
-                                                 latitude: sky.latitude, span: sky.moonSpan,
-                                                 pad: moonGlyphSize / 2, size: size)
-                    // The symbols are many times the true half-degree, so the
-                    // real separation is under a point and any partial would
-                    // read as total. In an eclipse the moon sits off the sun by
-                    // the covered fraction instead: touching at first contact,
-                    // concentric at totality, along its true bearing.
-                    let point = sunPoint.map { sun -> CGPoint in
-                        guard sky.obscuration > 0 else { return truePoint }
-                        let dx = truePoint.x - sun.x, dy = truePoint.y - sun.y, len = hypot(dx, dy)
-                        let d = (sunDiscRadius + moonGlyphSize / 2) * (1 - sky.obscuration)
-                        return len > 0 ? CGPoint(x: sun.x + dx / len * d, y: sun.y + dy / len * d)
-                                       : CGPoint(x: sun.x + d, y: sun.y)
-                    } ?? truePoint
                     let toSun = sky.moonLightAngle
                     let glare = moonGlareOpacity(
                         distance: sunPoint.map { hypot($0.x - point.x, $0.y - point.y) } ?? .infinity,
@@ -433,10 +638,20 @@ struct SkyBackdrop: View {
                         .opacity(glare)
                 }
             }
+            .accessibilityHidden(true)
+#if os(iOS)
+            .overlay {
+                if showsBodies {
+                    let origin = proxy.frame(in: .global).origin
+                    PlanetMarks(marks: sky.planetMarks(size: size, moonPoint: moonPoint),
+                                skySize: size, moonPoint: moonPoint, sunPoint: sunPoint,
+                                chrome: skyChromeBounds.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) })
+                }
+            }
+#endif
         }
         .clipped()
         .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 
@@ -774,16 +989,19 @@ struct LeadCard<Eyebrow: View>: View {
         VStack(spacing: 4) {
             HStack(spacing: 6) { eyebrow() }
                 .font(.footnote.weight(.semibold))
+                .reservesPlanetSpace()
             if let value {
                 (Text(value).font(ReadoutType.lead(leadSize).monospacedDigit())
                     + Text(unit.map { " \($0)" } ?? "").font(ReadoutType.leadUnit))
                     .foregroundStyle(valueColor)
                     .accessibilityLabel(leadSpokenValue(value, unit: unit))
+                    .reservesPlanetSpace()
             }
             Text(time)
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(timeColor)
                 .accessibilityHidden(true)
+                .reservesPlanetSpace()
         }
         .padding(.vertical, 12)
         // A drag or tap that starts on the reading belongs to the strip under it.

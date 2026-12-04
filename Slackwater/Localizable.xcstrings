@@ -894,101 +894,6 @@
         }
       }
     },
-    "A quieter chart, without the sun, moon and stars." : {
-      "comment" : "Premium sheet card for sky controls: Premium can hide the sun, moon and stars drawn above the station chart.",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En roligere graf uden sol, måne og stjerner."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein ruhigeres Diagramm ohne Sonne, Mond und Sterne."
-          }
-        },
-        "es-ES" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una gráfica más despejada, sin el sol, la luna y las estrellas."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rauhallisempi kaavio ilman aurinkoa, kuuta ja tähtiä."
-          }
-        },
-        "fr-CA" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un graphique plus épuré, sans le soleil, la lune et les étoiles."
-          }
-        },
-        "ga" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Graf níos ciúine, gan an ghrian, an ghealach ná na réaltaí."
-          }
-        },
-        "gd" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Graf nas sàmhaiche, às aonais na grèine, na gealaich is nan reultan."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un grafico più pulito, senza sole, luna e stelle."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "太陽・月・星を消して、すっきりしたグラフに。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "해, 달, 별 없이 더 깔끔한 그래프."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En roligere graf uten sol, måne og stjerner."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Een rustigere grafiek, zonder zon, maan en sterren."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Um gráfico mais limpo, sem o sol, a lua e as estrelas."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Um gráfico mais limpo, sem o sol, a lua e as estrelas."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En lugnare graf utan sol, måne och stjärnor."
-          }
-        }
-      }
-    },
     "A reminder before the slack or tide you're waiting for, right on your lock screen." : {
       "comment" : "Premium sheet card for alerts: a notification before a chosen slack-water or tide event.",
       "localizations" : {
@@ -3239,7 +3144,7 @@
       }
     },
     "Draw them in the sky above the chart as they stand at the selected time, and mark sunrise and sunset under each day. Off keeps the sky's day and night colors." : {
-      "comment" : "Settings footnote under the sun, moon and stars switch.",
+      "comment" : "Settings footnote under the sky objects switch.",
       "localizations" : {
         "da" : {
           "stringUnit" : {
@@ -6624,6 +6529,101 @@
         }
       }
     },
+    "Hide sky objects for a quieter chart." : {
+      "comment" : "Premium feature description. Sky objects are the sun, moon, stars and planets drawn above the station chart.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skjul himmellegemerne for en roligere graf."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blende die Himmelskörper für ein ruhigeres Diagramm aus."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oculta los cuerpos celestes para ver un gráfico más despejado."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piilota taivaankappaleet, niin kuvaaja on selkeämpi."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquez les astres pour épurer le graphique."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folaigh na réada sa spéir chun an chairt a dhéanamh níos simplí."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falaich na nithean san adhar airson graf nas sìmplidhe."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nascondi i corpi celesti per avere un grafico più pulito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "天体を非表示にして、グラフをすっきり表示。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "천체를 숨겨 차트를 더 깔끔하게 표시합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skjul himmellegemene for en roligere graf."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verberg de hemellichamen voor een rustigere grafiek."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oculte os astros para deixar o gráfico mais limpo."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oculte os astros para obter um gráfico mais simples."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dölj himlakropparna för en lugnare graf."
+          }
+        }
+      }
+    },
     "High tide at %@ on %@: %@." : {
       "comment" : "Siri place/date parameter or dated prediction answer. Preserve all format arguments; dates and times are already localized.",
       "extractionState" : "manual",
@@ -7100,6 +7100,101 @@
         }
       }
     },
+    "Jupiter" : {
+      "comment" : "Planet name in the timeline sky.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jupiter"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jupiter"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Júpiter"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jupiter"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jupiter"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iúpatar"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iupatar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giove"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "木星"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "목성"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jupiter"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jupiter"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Júpiter"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Júpiter"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jupiter"
+          }
+        }
+      }
+    },
     "LAT · lowest it ever gets" : {
       "comment" : "Figure label for Lowest Astronomical Tide. Keep LAT exact.",
       "localizations" : {
@@ -7572,6 +7667,196 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lågvatten vid %@ den %@: %@."
+          }
+        }
+      }
+    },
+    "Mars" : {
+      "comment" : "Planet name in the timeline sky.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mars"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mars"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marte"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mars"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mars"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mars"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Màrs"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "火星"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화성"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mars"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mars"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marte"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marte"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mars"
+          }
+        }
+      }
+    },
+    "Mercury" : {
+      "comment" : "Planet name in the timeline sky.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merkur"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merkur"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mercurio"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merkurius"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mercure"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mearcair"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mearcar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mercurio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "水星"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수성"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merkur"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mercurius"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mercúrio"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mercúrio"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merkurius"
           }
         }
       }
@@ -9966,6 +10251,101 @@
         }
       }
     },
+    "Saturn" : {
+      "comment" : "Planet name in the timeline sky.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saturn"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saturn"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saturno"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saturnus"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saturne"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satarn"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satarn"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saturno"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "土星"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "토성"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saturn"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saturnus"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saturno"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saturno"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saturnus"
+          }
+        }
+      }
+    },
     "Set alert for %@ · %@" : {
       "comment" : "The line under the timeline after a press and hold. First argument is an event such as 'low tide', second a weekday and time.",
       "localizations" : {
@@ -10157,7 +10537,7 @@
       }
     },
     "Sky controls" : {
-      "comment" : "Premium feature name, on the Premium sheet card and comparison table: settings that show or hide the sun, moon and stars above the station chart.",
+      "comment" : "Premium feature name on the Premium sheet card and comparison table. It controls the visibility of the sun, moon, stars and planets above the station chart.",
       "localizations" : {
         "da" : {
           "stringUnit" : {
@@ -12084,97 +12464,97 @@
         }
       }
     },
-    "Sun, moon and stars" : {
-      "comment" : "Settings switch: draw the sun, moon and stars in the sky above the chart.",
+    "Sun, moon, stars and planets" : {
+      "comment" : "Settings switch for astronomical objects in the sky above the chart.",
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sol, måne og stjerner"
+            "value" : "Sol, måne, stjerner og planeter"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sonne, Mond und Sterne"
+            "value" : "Sonne, Mond, Sterne und Planeten"
           }
         },
         "es-ES" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sol, luna y estrellas"
+            "value" : "Sol, luna, estrellas y planetas"
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aurinko, kuu ja tähdet"
+            "value" : "Aurinko, kuu, tähdet ja planeetat"
           }
         },
         "fr-CA" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Soleil, lune et étoiles"
+            "value" : "Soleil, lune, étoiles et planètes"
           }
         },
         "ga" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Grian, gealach agus réaltaí"
+            "value" : "Grian, gealach, réaltaí agus pláinéid"
           }
         },
         "gd" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Grian, gealach agus reultan"
+            "value" : "Grian, gealach, reultan agus planaidean"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sole, luna e stelle"
+            "value" : "Sole, luna, stelle e pianeti"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "太陽・月・星"
+            "value" : "太陽・月・恒星・惑星"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "해, 달, 별"
+            "value" : "해, 달, 별, 행성"
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sol, måne og stjerner"
+            "value" : "Sol, måne, stjerner og planeter"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zon, maan en sterren"
+            "value" : "Zon, maan, sterren en planeten"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sol, lua e estrelas"
+            "value" : "Sol, lua, estrelas e planetas"
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sol, lua e estrelas"
+            "value" : "Sol, lua, estrelas e planetas"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sol, måne och stjärnor"
+            "value" : "Sol, måne, stjärnor och planeter"
           }
         }
       }
@@ -16482,6 +16862,101 @@
         }
       }
     },
+    "Venus" : {
+      "comment" : "Planet name in the timeline sky.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venus"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venus"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venus"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venus"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vénus"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Véineas"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bhèineas"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venere"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金星"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "금성"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venus"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venus"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vênus"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vénus"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venus"
+          }
+        }
+      }
+    },
     "Watch complications" : {
       "comment" : "Premium feature name, on the Premium sheet card and comparison table: Slackwater complications on an Apple Watch face.",
       "localizations" : {
@@ -17148,7 +17623,7 @@
       }
     },
     "With sky" : {
-      "comment" : "Premium sheet sky controls card: caption under the example chart drawn with the sun, moon and stars.",
+      "comment" : "Caption under the Premium sky controls example chart that shows the sun, moon, stars and planets.",
       "localizations" : {
         "da" : {
           "stringUnit" : {
@@ -17243,7 +17718,7 @@
       }
     },
     "Without sky" : {
-      "comment" : "Premium sheet sky controls card: caption under the example chart drawn without the sun, moon and stars.",
+      "comment" : "Caption under the Premium sky controls example chart with sky objects hidden.",
       "localizations" : {
         "da" : {
           "stringUnit" : {

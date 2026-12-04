@@ -43,8 +43,6 @@ import Foundation
     if CommandLine.arguments.contains("-resetSkyBodies") {
         AppGroup.defaults.removeObject(forKey: AppGroup.skyBodiesKey)
     }
-    // -skyBodiesOff is the Settings switch turned off: the sky keeps its
-    // colours and loses its sun, moon and stars.
     if CommandLine.arguments.contains("-skyBodiesOff") {
         AppGroup.defaults.set(false, forKey: AppGroup.skyBodiesKey)
     }

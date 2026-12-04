@@ -36,7 +36,7 @@ Nothing Slackwater writes to a calendar ever carries an alarm, for anyone. A sta
 reference layer holding around four events a day; alarms on all of them is the behaviour people
 uninstall over, and iOS Default Alert Times already lets anyone add their own per calendar.
 
-The alert sheet's Save (§7.2), premium requirement buttons, Settings support button, and a free user's switch-off of Settings' sun, moon and stars ([premium](premium.md)) open the Premium sheet.
+The alert sheet's Save (§7.2), premium requirement buttons, and Settings support button open the Premium sheet. It also opens when a free user tries to turn off "Sun, moon, stars and planets" in Settings. See [Premium](premium.md).
 Reading an answer in the sheet is free; a free user can ask "when is the next lower low" and see
 it, and is upsold only on saving the alert.
 Settings' Calendars row upsells at the point a station is turned on; the list itself, and turning a

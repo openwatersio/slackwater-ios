@@ -62,6 +62,9 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
     /// Nil hides the row: an online gate with nothing stored has nothing to print.
     var printable: PrintableConfig? = nil
     @State private var topHeight: CGFloat = 0
+#if os(iOS)
+    @State private var skyChromeBounds: [CGRect] = []
+#endif
     /// The tour's glide has settled, which swaps the stars copy from the
     /// instruction to the payoff.
     @State private var tourArrived = false
@@ -106,6 +109,9 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
                         // Down to the plot's floor, so a body's glow reaches
                         // the water; the strip paints the water over it.
                         topBackdrop
+#if os(iOS)
+                            .environment(\.skyChromeBounds, skyChromeBounds)
+#endif
                             .frame(maxWidth: .infinity)
                             .frame(height: topHeight + TimelineGeo(data: timeline).bodyBottom)
                     }
@@ -115,7 +121,7 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
                                          favoriteId: favoriteId,
                                          topSafeInset: geo.safeAreaInsets.top,
                                          shareInstant: scrubTime, tz: tz)
-                            above()
+                            above().reservesPlanetSpace()
                         }
                             .background {
                                 GeometryReader { top in
@@ -172,6 +178,9 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
                     .padding(.leading, geo.safeAreaInsets.leading)
                     .padding(.trailing, geo.safeAreaInsets.trailing)
                 }
+#if os(iOS)
+                .onPreferenceChange(SkyChromeBounds.self) { skyChromeBounds = $0 }
+#endif
                 // The ScrollView ignoring the inset is not enough: in a split
                 // view it still sizes its content short of the rail.
                 .ignoresSafeArea(edges: .horizontal)

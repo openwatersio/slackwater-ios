@@ -67,6 +67,7 @@ struct DetailHeader: View {
                     }
                     .accessibilityLabel("Back")
                     .accessibilityIdentifier("detail-back")
+                    .reservesPlanetSpace()
                     Spacer()
                     // No published slug, no button: a share that mints nothing
                     // is worse than no share at all.
@@ -81,6 +82,7 @@ struct DetailHeader: View {
                         }
                         .accessibilityLabel("Share")
                         .accessibilityIdentifier("detail-share")
+                        .reservesPlanetSpace()
                     }
                     if favoritable {
                         let fav = favorites.contains(favoriteId)
@@ -95,6 +97,7 @@ struct DetailHeader: View {
                             ? String(localized: "Remove favorite", comment: "VoiceOver action for a saved station.")
                             : String(localized: "Add favorite", comment: "VoiceOver action for a station."))
                         .accessibilityIdentifier("detail-favorite")
+                        .reservesPlanetSpace()
                         .tourAnchor(.star)
                         .id(TourCoach.Step.star)
                     }
@@ -106,6 +109,7 @@ struct DetailHeader: View {
                     .font(.title)
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
+                    .reservesPlanetSpace()
                 // "Puget Sound • 3.2 nm" when there is a fix; just the region
                 // otherwise — the station cards' region • distance pair.
                 HStack(spacing: 4) {
@@ -119,6 +123,7 @@ struct DetailHeader: View {
                     }
                 }
                 .foregroundStyle(SN.foam.opacity(0.55))
+                .reservesPlanetSpace()
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
