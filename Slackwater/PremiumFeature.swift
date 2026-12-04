@@ -24,7 +24,7 @@ enum PremiumFeature: String, CaseIterable, Identifiable {
         case .calendars: "Tides and slack windows in your calendar, next to your plans."
         case .lockScreen: "The next tide without unlocking your phone."
         case .watch: "The tide on your watch face."
-        case .sky: "A quieter chart, without the sun, moon and stars."
+        case .sky: "Hide sky objects for a quieter chart."
         }
     }
 

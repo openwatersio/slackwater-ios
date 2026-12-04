@@ -6,6 +6,37 @@ import XCTest
 @testable import Slackwater
 
 final class SkyBackdropTests: XCTestCase {
+    func testBrightVenusOutlastsTheStarsDuringCivilTwilight() throws {
+        let formatter = ISO8601DateFormatter()
+        func victoria(_ utc: String) throws -> SkyState {
+            SkyState(time: try XCTUnwrap(formatter.date(from: utc)),
+                     latitude: 48.4237, longitude: -123.3656)
+        }
+
+        let twilight = try victoria("2026-12-04T15:30:00Z")
+        XCTAssertEqual(starOpacity(sunAltitude: twilight.litAltitude), 0)
+        let venus = try XCTUnwrap(twilight.visiblePlanets.first { $0.id == .venus })
+        XCTAssertGreaterThan(venus.opacity, 0.6)
+        XCTAssertNil(twilight.visiblePlanets.first { $0.id == .mars }, "Mars has faded in the brighter sky")
+
+        let dark = try victoria("2026-12-04T14:00:00Z")
+        XCTAssertNotNil(dark.visiblePlanets.first { $0.id == .mars })
+        XCTAssertNil(dark.visiblePlanets.first { $0.id == .mercury }, "Mercury has not risen")
+        let daylight = try victoria("2026-12-04T16:00:00Z")
+        XCTAssertTrue(daylight.visiblePlanets.isEmpty)
+    }
+
+    func testCloseJupiterFollowsTheDrawnMoonAboveItsLimb() throws {
+        let time = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-27T15:00:00Z"))
+        let sky = SkyState(time: time, latitude: 48.4237, longitude: -123.3656)
+        let paintedMoon = CGPoint(x: 85, y: 170)
+        let marks = sky.planetMarks(size: CGSize(width: 320, height: 260), moonPoint: paintedMoon)
+        let jupiter = try XCTUnwrap(marks.first { $0.id == .jupiter })
+        XCTAssertGreaterThan(jupiter.point.x, paintedMoon.x, "The mirrored timeline puts the smaller azimuth to the right")
+        XCTAssertLessThan(jupiter.point.y, paintedMoon.y - moonGlyphSize / 2)
+        XCTAssertLessThan(hypot(jupiter.point.x - paintedMoon.x, jupiter.point.y - paintedMoon.y), 25)
+    }
+
     /// Turning the bodies off is Premium; turning them back on is free to everyone.
     func testTurningTheSkyBodiesOffIsPremium() {
         XCTAssertFalse(skyBodiesSwitchAllowed(to: false, premium: false))

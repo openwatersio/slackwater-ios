@@ -7,6 +7,26 @@ import UIKit
 import XCTest
 
 final class DetailAndScrubTests: ScreenshotTestCase {
+    func testVenusIsNamedInTheDawnSkyWhenSkyObjectsAreOn() {
+        let dawn = ["-locDenied", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                    "-scrubInstant", "2026-12-04T15:30:00Z"]
+        func openDawn(_ flags: [String] = []) -> XCUIApplication {
+            let app = launch(dawn + flags)
+            openSearch(app, "friday")
+            pickSearchResult(app, app.staticTexts["Friday Harbor"].firstMatch)
+            let clock = localizedClock("07:30")
+            XCTAssertTrue(waitFor(leadReading(app), "value CONTAINS '\(clock)'"))
+            return app
+        }
+
+        let app = openDawn()
+        XCTAssertTrue(app.staticTexts["Venus"].firstMatch.appears(within: 5))
+        save(app, "venus-at-dawn.png")
+
+        let hidden = openDawn(["-skyBodiesOff"])
+        XCTAssertFalse(hidden.staticTexts["Venus"].exists)
+    }
+
     func testWideSummaryCards() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad layout") }
         XCUIDevice.shared.orientation = .landscapeLeft
