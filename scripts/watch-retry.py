@@ -102,7 +102,8 @@ def retry(watch):
     finally:
         unexpected = {test for test, outcome in outcomes.items()
                       if outcome != "Passed" and (outcome != "Skipped" or test not in allowed_skips)}
-        for test in sorted(set(failed) | unexpected):
+        missing = set(selected) - outcomes.keys() if outcomes else set()
+        for test in sorted(set(failed) | unexpected | missing):
             report(f"- `{test}` — {outcomes.get(test, 'No recorded result')}")
     run.check_returncode()
     retried, _, skipped = verify(summary, tree, rerun=True)

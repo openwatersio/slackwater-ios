@@ -81,11 +81,15 @@ class WatchRetryTest(unittest.TestCase):
         original = [GOOD, (B, "Failed", [STOP]), SKIP]
         self.run_recovery(original, [A, B, C], [GOOD, (B, "Passed", []), SKIP])
         self.assertEqual(self.reruns, [["-only-testing:SlackwaterWatchUITests"]])
-        for rerun in ([GOOD, (B, "Passed", [])], [GOOD, (B, "Skipped", []), SKIP],
-                      [(A, "Skipped", []), (B, "Passed", []), SKIP]):
-            with self.subTest(rerun=rerun), self.assertRaises(ValueError):
-                self.run_recovery(original, [A, B, C], rerun)
-        self.assertIn(f"`{watch.TARGET}/{A}` — Skipped", self.summary)
+        for rerun, test, outcome in (
+            ([GOOD, (B, "Passed", [])], C, "No recorded result"),
+            ([GOOD, (B, "Skipped", []), SKIP], B, "Skipped"),
+            ([(A, "Skipped", []), (B, "Passed", []), SKIP], A, "Skipped"),
+        ):
+            with self.subTest(rerun=rerun):
+                with self.assertRaises(ValueError):
+                    self.run_recovery(original, [A, B, C], rerun)
+                self.assertIn(f"`{watch.TARGET}/{test}` — {outcome}", self.summary)
         with self.assertRaises(watch.subprocess.CalledProcessError):
             self.run_recovery(original, [A, B, C], [(A, "Failed", ["Assertion failed"]), (B, "Passed", []), SKIP],
                               retry_status=65)
