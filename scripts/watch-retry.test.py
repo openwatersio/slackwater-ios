@@ -38,6 +38,7 @@ GOOD = (A, "Passed", [])
 SKIP = (C, "Skipped", [])
 
 
+@patch.dict(watch.os.environ, GITHUB_EVENT_NAME="pull_request")
 class WatchRetryTest(unittest.TestCase):
     def run_recovery(self, original, expected, rerun, retry_status=0):
         self.reruns = []
@@ -71,6 +72,14 @@ class WatchRetryTest(unittest.TestCase):
                                        "-only-testing:SlackwaterWatchUITests/WatchUITests/testC"]])
         for name in (B, C):
             self.assertIn(f"`{watch.TARGET}/{name}` — Passed", self.summary)
+
+    @patch.dict(watch.os.environ, GITHUB_EVENT_NAME="push")
+    def test_push_retries_only_termination_failures(self):
+        with self.assertRaises(ValueError):
+            self.run_recovery([GOOD, (B, "Failed", [STOP, LAUNCH])], [A, B], [])
+        self.assertEqual(self.reruns, [])
+        self.run_recovery([GOOD, (B, "Failed", [STOP])], [A, B], [(B, "Passed", [])])
+        self.assertEqual(self.reruns, [["-only-testing:SlackwaterWatchUITests/WatchUITests/testB"]])
 
     def test_failed_retry_reports_each_attempted_method(self):
         initial = [GOOD, (B, "Failed", [LAUNCH]), (C, "Failed", [STOP])]

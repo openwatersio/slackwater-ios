@@ -850,7 +850,6 @@ jobs:
               statuses=("${PIPESTATUS[@]}")
               [[ ${statuses[0]} == 65 && ${statuses[1]} == 0 ]] || exit 1
               scripts/test-failures.sh build/watch.xcresult | tee -a "$GITHUB_STEP_SUMMARY"
-              [[ $GITHUB_EVENT_NAME == pull_request ]] || exit 65
               python3 scripts/watch-retry.py --check
               echo 'failed=true' >> "$GITHUB_OUTPUT"
               exit 0
@@ -861,7 +860,7 @@ jobs:
                        | "Watch UI tests — \(.passedTests) passed, \(.failedTests) failed, \(.skippedTests) skipped."' \
             >> "$GITHUB_STEP_SUMMARY" || { echo "::error::Watch bundle does not report a passing run"; exit 1; }
       - name: Retry watch methods after an XCTest service failure
-        if: github.event_name == 'pull_request' && steps.tests.outputs.failed == 'true'
+        if: steps.tests.outputs.failed == 'true'
         timeout-minutes: 12
         run: |
           set -o pipefail

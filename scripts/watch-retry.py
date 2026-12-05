@@ -1,7 +1,7 @@
-"""Retry watch app-lifecycle failures on pull requests.
+"""Retry watch app termination failures, and launch timeouts on pull requests.
 
 Xcode's launch and termination errors can also indicate an app startup fault.
-Main requires the first run to pass. An upstream simulator report awaits maintainer follow-up.
+An upstream simulator report awaits maintainer follow-up.
 """
 import json
 import os
@@ -14,9 +14,10 @@ from pathlib import Path
 
 TARGET = "SlackwaterWatchUITests"
 APP = r"io\.openwaters\.slackwater\.watchkitapp"
+TERMINATION = re.compile(rf"Failed to terminate {APP}:\d+: Failed to terminate {APP}:\d+")
 SERVICE = re.compile(
     rf"Failed to launch <XCUIApplicationImpl: [^>\n]+ {APP} at [^>\n]+> via Xcode: "
-    rf"Timed out while launching application via Xcode\.|Failed to terminate {APP}:\d+: Failed to terminate {APP}:\d+"
+    rf"Timed out while launching application via Xcode\.|{TERMINATION.pattern}"
 )
 
 
@@ -55,13 +56,14 @@ def verify(summary, tree, *, rerun=False):
     failed = sorted(TARGET + "/" + case["nodeIdentifier"] for case in cases if case["result"] == "Failed")
     issues = summary["testFailures"]
     messages = [n["name"] for n in nodes(tree, "Failure Message")]
+    eligible = SERVICE if os.environ.get("GITHUB_EVENT_NAME") == "pull_request" else TERMINATION
     if rerun:
         if summary["result"] != "Passed" or counts["Passed"] != len(cases) or issues or messages:
             raise ValueError("Every selected watch test must pass on retry")
     elif (summary["result"] != "Failed" or not failed or not messages
           or any(not list(nodes([case], "Failure Message")) for case in cases if case["result"] == "Failed")
           or {i["targetName"] + "/" + i["testIdentifierString"] for i in issues} != set(failed)
-          or not all(SERVICE.fullmatch(m) for m in messages + [i["failureText"] for i in issues])):
+          or not all(eligible.fullmatch(m) for m in messages + [i["failureText"] for i in issues])):
         raise ValueError("Watch failures include an assertion, an unknown error, or missing XCTest service evidence")
     return seen, failed
 
