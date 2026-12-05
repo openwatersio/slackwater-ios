@@ -78,8 +78,19 @@ class WatchRetryTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_recovery([GOOD, (B, "Failed", [STOP, LAUNCH])], [A, B], [])
         self.assertEqual(self.reruns, [])
-        self.run_recovery([GOOD, (B, "Failed", [STOP])], [A, B], [(B, "Passed", [])])
-        self.assertEqual(self.reruns, [["-only-testing:SlackwaterWatchUITests/WatchUITests/testB"]])
+        original = [GOOD, (B, "Failed", [STOP]), SKIP]
+        self.run_recovery(original, [A, B, C], [GOOD, (B, "Passed", []), SKIP])
+        self.assertEqual(self.reruns, [["-only-testing:SlackwaterWatchUITests"]])
+        for rerun in ([GOOD, (B, "Passed", [])], [GOOD, (B, "Skipped", []), SKIP],
+                      [(A, "Skipped", []), (B, "Passed", []), SKIP]):
+            with self.subTest(rerun=rerun), self.assertRaises(ValueError):
+                self.run_recovery(original, [A, B, C], rerun)
+
+    @patch.dict(watch.os.environ, GITHUB_EVENT_NAME="workflow_dispatch")
+    def test_launch_timeout_requires_pull_request_event(self):
+        with self.assertRaises(ValueError):
+            self.run_recovery([GOOD, (B, "Failed", [LAUNCH])], [A, B], [])
+        self.assertEqual(self.reruns, [])
 
     def test_failed_retry_reports_each_attempted_method(self):
         initial = [GOOD, (B, "Failed", [LAUNCH]), (C, "Failed", [STOP])]
