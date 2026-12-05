@@ -100,7 +100,9 @@ def retry(watch):
         outcomes = {bundle["name"] + "/" + case["nodeIdentifier"]: case["result"]
                     for bundle in nodes(tree, "UI test bundle") for case in nodes([bundle], "Test Case")}
     finally:
-        for test in failed:
+        unexpected = {test for test, outcome in outcomes.items()
+                      if outcome != "Passed" and (outcome != "Skipped" or test not in allowed_skips)}
+        for test in sorted(set(failed) | unexpected):
             report(f"- `{test}` — {outcomes.get(test, 'No recorded result')}")
     run.check_returncode()
     retried, _, skipped = verify(summary, tree, rerun=True)

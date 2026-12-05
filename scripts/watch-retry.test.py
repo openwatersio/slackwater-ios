@@ -85,6 +85,11 @@ class WatchRetryTest(unittest.TestCase):
                       [(A, "Skipped", []), (B, "Passed", []), SKIP]):
             with self.subTest(rerun=rerun), self.assertRaises(ValueError):
                 self.run_recovery(original, [A, B, C], rerun)
+        self.assertIn(f"`{watch.TARGET}/{A}` — Skipped", self.summary)
+        with self.assertRaises(watch.subprocess.CalledProcessError):
+            self.run_recovery(original, [A, B, C], [(A, "Failed", ["Assertion failed"]), (B, "Passed", []), SKIP],
+                              retry_status=65)
+        self.assertIn(f"`{watch.TARGET}/{A}` — Failed", self.summary)
 
     @patch.dict(watch.os.environ, GITHUB_EVENT_NAME="workflow_dispatch")
     def test_launch_timeout_requires_pull_request_event(self):
