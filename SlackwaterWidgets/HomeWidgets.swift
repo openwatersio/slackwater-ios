@@ -1,6 +1,7 @@
 // Slackwater — GPL v3. Free home-screen widgets: next event (small) and
 // today's curve (medium). The 3-second test: station, curve, next slack —
 // answered before the app opens.
+import Almanac
 import SwiftUI
 import WidgetKit
 
@@ -9,7 +10,9 @@ struct NextEventWidget: Widget {
         AppIntentConfiguration(kind: "NextEvent", intent: StationConfigIntent.self,
                                provider: StationProvider()) { entry in
             NextEventView(entry: entry)
-                .containerBackground(SN.canvas, for: .widget)
+                .containerBackground(for: .widget) {
+                    HomeWidgetBackdrop(sky: entry.sky)
+                }
         }
         .configurationDisplayName("Next Event")
         .description("Now, which way it's going, and the next turn.")
@@ -46,8 +49,9 @@ struct DayCurveWidget: Widget {
         AppIntentConfiguration(kind: "DayCurve", intent: StationConfigIntent.self,
                                provider: StationProvider()) { entry in
             DayCurveView(entry: entry)
-                // The list's ground; the card paints its translucent fill over it, as on screen.
-                .containerBackground(SN.canvas, for: .widget)
+                .containerBackground(for: .widget) {
+                    HomeWidgetBackdrop(sky: entry.sky)
+                }
         }
         .configurationDisplayName("Today's Curve")
         .description("Today's tide or current curve, with the next event.")
@@ -65,7 +69,7 @@ struct DayCurveView: View {
                 Image(systemName: "water.waves").font(.title).unredacted()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let card = entry.card {
-                DayCurveContentView(card: card)
+                DayCurveContentView(card: card, sky: entry.sky)
             } else {
                 Text("Open Slackwater to download this station")
                     .font(.caption).foregroundStyle(SN.foam.opacity(0.85)).padding(16)
@@ -73,5 +77,43 @@ struct DayCurveView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .widgetURL(entry.isPlaceholder ? nil : deepLink(entry))
+    }
+}
+
+private struct HomeWidgetBackdrop: View {
+    let sky: HomeWidgetSky?
+
+    var body: some View {
+        ZStack {
+            SN.canvas
+            if let altitude = sky?.sunAltitude {
+                skyPaint(sunAltitude: altitude).gradient()
+                    .opacity(skyOpacity(sunAltitude: altitude))
+                // The curve, its labels and the countdown sit in the brightest band.
+                LinearGradient(colors: [.clear, SN.canvas.opacity(0.80)],
+                               startPoint: .top, endPoint: .bottom)
+            }
+        }
+    }
+}
+
+extension HomeWidgetSky {
+    static func build(_ record: WidgetRecord, at date: Date, showsBodies: Bool) -> Self? {
+        let coordinates: (latitude: Double, longitude: Double)
+        switch record {
+        case .tide(let place, _): coordinates = (place.latitude, place.longitude)
+        case .current(let place, _): coordinates = (place.latitude, place.longitude)
+        case .derived(let place): coordinates = (place.gate.latitude, place.gate.longitude)
+        }
+        guard let observer = try? Observer(latitudeDeg: coordinates.latitude, longitudeDeg: coordinates.longitude),
+              let sun = try? sunAltAz(date, observer: observer) else { return nil }
+        var sky = Self(sunAltitude: sun.altDeg)
+        guard showsBodies else { return sky }
+        sky.showsSun = sun.altDeg >= 0
+        if let moon = try? moonAltAz(date, observer: observer), moon.altDeg >= 0,
+           let illumination = try? moonIllumination(date) {
+            sky.moon = Moon(fraction: illumination.fraction, waxing: illumination.waxing)
+        }
+        return sky
     }
 }

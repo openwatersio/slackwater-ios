@@ -12,9 +12,21 @@ struct SlackwaterEntry: TimelineEntry {
     let premium: Bool
     let stationID: String?
     var accessoryGraph: StationCardGraph? = nil
+    var sky: HomeWidgetSky? = nil
     var isPlaceholder = false
     /// The watch's inline, circular and corner families draw this (#524).
     var complication: ComplicationReading? = nil
+}
+
+struct HomeWidgetSky {
+    struct Moon {
+        let fraction: Double
+        let waxing: Bool
+    }
+
+    let sunAltitude: Double
+    var moon: Moon?
+    var showsSun = false
 }
 
 /// RFC 3986 "unreserved" only. `.urlPathAllowed` looked like the obvious

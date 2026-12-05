@@ -354,6 +354,14 @@
             "SlackwaterWatch/compile-sources",
           ],
         }, {
+          "path": "MoonGlyph.swift",
+          "target-membership": [
+            "Slackwater/compile-sources",
+            "SlackwaterWidgets/compile-sources",
+            "SlackwaterWatch/compile-sources",
+            "SlackwaterWatchWidgets/compile-sources",
+          ],
+        }, {
           "path": "MoonMarks.swift",
           "target-membership": [
             "Slackwater/compile-sources",
@@ -990,6 +998,10 @@
       ],
       "package-product-members": [
         {
+          "package": "almanac",
+          "product-name": "Almanac",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
           "package": "slackwater",
           "product-name": "SlackwaterKit",
           "build-phase": { "build-phase": "frameworks" },
