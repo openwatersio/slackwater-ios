@@ -801,7 +801,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.watch == 'true'
     runs-on: xcode-27
-    timeout-minutes: 68
+    timeout-minutes: 76
     concurrency:
       group: ci-watch-${{ github.event_name == 'push' && github.run_id || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -850,7 +850,6 @@ jobs:
               statuses=("${PIPESTATUS[@]}")
               [[ ${statuses[0]} == 65 && ${statuses[1]} == 0 ]] || exit 1
               scripts/test-failures.sh build/watch.xcresult | tee -a "$GITHUB_STEP_SUMMARY"
-              [[ $GITHUB_EVENT_NAME == pull_request ]] || exit 65
               python3 scripts/watch-retry.py --check
               echo 'failed=true' >> "$GITHUB_OUTPUT"
               exit 0
@@ -860,9 +859,10 @@ jobs:
                                       and .totalTestCount == .passedTests + .skippedTests)
                        | "Watch UI tests — \(.passedTests) passed, \(.failedTests) failed, \(.skippedTests) skipped."' \
             >> "$GITHUB_STEP_SUMMARY" || { echo "::error::Watch bundle does not report a passing run"; exit 1; }
-      - name: Retry watch methods after an XCTest service failure
-        if: github.event_name == 'pull_request' && steps.tests.outputs.failed == 'true'
-        timeout-minutes: 12
+      - name: Retry watch tests after an XCTest service failure
+        if: steps.tests.outputs.failed == 'true'
+        # Main replays the full suite after enumerating the tests.
+        timeout-minutes: 20
         run: |
           set -o pipefail
           python3 scripts/watch-retry.py "$WATCH_UDID" 2>&1 | tee build/watch-retry.log

@@ -38,6 +38,7 @@ GOOD = (A, "Passed", [])
 SKIP = (C, "Skipped", [])
 
 
+@patch.dict(watch.os.environ, GITHUB_EVENT_NAME="pull_request")
 class WatchRetryTest(unittest.TestCase):
     def run_recovery(self, original, expected, rerun, retry_status=0):
         self.reruns = []
@@ -71,6 +72,34 @@ class WatchRetryTest(unittest.TestCase):
                                        "-only-testing:SlackwaterWatchUITests/WatchUITests/testC"]])
         for name in (B, C):
             self.assertIn(f"`{watch.TARGET}/{name}` — Passed", self.summary)
+
+    @patch.dict(watch.os.environ, GITHUB_EVENT_NAME="push")
+    def test_push_retries_only_termination_failures(self):
+        with self.assertRaises(ValueError):
+            self.run_recovery([GOOD, (B, "Failed", [STOP, LAUNCH])], [A, B], [])
+        self.assertEqual(self.reruns, [])
+        original = [GOOD, (B, "Failed", [STOP]), SKIP]
+        self.run_recovery(original, [A, B, C], [GOOD, (B, "Passed", []), SKIP])
+        self.assertEqual(self.reruns, [["-only-testing:SlackwaterWatchUITests"]])
+        for rerun, test, outcome in (
+            ([GOOD, (B, "Passed", [])], C, "No recorded result"),
+            ([GOOD, (B, "Skipped", []), SKIP], B, "Skipped"),
+            ([(A, "Skipped", []), (B, "Passed", []), SKIP], A, "Skipped"),
+        ):
+            with self.subTest(rerun=rerun):
+                with self.assertRaises(ValueError):
+                    self.run_recovery(original, [A, B, C], rerun)
+                self.assertIn(f"`{watch.TARGET}/{test}` — {outcome}", self.summary)
+        with self.assertRaises(watch.subprocess.CalledProcessError):
+            self.run_recovery(original, [A, B, C], [(A, "Failed", ["Assertion failed"]), (B, "Passed", []), SKIP],
+                              retry_status=65)
+        self.assertIn(f"`{watch.TARGET}/{A}` — Failed", self.summary)
+
+    @patch.dict(watch.os.environ, GITHUB_EVENT_NAME="workflow_dispatch")
+    def test_launch_timeout_requires_pull_request_event(self):
+        with self.assertRaises(ValueError):
+            self.run_recovery([GOOD, (B, "Failed", [LAUNCH])], [A, B], [])
+        self.assertEqual(self.reruns, [])
 
     def test_failed_retry_reports_each_attempted_method(self):
         initial = [GOOD, (B, "Failed", [LAUNCH]), (C, "Failed", [STOP])]
