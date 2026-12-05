@@ -456,6 +456,7 @@ private struct PlanetMarks: View {
     let moonPoint: CGPoint?
     let sunPoint: CGPoint?
     let chrome: [CGRect]
+    let showsLabels: Bool
 
     private var displayedMarks: [SkyPlanetMark] {
         marks.compactMap { mark in
@@ -477,6 +478,12 @@ private struct PlanetMarks: View {
     var body: some View {
         let marks = displayedMarks
         Canvas { context, _ in
+            for mark in marks {
+                let ink = Color.white.opacity(mark.opacity)
+                context.fill(Path(ellipseIn: disc(at: mark.point, radius: mark.radius)), with: .color(ink))
+            }
+            guard showsLabels else { return }
+
             let bounds = CGRect(x: 0, y: 0, width: skySize.width,
                                 height: max(0, skySize.height - skyHorizonOverlap)).insetBy(dx: 4, dy: 4)
             var occupied = marks.map { disc(at: $0.point, radius: $0.radius + 2) }
@@ -486,9 +493,6 @@ private struct PlanetMarks: View {
 
             for mark in marks {
                 let point = mark.point
-                let ink = Color.white.opacity(mark.opacity)
-                context.fill(Path(ellipseIn: disc(at: point, radius: mark.radius)), with: .color(ink))
-
                 var label = context.resolve(Text(mark.planet.name).font(.caption2.weight(.semibold)))
                 label.shading = .color(.white)
                 let size = label.measure(in: skySize)
@@ -536,6 +540,7 @@ struct SkyBackdrop: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 #if os(iOS)
     @Environment(\.skyChromeBounds) private var skyChromeBounds
+    @Environment(\.stripIsSettled) private var stripIsSettled
 #endif
     /// Settings' sky bodies switch. Off leaves the gradient alone:
     /// the sky still says day or night, without a second axis over the plot.
@@ -645,7 +650,8 @@ struct SkyBackdrop: View {
                     let origin = proxy.frame(in: .global).origin
                     PlanetMarks(marks: sky.planetMarks(size: size, moonPoint: moonPoint),
                                 skySize: size, moonPoint: moonPoint, sunPoint: sunPoint,
-                                chrome: skyChromeBounds.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) })
+                                chrome: skyChromeBounds.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) },
+                                showsLabels: stripIsSettled)
                 }
             }
 #endif

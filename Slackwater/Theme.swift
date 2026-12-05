@@ -62,8 +62,10 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
     /// Nil hides the row: an online gate with nothing stored has nothing to print.
     var printable: PrintableConfig? = nil
     @State private var topHeight: CGFloat = 0
+    @State private var settledScrubTime: Date?
 #if os(iOS)
     @State private var skyChromeBounds: [CGRect] = []
+    @State private var detailIsScrolling = false
 #endif
     /// The tour's glide has settled, which swaps the stars copy from the
     /// instruction to the payoff.
@@ -97,6 +99,8 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
     /// Below the schedule card; each element gets the standard 14pt top gap.
     @ViewBuilder var bottom: () -> Bottom
 
+    private var scrubIsSettled: Bool { settledScrubTime == scrubTime }
+
     var body: some View {
         // GeometryReader sits inside the safe area (only the ScrollView below
         // ignores it), so the proxy reads the real top inset for DetailHeader —
@@ -111,6 +115,7 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
                         topBackdrop
 #if os(iOS)
                             .environment(\.skyChromeBounds, skyChromeBounds)
+                            .environment(\.stripIsSettled, scrubIsSettled && !detailIsScrolling)
 #endif
                             .frame(maxWidth: .infinity)
                             .frame(height: topHeight + TimelineGeo(data: timeline).bodyBottom)
@@ -187,6 +192,9 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
             }
             .ignoresSafeArea(edges: [.top, .horizontal])
             .onScrollPhaseChange { _, phase in
+#if os(iOS)
+                if phase != .tracking { detailIsScrolling = phase != .idle }
+#endif
                 if phase == .tracking || phase == .interacting { restoreSchedule = false }
             }
             .onChange(of: timeline == nil) { _, empty in
@@ -214,10 +222,16 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
             .environment(\.stripFoldPage, anchor == .distantPast ? nil
                 : FoldHandoff.Page(anchor: anchor, showingSchedule: showingSchedule || restoreSchedule))
             .environment(\.stripMoveRequests, moveRequests)
+            .environment(\.stripIsSettled, scrubIsSettled)
             .environment(\.stripPressed, stripPressed)
             .environment(\.stripIsPressed, pressedMoment != nil && timeline?.isAtFogEnd(scrubTime) != true)
             .environment(\.stripAlertAction, stripAlertAction)
             .environment(\.stripAlertMoments, alertMoments)
+            .task(id: scrubTime) { [time = scrubTime] in
+                settledScrubTime = nil
+                guard (try? await Task.sleep(for: Timeline.rest)) != nil else { return }
+                settledScrubTime = time
+            }
             .onChange(of: alertRules.rules) { _, _ in refreshAlertMoments() }
             .onChange(of: slackWindowSpeedKn) { _, _ in refreshAlertMoments() }
             // A scrub, fling, return-to-now or shared link after a press drops the line back to
@@ -568,6 +582,8 @@ private struct OpenWeekPickerKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
+    @Entry var stripIsSettled = true
+
     var openWeekPicker: @MainActor () -> Void {
         get { self[OpenWeekPickerKey.self] }
         set { self[OpenWeekPickerKey.self] = newValue }

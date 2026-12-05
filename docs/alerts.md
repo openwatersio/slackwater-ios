@@ -464,11 +464,7 @@ What a press resolves to, from where it landed:
 | Anywhere else in the plot or time row | that instant, and what the curve reads there |
 | The day row | nothing — that row belongs to the week picker's tap |
 
-An arbitrary instant on a tide curve is a height, so it becomes `.tideCrossing` at the displayed
-height with `rising` from the curve's direction — the same either/or `tideAlertOffer` and
-`currentAlertOffer` already compute, now fed a press time instead of the centerline. Because a
-press only lands on a strip that is already still, none of the row's rest-state gating survives:
-`Timeline.rest` stays for the strip's own chrome and nothing else consults it.
+At an arbitrary instant on the tide curve, a press offers a `.tideCrossing` at the displayed height with `rising` from the curve's direction. The alert line reacts as soon as the strip recognizes the press.
 
 ### 7.2 The alert sheet
 

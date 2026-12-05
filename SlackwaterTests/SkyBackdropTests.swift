@@ -35,6 +35,35 @@ final class SkyBackdropTests: XCTestCase {
         XCTAssertLessThan(venus.point.x, moon.x - moonGlyphSize / 2)
     }
 
+    @MainActor
+    func testVenusKeepsItsDotWhileItsNameWaitsForTheStripToSettle() throws {
+        let time = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-04T15:30:00Z"))
+        let sky = SkyState(time: time, latitude: 48.545, longitude: -123.013)
+        let size = CGSize(width: 390, height: 320)
+        let moon = try XCTUnwrap(sky.paintedMoonPoint(size: size, sunPoint: nil))
+        let venus = try XCTUnwrap(sky.planetMarks(size: size, moonPoint: moon).first { $0.id == .venus })
+
+        func render(settled: Bool, bodies: Bool = true) throws -> UIImage {
+            let renderer = ImageRenderer(content: SkyBackdrop(sky: sky, plotDepth: skyHorizonOverlap, bodies: bodies)
+                .environment(\.stripIsSettled, settled)
+                .frame(width: size.width, height: size.height))
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.uiImage)
+        }
+
+        let moving = try render(settled: false)
+        let resting = try render(settled: true)
+        let empty = try render(settled: false, bodies: false)
+        let dot = CGRect(x: venus.point.x - 2, y: venus.point.y - 2, width: 4, height: 4)
+        func cropDot(_ image: UIImage) throws -> UIImage {
+            UIImage(cgImage: try XCTUnwrap(image.cgImage?.cropping(to: dot)))
+        }
+
+        XCTAssertGreaterThan(differingFraction(try cropDot(moving), try cropDot(empty)), 0.4)
+        XCTAssertEqual(differingFraction(try cropDot(moving), try cropDot(resting)), 0)
+        XCTAssertGreaterThan(differingFraction(moving, resting), 0.0001, "Venus should gain a name at rest")
+    }
+
     func testCloseJupiterFollowsTheDrawnMoonAboveItsLimb() throws {
         let time = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-27T15:00:00Z"))
         let sky = SkyState(time: time, latitude: 48.4237, longitude: -123.3656)
