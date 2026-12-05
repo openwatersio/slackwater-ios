@@ -23,6 +23,7 @@ struct StationProvider: AppIntentTimelineProvider {
         let (id, prefix) = WidgetStationLoader.configured(intent.station?.id)
         let source: (Date) -> WidgetRecord? = accessory && !purchased && !freeDayRunning(freeDay, at: .now)
             ? { _ in nil } : WidgetStationLoader.recordSource(id: id)
+        let showsBodies = family == .systemMedium && showsSkyBodies()
         return { date in
             let premium = premiumActive(purchased: purchased, freeDay: freeDay, at: date)
             // An entry past the free day's end is the locked view: no station data.
@@ -33,8 +34,9 @@ struct StationProvider: AppIntentTimelineProvider {
             let card = accessory ? nil : record.map { WidgetCard.build($0, now: date, stationNamePrefix: prefix) }
             let graph = accessory && family != .accessoryInline
                 ? record.map { $0.accessoryGraph(at: date) } : nil
+            let sky = accessory ? nil : record.flatMap { HomeWidgetSky.build($0, at: date, showsBodies: showsBodies) }
             return SlackwaterEntry(date: date, snapshot: snapshot, card: card,
-                                   premium: premium, stationID: id, accessoryGraph: graph)
+                                   premium: premium, stationID: id, accessoryGraph: graph, sky: sky)
         }
     }
     func placeholder(in context: Context) -> SlackwaterEntry {

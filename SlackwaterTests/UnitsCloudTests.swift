@@ -62,7 +62,7 @@ import XCTest
             XCTAssertEqual(cloud.values[AppGroup.skyBodiesKey] as? Bool, false, "the switch follows the person to other devices")
             sync.set("off", forKey: AppGroup.skyBodiesKey)
             XCTAssertEqual(defaults.object(forKey: AppGroup.skyBodiesKey) as? Bool, false, "only a Bool is a sky switch")
-            XCTAssertEqual(reloads, 0, "no widget draws the sky, so the flip reloads none")
+            XCTAssertEqual(reloads, 1, "the medium widget rebuilds its sky symbols after a local change")
         }
     }
 
@@ -71,7 +71,7 @@ import XCTest
         let sync = sync()
         withExtendedLifetime(sync) {
             XCTAssertFalse(showsSkyBodies(defaults: defaults))
-            XCTAssertEqual(reloads, 0, "no widget draws the sky, so the flip reloads none")
+            XCTAssertEqual(reloads, 1, "the medium widget rebuilds its sky symbols after a synced change")
         }
     }
 

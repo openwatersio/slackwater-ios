@@ -22,6 +22,54 @@ extension Color {
     }
 }
 
+struct SkyPaint: Equatable {
+    let top: UInt32
+    let bottom: UInt32
+}
+
+private let skyPaintAnchors: [(altitude: Double, top: UInt32, bottom: UInt32)] = [
+    (10, 0x2F7FD4, 0xBDE3FB),
+    (0, 0x2B4A7A, 0xF8A15F),
+    (-6, 0x17264A, 0x8D4A63),
+    (-12, 0x0B1430, 0x2A2A52),
+    (-18, 0x04060F, 0x0B1023),
+]
+
+func skyPaint(sunAltitude: Double) -> SkyPaint {
+    let first = skyPaintAnchors[0]
+    if sunAltitude >= first.altitude { return SkyPaint(top: first.top, bottom: first.bottom) }
+    for (high, low) in zip(skyPaintAnchors, skyPaintAnchors.dropFirst())
+        where sunAltitude > low.altitude {
+        let t = (high.altitude - sunAltitude) / (high.altitude - low.altitude)
+        return SkyPaint(top: mixedHex(high.top, low.top, t),
+                        bottom: mixedHex(high.bottom, low.bottom, t))
+    }
+    let last = skyPaintAnchors.last!
+    return SkyPaint(top: last.top, bottom: last.bottom)
+}
+
+func skyOpacity(sunAltitude: Double) -> Double {
+    1 - max(0, min(1, (sunAltitude + 6) / 6)) * 0.45
+}
+
+func mixedHex(_ a: UInt32, _ b: UInt32, _ t: Double) -> UInt32 {
+    func channel(_ shift: UInt32) -> UInt32 {
+        let x = Double((a >> shift) & 0xFF)
+        let y = Double((b >> shift) & 0xFF)
+        return UInt32((x + (y - x) * t).rounded())
+    }
+    return channel(16) << 16 | channel(8) << 8 | channel(0)
+}
+
+extension SkyPaint {
+    func gradient(horizon: Double = 1) -> LinearGradient {
+        LinearGradient(stops: [.init(color: Color(hex: top), location: 0),
+                               .init(color: Color(hex: bottom), location: horizon),
+                               .init(color: Color(hex: bottom), location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+    }
+}
+
 enum SN {
     static let navyDeep = Color(hex: 0x00183C)
     static let canvasHex: UInt32 = 0x05122A  // duplicated in LaunchBackground.colorset — the launch screen renders before code

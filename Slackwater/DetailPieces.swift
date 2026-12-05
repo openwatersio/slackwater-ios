@@ -7,32 +7,6 @@ import SwiftUI
 
 // MARK: - Detail-view shared pieces (tide + current)
 
-struct SkyPaint: Equatable {
-    let top: UInt32
-    let bottom: UInt32
-}
-
-private let skyPaintAnchors: [(altitude: Double, top: UInt32, bottom: UInt32)] = [
-    (10, 0x2F7FD4, 0xBDE3FB),
-    (0, 0x2B4A7A, 0xF8A15F),
-    (-6, 0x17264A, 0x8D4A63),
-    (-12, 0x0B1430, 0x2A2A52),
-    (-18, 0x04060F, 0x0B1023),
-]
-
-func skyPaint(sunAltitude: Double) -> SkyPaint {
-    let first = skyPaintAnchors[0]
-    if sunAltitude >= first.altitude { return SkyPaint(top: first.top, bottom: first.bottom) }
-    for (high, low) in zip(skyPaintAnchors, skyPaintAnchors.dropFirst())
-        where sunAltitude > low.altitude {
-        let t = (high.altitude - sunAltitude) / (high.altitude - low.altitude)
-        return SkyPaint(top: mixedHex(high.top, low.top, t),
-                        bottom: mixedHex(high.bottom, low.bottom, t))
-    }
-    let last = skyPaintAnchors.last!
-    return SkyPaint(top: last.top, bottom: last.bottom)
-}
-
 // The muted daylight paint never gets bright enough for navy at the lead's position.
 func skyUsesDarkInk(sunAltitude _: Double) -> Bool { false }
 
@@ -82,19 +56,6 @@ func starTwinkle(index: Int, seconds: TimeInterval, reduceMotion: Bool) -> Doubl
     guard !reduceMotion else { return 1 }
     return 0.86 + 0.14 * sin(seconds * (0.55 + Double(index % 5) * 0.08) + Double(index) * 1.7)
 }
-func skyOpacity(sunAltitude: Double) -> Double {
-    1 - max(0, min(1, (sunAltitude + 6) / 6)) * 0.45
-}
-
-func mixedHex(_ a: UInt32, _ b: UInt32, _ t: Double) -> UInt32 {
-    func channel(_ shift: UInt32) -> UInt32 {
-        let x = Double((a >> shift) & 0xFF)
-        let y = Double((b >> shift) & 0xFF)
-        return UInt32((x + (y - x) * t).rounded())
-    }
-    return channel(16) << 16 | channel(8) << 8 | channel(0)
-}
-
 /// The horizon crossings of the nearest complete rise-to-set arc.
 struct HorizonSpan: Equatable {
     let riseAz: Double
@@ -562,10 +523,7 @@ struct SkyBackdrop: View {
             } : nil
             let moonPoint = showsBodies ? sky.paintedMoonPoint(size: size, sunPoint: sunPoint) : nil
             ZStack {
-                LinearGradient(stops: [.init(color: Color(hex: paint.top), location: 0),
-                                       .init(color: Color(hex: paint.bottom), location: horizonStop),
-                                       .init(color: Color(hex: paint.bottom), location: 1)],
-                               startPoint: .top, endPoint: .bottom)
+                paint.gradient(horizon: horizonStop)
                     .opacity(sky.opacity)
                 if showsBodies, sky.sun != nil {
                     let opacity = starOpacity(sunAltitude: sky.litAltitude)
@@ -669,19 +627,6 @@ func countdown(from: Date, to target: Date) -> String {
         : String(localized: "\(minutes / 60)h \(minutes % 60)m", comment: "Compact countdown in hours and minutes; 'h' and 'm' are invariant notation.")
 }
 
-/// The lit region of a disc of radius `r`, lit from +x. The terminator is
-/// the ellipse the lit hemisphere's edge projects to, with half-width
-/// r·cos(phase angle): the near half-disc plus that ellipse when gibbous,
-/// minus it when crescent. Almanac's `fraction` is (1 + cos i) / 2, so the
-/// cosine is 2·fraction − 1 and no angle is needed.
-func moonLitPath(fraction: Double, radius r: CGFloat) -> Path {
-    let c = CGFloat(2 * fraction - 1)
-    let disc = Path(ellipseIn: CGRect(x: -r, y: -r, width: 2 * r, height: 2 * r))
-    let near = disc.intersection(Path(CGRect(x: 0, y: -r, width: r, height: 2 * r)))
-    let terminator = Path(ellipseIn: CGRect(x: -r * abs(c), y: -r, width: 2 * r * abs(c), height: 2 * r))
-    return c >= 0 ? near.union(terminator) : near.subtracting(terminator)
-}
-
 /// The rotation, in radians, that turns a `MoonGlyph(waxing: true)`, lit from
 /// +x, so its bright limb points the way the Moon's does from here at `time`.
 /// Almanac's bright limb less the parallactic angle is the limb's angle from
@@ -693,21 +638,6 @@ func moonTilt(at time: Date, observer: Observer) -> Double? {
     guard let o = try? moonOrientation(at: time, observer: observer) else { return nil }
     let fromZenith = (o.brightLimbAngleDeg - o.parallacticAngleDeg) * .pi / 180
     return -.pi / 2 - fromZenith
-}
-
-/// The umbral shadow's offset for a disc of radius `r`: tangent at zero
-/// coverage (2r), concentric once the moon is covered. `coverage` is a
-/// fraction of the moon's DIAMETER — what Almanac's `magUmbral` means — and
-/// runs above 1 for a total eclipse, where the disc is clamped: there is
-/// nowhere further to slide.
-///
-/// The shadow is an equal-radius disc sliding across, which is the same shape
-/// the phase used before #306 replaced it with a real terminator
-/// (`moonLitPath`). It stays a disc deliberately: Earth's umbra at the moon's
-/// distance really is a circle roughly 2.6 times the moon's diameter, so a
-/// straight-edged terminator would be the wrong curve here.
-func moonUmbraShift(coverage: Double, radius: CGFloat) -> CGFloat {
-    (1 - CGFloat(min(max(coverage, 0), 1))) * 2 * radius
 }
 
 /// Phase → name, the prototype's moonName buckets (age thresholds 1.7 d for
@@ -839,55 +769,6 @@ func moonTideLabel(phase: Double, at: Date, perigee: Date?, apogee: Date?) -> St
     case .spring: String(localized: "Spring tide", comment: "Astronomical tidal-range tendency around a new or full moon.")
     case .neap: String(localized: "Neap tide", comment: "Astronomical tidal-range tendency around a quarter moon.")
     case nil: nil
-    }
-}
-
-/// Observer orientation overrides the upright waxing/waning convention used by phase symbols.
-struct MoonGlyph: View {
-    let fraction: Double
-    let waxing: Bool
-    var size: CGFloat = 20
-    /// Fraction of the moon's diameter inside the umbra — `WindowEclipse.shadow(at:)`.
-    /// Zero draws exactly what this glyph has always drawn.
-    var umbra: Double = 0
-    /// Penumbral shading, 0…1 — `WindowEclipse.wash(at:)`. The whole disc
-    /// warms and dims, which for a penumbral eclipse is the ONLY mark there
-    /// is: it has no umbral contact, so `umbra` stays 0 throughout.
-    var wash: Double = 0
-    /// Observer tilt is cancelled here so Earth's eclipse shadow stays screen-stable.
-    var shadowTilt: Angle = .zero
-    var orientation: Double? = nil
-
-    var body: some View {
-        let r = size / 2 - 1
-        ZStack {
-            Circle().fill(SN.moonLimb.opacity(0.18))
-            moonLitPath(fraction: fraction, radius: r).offsetBy(dx: r, dy: r)
-                .fill(SN.foam)
-                .scaleEffect(x: orientation != nil || waxing ? 1 : -1)
-            if wash > 0 || umbra > 0 {
-                // The eclipse sits OVER the lit region, not inside it: the
-                // penumbra dims whatever the phase left lit, and the umbra is a
-                // deeper shadow inside the penumbra rather than a separate
-                // event. Clipped to the disc, so neither escapes the moon.
-                ZStack {
-                    if wash > 0 {
-                        Circle().fill(SN.umbra.opacity(0.42 * min(max(wash, 0), 1)))
-                    }
-                    if umbra > 0 {
-                        Circle().fill(SN.umbra)
-                            .offset(x: moonUmbraShift(coverage: umbra, radius: r))
-                    }
-                }
-                .rotationEffect(shadowTilt - .radians(orientation ?? 0))
-                .clipShape(Circle())
-            }
-        }
-        .frame(width: 2 * r, height: 2 * r)
-        .overlay(Circle().strokeBorder(Color.white.opacity(0.25), lineWidth: 0.75))
-        .frame(width: size, height: size)
-        .rotationEffect(.radians(orientation ?? 0))
-        .accessibilityHidden(true)
     }
 }
 

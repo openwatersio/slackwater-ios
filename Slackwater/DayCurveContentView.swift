@@ -6,10 +6,28 @@ import SwiftUI
 /// same reading, same curve. No chrome — the widget's container clips.
 struct DayCurveContentView: View {
     let card: WidgetCard
+    var sky: HomeWidgetSky? = nil
     var body: some View {
         StationCard(name: card.name, region: card.region, graph: card.graph, chrome: false, minHeight: 0,
                     locationMark: card.locationMark) {
-            ConditionsItem(reading: card.reading)
+            HStack(spacing: 8) {
+                if let sky, sky.showsSun || sky.moon != nil {
+                    HStack(spacing: 4) {
+                        if sky.showsSun {
+                            Circle().fill(SN.sun).frame(width: 12, height: 12)
+                                .shadow(color: SN.sun.opacity(0.55), radius: 5)
+                        }
+                        if let moon = sky.moon {
+                            MoonGlyph(fraction: moon.fraction, waxing: moon.waxing, size: 16)
+                        }
+                    }
+                    .fixedSize()
+                    .accessibilityHidden(true)
+                }
+                VStack(alignment: .trailing, spacing: 2) {
+                    ConditionsItem(reading: card.reading)
+                }
+            }
             if let next = card.nextSlack {
                 Text("Slack · \(cardTime(next.time, next.tz))")
                     .font(.caption.monospacedDigit())
