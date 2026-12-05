@@ -933,9 +933,9 @@ struct TimelineScrubStrip: View {
     @Environment(\.stripIsPressed) private var pressed
     @Environment(\.stripAlertAction) private var stripAlertAction
     @Environment(\.stripMoveRequests) private var hostMoves
+    @Environment(\.stripIsSettled) private var settled
     @AppStorage(AppGroup.skyBodiesKey, store: AppGroup.defaults) private var showsSkyBodies = true
     @State private var jumpToken = 0
-    @State private var settled = false
     @State private var commentaryFrame: CGRect?
     @State private var nowFrame: CGRect?
 
@@ -1025,13 +1025,6 @@ struct TimelineScrubStrip: View {
         .opacity(settled ? 1 : 0)
         .allowsHitTesting(settled)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: settled)
-        .task(id: scrubTime) {
-            // Rest = no scrub change for this long. A cancelled sleep is a
-            // scrub still in motion, not a rest.
-            settled = false
-            guard (try? await Task.sleep(for: Timeline.rest)) != nil else { return }
-            settled = true
-        }
         // The pills' 44-point semantic rows are centred on the 30-point
         // capsules the geometry places at `chromeY`.
         .padding(.top, geo.chromeY - capsuleInset)
