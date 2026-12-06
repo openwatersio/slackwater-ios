@@ -116,7 +116,10 @@ struct CornerView: View {
 struct RectangularView: View {
     let entry: SlackwaterEntry
     private var favorite: Bool {
-        entry.stationID.map { (AppGroup.defaults.stringArray(forKey: AppGroup.favoritesKey) ?? []).contains($0) } ?? false
+        guard let id = entry.stationID else { return false }
+        let canonicalID = StationSuccessors.resolve(id)
+        let ids = AppGroup.defaults.stringArray(forKey: AppGroup.favoritesKey) ?? []
+        return ids.contains { StationSuccessors.resolve($0) == canonicalID }
     }
     var body: some View {
         if !entry.premium { LockedComplication() }

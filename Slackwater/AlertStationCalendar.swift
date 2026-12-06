@@ -19,7 +19,7 @@ enum CurrentCalendarInvalidations {
     private static let deferredKey = "slackwater.deferredCurrentCalendarInvalidations"
 
     static func pending(in defaults: UserDefaults = AppGroup.defaults) -> Set<String> {
-        Set(defaults.stringArray(forKey: key) ?? [])
+        Set((defaults.stringArray(forKey: key) ?? []).map(canonicalID))
     }
 
     static func reset(in defaults: UserDefaults = AppGroup.defaults) {
@@ -28,11 +28,14 @@ enum CurrentCalendarInvalidations {
     }
 
     static func deferred(in defaults: UserDefaults = AppGroup.defaults) -> [String: [String]] {
-        defaults.dictionary(forKey: deferredKey) as? [String: [String]] ?? [:]
+        let saved = defaults.dictionary(forKey: deferredKey) as? [String: [String]] ?? [:]
+        return Dictionary(grouping: saved) { canonicalID($0.key) }
+            .mapValues { Set($0.flatMap(\.value)).sorted() }
     }
 
     static func recordDeferred(stationID: String, calendarIDs: Set<String>, in defaults: UserDefaults = AppGroup.defaults) {
         guard !calendarIDs.isEmpty else { return }
+        let stationID = canonicalID(stationID)
         var entries = deferred(in: defaults)
         entries[stationID] = Array(Set(entries[stationID] ?? []).union(calendarIDs)).sorted()
         defaults.set(entries, forKey: deferredKey)
@@ -49,6 +52,7 @@ enum CurrentCalendarInvalidations {
     }
 
     static func forget(stationID: String, in defaults: UserDefaults = AppGroup.defaults) {
+        let stationID = canonicalID(stationID)
         var entries = deferred(in: defaults)
         entries.removeValue(forKey: stationID)
         defaults.set(entries, forKey: deferredKey)
@@ -57,8 +61,10 @@ enum CurrentCalendarInvalidations {
 
     static func record(_ ids: Set<String>, in defaults: UserDefaults = AppGroup.defaults) {
         guard !ids.isEmpty else { return }
-        defaults.set(pending(in: defaults).union(ids).sorted(), forKey: key)
+        defaults.set(pending(in: defaults).union(ids.map(canonicalID)).sorted(), forKey: key)
     }
+
+    private static func canonicalID(_ id: String) -> String { ChsModelStore.rekeys[id] ?? id }
 
     @MainActor static func retry(in defaults: UserDefaults = AppGroup.defaults,
                                  clear: (String) -> Bool) {
@@ -264,14 +270,18 @@ func calendarSubscriptionReady(calendarID: String?, noEvents: Bool) -> Bool {
     func subscribe(_ stationID: String, notify: Bool = true, freeDay: Bool = false) {
         guard !subscriptions.contains(where: { $0.stationID == stationID }) else { return }
         var preserved = defaults.dictionary(forKey: Self.preservedIDsKey) as? [String: [String: String]] ?? [:]
-        let saved = preserved.removeValue(forKey: stationID) ?? [:]
+        var saved = preserved.removeValue(forKey: stationID) ?? [:]
+        let legacyID = ChsModelStore.legacyIDs[stationID]
+        if let legacyID, let old = preserved.removeValue(forKey: legacyID) {
+            saved.merge(old) { current, previous in current.isEmpty ? previous : current }
+        }
         defaults.set(preserved, forKey: Self.preservedIDsKey)
         if let window = saved["window"], !window.isEmpty, windowIDs[stationID] == nil {
             windowIDs[stationID] = window
             defaults.set(windowIDs, forKey: Self.windowIDsKey)
         }
-        let prefix = "orphaned-window:removed:" + stationID + ":"
-        let pending = windowIDs.filter { $0.key == prefix + $0.value }
+        let prefixes = [stationID, legacyID].compactMap { $0 }.map { "orphaned-window:removed:" + $0 + ":" }
+        let pending = windowIDs.filter { entry in prefixes.contains { entry.key == $0 + entry.value } }
         let activeWindow = windowIDs[stationID]
         let legacy = pending.values.sorted().first { $0 != activeWindow } ?? saved["legacy"] ?? ""
         for (key, id) in pending where id == legacy || id == activeWindow { windowIDs.removeValue(forKey: key) }

@@ -69,13 +69,30 @@ final class CalendarInvalidationTests: XCTestCase {
         XCTAssertEqual(calendarInvalidationRemovals(events, stationID: canonicalID, now: now), [0, 1, 2])
     }
 
+    @MainActor func testPendingCleanupFollowsAnExactCHSStationRename() {
+        let d = defaults()
+        let old = "chs-dodd-narrows", current = StationSuccessors.resolve("chs-dodd-narrows")
+        d.set([old, current], forKey: "slackwater.invalidatedCurrentCalendars")
+        var deferred = [old: ["legacy-calendar"]]
+        deferred[current, default: []].append("current-calendar")
+        d.set(deferred, forKey: "slackwater.deferredCurrentCalendarInvalidations")
+
+        XCTAssertEqual(CurrentCalendarInvalidations.pending(in: d), [current])
+        XCTAssertEqual(CurrentCalendarInvalidations.deferred(in: d)[current], ["current-calendar", "legacy-calendar"])
+        CurrentCalendarInvalidations.retry(in: d) { $0 == current }
+        XCTAssertTrue(CurrentCalendarInvalidations.pending(in: d).isEmpty)
+        CurrentCalendarInvalidations.forget(stationID: current, in: d)
+        XCTAssertTrue(CurrentCalendarInvalidations.deferred(in: d).isEmpty)
+    }
+
     @MainActor func testInvalidationSurvivesFailedClearsAndAcknowledgesOnlySuccess() {
         let d = defaults()
-        CurrentCalendarInvalidations.record(["chs-dodd-narrows", "chs-active-pass"], in: d)
+        let dodd = StationSuccessors.resolve("chs-dodd-narrows"), active = StationSuccessors.resolve("chs-active-pass")
+        CurrentCalendarInvalidations.record([dodd, active], in: d)
         CurrentCalendarInvalidations.retry(in: d) { _ in false }
-        XCTAssertEqual(CurrentCalendarInvalidations.pending(in: d), ["chs-dodd-narrows", "chs-active-pass"])
-        CurrentCalendarInvalidations.retry(in: d) { $0 == "chs-dodd-narrows" }
-        XCTAssertEqual(CurrentCalendarInvalidations.pending(in: d), ["chs-active-pass"])
+        XCTAssertEqual(CurrentCalendarInvalidations.pending(in: d), [dodd, active])
+        CurrentCalendarInvalidations.retry(in: d) { $0 == dodd }
+        XCTAssertEqual(CurrentCalendarInvalidations.pending(in: d), [active])
         CurrentCalendarInvalidations.retry(in: d) { _ in true }
         XCTAssertTrue(CurrentCalendarInvalidations.pending(in: d).isEmpty)
     }

@@ -294,7 +294,7 @@ extension ChsModelStore {
                   let data = try? Data(contentsOf: directory.appendingPathComponent(name)),
                   let model = try? JSONDecoder().decode(ChsModel.self, from: data),
                   gate.usableModel(model) != nil else { return nil }
-            return stem
+            return id + "-current"
         })
     }
 }

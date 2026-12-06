@@ -73,6 +73,24 @@ final class StationCalendarTests: XCTestCase {
         XCTAssertTrue(restored.orphanedWindowCalendars.isEmpty)
     }
 
+    @MainActor func testResubscribingAfterAnExactCHSRenameRestoresPreservedCalendars() {
+        let d = defaults(), old = "chs-dodd-narrows"
+        let id = StationSuccessors.resolve(old)
+        d.set([old: ["legacy": "legacy", "window": "window"]], forKey: "slackwater.preservedCalendarIDs")
+        let store = StationCalendarStore(defaults: d)
+        store.subscribe(id)
+        XCTAssertEqual(Set(store.calendarIDsForRemoval(id)), ["legacy", "window"])
+    }
+
+    @MainActor func testResubscribingAfterAnExactCHSRenameAdoptsPendingCalendar() {
+        let old = "chs-dodd-narrows", id = StationSuccessors.resolve("chs-dodd-narrows")
+        let store = StationCalendarStore(defaults: defaults())
+        store.rememberOrphanCalendar("legacy", for: old)
+        store.subscribe(id)
+        XCTAssertEqual(store.calendarIDsForRemoval(id), ["legacy"])
+        XCTAssertTrue(store.orphanedWindowCalendars.isEmpty)
+    }
+
     @MainActor func testCorruptSubscriptionDataDoesNotOrphanCalendars() {
         let defaults = defaults()
         defaults.set(Data("invalid".utf8), forKey: AppGroup.stationCalendarsKey)
