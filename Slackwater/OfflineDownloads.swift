@@ -205,7 +205,7 @@ struct OnlineDownloadStatus: View {
         .multilineTextAlignment(.trailing)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("download-status-\(gate.id)")
+        .accessibilityIdentifier("download-status-\(gate.legacyID ?? gate.id)")
     }
 }
 
@@ -287,7 +287,7 @@ struct OnlineDownloadAction: View {
                         }
                         .accessibilityAddTraits(.isButton)
                         .accessibilityAction { update() }
-                        .accessibilityIdentifier("download-update-\(gate.id)")
+                        .accessibilityIdentifier("download-update-\(gate.legacyID ?? gate.id)")
                 }
             }
         }
