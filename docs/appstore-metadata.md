@@ -123,6 +123,7 @@ In the Spanish keywords, `alta` and `baja` pair with `marea` for the everyday "m
 - **Tracking (ATT): No.**
 - **Network requests the app makes**, none carrying identity beyond IP:
   - `api-iwls.dfo-mpo.gc.ca` — Canadian station predictions, from the phone and the watch, fetched once per station for on-device fitting (a month at a time for the online-only passes), under DFO's own terms.
+  - `api.openwaters.io` — live tide-gauge readings from Open Waters' water levels service (Stillwell), on the phone only, for a Premium reader with a tide detail open whose station has a gauge ([scrubber](scrubber.md) §13.1.1). Each request names the gauge and the hours, and nothing else: no cookies, no stored responses, no account. It is Open Waters' own service, so this is still "Data Not Collected". The public privacy policy on slackwater.xyz describes these requests for the website; its "Online requests from the app" section has to name them for the iOS app too.
   - `tiles.openfreemap.org` — basemap style and tiles, downloaded at launch whether or not the map is opened: the world at low zoom, the area around the location fix, and the area around each favourite or downloaded station (`ChartPacks.swift`). Cached on the device afterwards.
 - **In-app purchases** settle through StoreKit. Apple handles the transaction and no personal data reaches us; the answers above hold with Premium on sale.
 
