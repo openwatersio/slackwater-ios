@@ -41,7 +41,7 @@ let stillwellReach: TimeInterval = 45 * 60
 let stillwellLate: TimeInterval = 60 * 60
 
 /// The gauge's own readings in metres between two moments. Whole minutes, and no end for a span that runs to now:
-/// the API caches by the span asked for, so readers asking the same question share one answer.
+/// the API caches by the span asked for, so readers asking the same question in the same minute share one answer.
 func stillwellLevelsURL(_ gauge: StillwellGauge, from: Date, to: Date, now: Date) -> URL {
     let first = Date(timeIntervalSince1970: (from.timeIntervalSince1970 / 60).rounded(.down) * 60)
     let last = Date(timeIntervalSince1970: (to.timeIntervalSince1970 / 60).rounded(.up) * 60)
@@ -72,9 +72,9 @@ private let keptFlags: Set<String> = ["good", "preliminary"]
 func parseStillwellLevels(status: Int, body: Data, gauge: StillwellGauge, from: Date, to: Date) -> StillwellAnswer {
     if status == 404 || status == 451 { return .none }
     guard (200..<300).contains(status),
-          let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
-          let levels = json["levels"] as? [Any] else { return .failed }
+          let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else { return .failed }
     if json["status"] as? String == "offline" { return .none }
+    guard let levels = json["levels"] as? [Any] else { return .failed }
     // An answer that names no station is not one to judge by: asked again, not taken for a move.
     guard let station = json["station"] as? [String: Any] else { return .failed }
     guard station["tide_station"] as? String == gauge.tideStation, json["datum"] as? String == gauge.chartDatum,
@@ -176,9 +176,12 @@ struct StillwellSource: LiveSource {
 }
 
 extension URLSession {
-    /// No cookies, no stored responses: the request carries the gauge and the hours, and nothing else of the reader's.
+    /// No cookies, no stored responses: beyond what every request carries (the address it comes from, the app's
+    /// user agent and language), it names only the gauge and the hours.
     static let stillwellLevels: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
+        // The request's own timeout only limits a silence; this limits the whole answer.
+        configuration.timeoutIntervalForResource = LiveReadingsStore.timeout
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never
         configuration.urlCache = nil
@@ -256,6 +259,8 @@ struct LiveLegend: View {
     private(set) var attribution: [String] = []
     /// Bumped with every change to `readings`, so a drawing keyed on it redraws only then.
     private(set) var revision = 0
+    /// Bumped when a request comes back, answered or not: the detail's clock moves on with it either way.
+    private(set) var asked = 0
     private var ended = false
     private var have: LiveHave?
     private var failures = 0
@@ -273,6 +278,9 @@ struct LiveLegend: View {
             return due > 0 ? max(due, Self.spacing) : LivePlan.refresh
         }
         let got = await source.ask(ask)
+        // A request cut short by leaving says nothing about the gauge; the next visit asks afresh.
+        guard !Task.isCancelled else { return nil }
+        asked += 1
         switch got {
         case .none:
             ended = true
@@ -305,7 +313,7 @@ struct LiveLegend: View {
     /// Steps until the visit has nothing more to ask or the calling task is cancelled: the detail runs it
     /// in a task tied to being on screen with the app active, so leaving either stops the requests.
     func run() async {
-        while let wait = await step(now: appNow()), !Task.isCancelled {
+        while !Task.isCancelled, let wait = await step(now: appNow()) {
             guard (try? await Task.sleep(for: .seconds(wait))) != nil else { return }
         }
     }

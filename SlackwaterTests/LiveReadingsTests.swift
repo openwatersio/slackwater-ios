@@ -73,6 +73,7 @@ final class StillwellAnswerTests: XCTestCase {
         XCTAssertEqual(answer(#"{"message":"unknown station"}"#, status: 404), .none)
         XCTAssertEqual(answer(#"{"message":"not served"}"#, status: 451), .none)
         XCTAssertEqual(answer(edited { $0["status"] = "offline" }), .none)
+        XCTAssertEqual(answer(edited { $0["status"] = "offline"; $0.removeValue(forKey: "levels") }), .none)
     }
 
     func testFailuresAreWorthAskingAgain() {
@@ -165,6 +166,20 @@ final class LiveGateTests: XCTestCase {
         XCTAssertNil(liveGauge(for: noDatum, premium: true, preview: false))
     }
 
+    /// The engine knows nothing of Stillwell, so it checks the units and datum the request and parser assume:
+    /// feet, or heights above mean sea level, would sit metres from the prediction.
+    func testARecordedReadingSitsNearThePredictionInMetresOnChartDatum() throws {
+        let gauge = try XCTUnwrap(liveGauge(for: try fridayHarbor(), premium: true, preview: false))
+        let from = iso("2026-12-06T21:00:00Z"), to = iso("2026-12-06T21:40:00Z")
+        guard case .levels(let readings, _) = parseStillwellLevels(status: 200, body: Data(recorded.utf8), gauge: gauge,
+                                                                    from: from, to: to) else { return XCTFail("expected levels") }
+        let station = try fridayHarbor().engineStation
+        for r in readings {
+            let predicted = try XCTUnwrap(station.heights(from: r.time, to: r.time.addingTimeInterval(1), step: 1).first?.height)
+            XCTAssertEqual(r.level, predicted, accuracy: 0.75, "at \(r.time)")
+        }
+    }
+
     func testTheCreditSaysWhoseReadingsAndListsEveryLine() {
         XCTAssertEqual(liveCredit(attribution: []),
                        "Live readings are smoothed from gauge measurements served by Open Waters' water levels service; they are preliminary.")
@@ -174,6 +189,7 @@ final class LiveGateTests: XCTestCase {
 }
 
 /// Answers each ask from a script, and remembers what was asked.
+/// Unchecked: only the main-actor store tests touch it, one step at a time.
 private final class ScriptedSource: LiveSource, @unchecked Sendable {
     var answers: [LiveAnswer]
     var asked: [LiveAsk] = []
@@ -252,6 +268,30 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         XCTAssertEqual(Set(source.asked).count, 1, "the same hours are asked again")
     }
 
+    func testEveryRequestThatComesBackIsCountedAnsweredOrNot() async {
+        let store = LiveReadingsStore(source: ScriptedSource([.failed, .readings(run([10, 5]), attribution: ["A"])]))
+        _ = await store.step(now: now)
+        XCTAssertEqual(store.asked, 1)
+        XCTAssertEqual(store.revision, 0)
+        _ = await store.step(now: now)
+        XCTAssertEqual(store.asked, 2)
+        XCTAssertEqual(store.revision, 1)
+    }
+
+    func testARequestCutShortByLeavingChangesNothing() async {
+        let source = ScriptedSource([.none, .readings(run([10, 5]), attribution: ["A"])])
+        let store = LiveReadingsStore(source: source)
+        let left = Task { @MainActor in await store.step(now: now) }
+        left.cancel()
+        let wait = await left.value
+        XCTAssertNil(wait)
+        XCTAssertEqual(store.asked, 0)
+        XCTAssertEqual(store.revision, 0)
+        // The visit has not ended: coming back asks again and is answered.
+        _ = await store.step(now: now)
+        XCTAssertEqual(store.readings.count, 2)
+    }
+
     func testNothingOlderThanTheSpanIsKept() async {
         let source = ScriptedSource([.readings(run([10, 5]), attribution: ["A"])])
         let store = LiveReadingsStore(source: source)
@@ -263,6 +303,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
 }
 
 /// Serves one canned answer to whatever the session asks, and records the URL.
+/// Unchecked, with unguarded statics: one test sets them and awaits each request before changing them.
 private final class CannedProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var status = 200
     nonisolated(unsafe) static var body = Data()

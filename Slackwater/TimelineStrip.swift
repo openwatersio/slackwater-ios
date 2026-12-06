@@ -1145,16 +1145,17 @@ struct TimelineCanvas: View {
         let runs = live?.runs.filter { $0.to >= t0 && $0.from <= t1 } ?? []
         let front = live?.front ?? false
         if !front { for run in runs { drawLiveRun(ctx, run, front: false) } }
-        ctx.drawLayer { layer in
-            CurveDrawing.tideLine(layer, line,
-                                  rates: window(data.tideRates, { $0.time }, t0, t1)
-                                      .map { (x: data.x($0.time), rate: $0.rate) },
-                                  nowX: nowX, width: data.totalWidth, height: geo.height)
+        let rates = window(data.tideRates, { $0.time }, t0, t1).map { (x: data.x($0.time), rate: $0.rate) }
+        if front, !runs.isEmpty {
             // In front, the prediction gives way wherever the gauge speaks, easing out as the live line eases in.
-            guard front else { return }
-            var cut = layer
-            cut.blendMode = .destinationOut
-            for run in runs { cut.fill(Path(liveBand(run)), with: liveEase(run, .black)) }
+            ctx.drawLayer { layer in
+                CurveDrawing.tideLine(layer, line, rates: rates, nowX: nowX, width: data.totalWidth, height: geo.height)
+                var cut = layer
+                cut.blendMode = .destinationOut
+                for run in runs { cut.fill(Path(liveBand(run)), with: liveEase(run, .black)) }
+            }
+        } else {
+            CurveDrawing.tideLine(ctx, line, rates: rates, nowX: nowX, width: data.totalWidth, height: geo.height)
         }
         if front {
             for run in runs {

@@ -57,6 +57,8 @@ struct TideDetailView: View {
     @State private var gauge: LiveReadingsStore?
     @State private var liveLevels: LiveLevels?
     @State private var liveDrawing: LiveDrawing?
+    /// Counts the live builds asked for, so one that finishes late is not adopted over a newer one.
+    @State private var liveBuild = 0
 
     private var timeline: TimelineData? { store?.timeline ?? previewTimeline }
     private var activePreview: ChsTidePreview? { store == nil ? preview ?? displayedPreview : nil }
@@ -246,7 +248,8 @@ struct TideDetailView: View {
                 await standings.loadYear(record: record, around: live)
             }
             .task(id: LiveVisit(gauge: liveGaugeLink, active: scenePhase == .active)) { await followGauge() }
-            .onChange(of: gauge?.revision) { liveReadingsChanged() }
+            .onChange(of: gauge?.revision) { rebuildLive() }
+            .onChange(of: gauge?.asked) { followNow() }
             .onChange(of: scrubTime) { _, t in
                 if !outlookHeld { outlookWeek = RangeOutlook.week(from: outlookWeek, scrub: t, tz: tz) }
                 if let coverage = activePreview?.coverage {
@@ -255,6 +258,8 @@ struct TideDetailView: View {
             }
             .onChange(of: live) { _, now in
                 store?.setNow(now)
+                // The gauge speaks up to now and no further, so a moved clock is a new reading of what is held.
+                rebuildLive()
                 // A preview is built once per fetch, so only a rebuild relabels its days.
                 guard store == nil, let preview = displayedPreview, let built = previewTimeline,
                       built.today != dayLocal(now, tz) else { return }
@@ -413,14 +418,14 @@ struct TideDetailView: View {
                 Text("\(record.chartDatum) chart datum. NOAA harmonic prediction.")
                     .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
                     .multilineTextAlignment(.center)
-                liveCreditLine
             } else if let source = record.source {
                 // Kartverket's terms ask to be named wherever its data is used.
                 Text(tideSourceNotice(chartDatum: record.chartDatum, source: source))
                     .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
                     .multilineTextAlignment(.center)
-                liveCreditLine
             }
+            // Outside the cases above: the credit goes wherever readings are drawn, whatever the station's source.
+            liveCreditLine
         }
     }
 
@@ -448,7 +453,7 @@ struct TideDetailView: View {
     /// Asks for readings while this detail is on screen with the app active; the task is cancelled when either ends.
     private func followGauge() async {
         guard let link = liveGaugeLink else {
-            if gauge != nil { gauge = nil; liveReadingsChanged() }
+            if gauge != nil { gauge = nil; rebuildLive() }
             return
         }
         guard scenePhase == .active else { return }
@@ -468,26 +473,39 @@ struct TideDetailView: View {
         return networkKillSwitch ? nil : StillwellSource(gauge: link)
     }
 
-    /// New readings: read them against the prediction, and carry a reader resting at now forward to the newest water.
-    private func liveReadingsChanged() {
-        if !scrubbedAway(scrubTime, from: live), gauge?.readings.isEmpty == false {
-            live = appNow()
-            clampRequests += 1
-            scrubTime = live
+    /// A request came back, answered or not: carry a reader resting at now forward, so a gauge that has gone
+    /// quiet stops speaking for now even when no new answer arrives. A strip in motion is left to its reader.
+    private func followNow() {
+        guard gauge?.readings.isEmpty == false, !scrubbedAway(scrubTime, from: live),
+              store?.gate.isQuiet != false else { return }
+        live = appNow()
+        clampRequests += 1
+        scrubTime = live
+    }
+
+    /// Reads the readings in hand against the prediction as of the detail's clock. The prediction work runs
+    /// off the main actor; only the newest build is adopted.
+    private func rebuildLive() {
+        liveBuild &+= 1
+        let build = liveBuild
+        guard let gauge, !gauge.attribution.isEmpty, !gauge.readings.isEmpty else { return setLive(nil) }
+        let readings = gauge.readings, now = live, station = record.engineStation
+        Task {
+            let built = await Task.detached(priority: .userInitiated) { () -> (LiveLevels, LiveDrawing)? in
+                let predicted: (Date) -> Double? = { t in
+                    station.heights(from: t, to: t.addingTimeInterval(1), step: 1).first?.height
+                }
+                guard let levels = LiveLevels(readings: readings, predicted: predicted, now: now, reach: stillwellReach),
+                      let first = levels.stretches.first?.from else { return nil }
+                // The strip's own prediction samples, so the live line bends where the drawn prediction does.
+                let step: TimeInterval = 600
+                let samples = stride(from: (first.timeIntervalSince1970 / step).rounded(.up) * step,
+                                     through: now.timeIntervalSince1970, by: step).map(Date.init(timeIntervalSince1970:))
+                return (levels, LiveDrawing(levels: levels, predicted: predicted, samples: samples, revision: build))
+            }.value
+            guard build == liveBuild else { return }
+            setLive(built?.0, built?.1)
         }
-        guard let gauge, !gauge.attribution.isEmpty else { return setLive(nil) }
-        let station = record.engineStation
-        let predicted: (Date) -> Double? = { t in
-            station.heights(from: t, to: t.addingTimeInterval(1), step: 1).first?.height
-        }
-        guard let levels = LiveLevels(readings: gauge.readings, predicted: predicted, now: live, reach: stillwellReach),
-              let first = levels.stretches.first?.from else { return setLive(nil) }
-        // The strip's own prediction samples, so the live line bends where the drawn prediction does.
-        let step: TimeInterval = 600
-        let samples = stride(from: (first.timeIntervalSince1970 / step).rounded(.up) * step,
-                             through: live.timeIntervalSince1970, by: step).map(Date.init(timeIntervalSince1970:))
-        setLive(levels, LiveDrawing(levels: levels, predicted: predicted, samples: samples,
-                                    revision: (liveDrawing?.revision ?? 0) &+ 1))
     }
 
     private func setLive(_ levels: LiveLevels?, _ drawing: LiveDrawing? = nil) {
