@@ -152,6 +152,7 @@ extension TideStationRecord {
             latDatum: station.astronomicalBounds?.lat,
             hatDatum: station.astronomicalBounds?.hat,
             source: station.source?.name,
-            predictionModel: offsets == nil ? StationPredictionModel(station) : nil)
+            predictionModel: offsets == nil ? StationPredictionModel(station) : nil,
+            stillwellGauge: station.stillwellGauge)
     }
 }

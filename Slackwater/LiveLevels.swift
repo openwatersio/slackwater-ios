@@ -1,0 +1,130 @@
+// Slackwater — GPL v3. Gauge readings as the prediction plus a smoothed gap, read at any moment they cover.
+// A port of `liveLevels` in @slackwater/react (packages/react/src/utils/live.ts), so the app and
+// slackwater.xyz draw the same water from the same readings.
+import Foundation
+
+/// One gauge reading, in metres above the station's chart datum.
+struct LiveReading: Equatable, Hashable, Sendable {
+    let time: Date
+    let level: Double
+}
+
+/// Half-width of the triangular window the gap is smoothed over. A display choice, not fitted to gauge records.
+let liveSmooth: TimeInterval = 45 * 60
+/// How long past a reading a gauge still speaks for the water: past its newest, and across a hole between two.
+let liveFresh: TimeInterval = 20 * 60
+/// Readings closer than this are thinned to one; the smoothing window makes a denser feed no smoother.
+private let liveThin: TimeInterval = 60
+
+/// One unbroken run of readings.
+struct LiveStretch: Equatable, Sendable {
+    let from: Date
+    let newest: Date
+    /// The last moment the run speaks for: never past now.
+    let to: Date
+    /// Each kept reading's time, oldest first: where the smoothed gap changes slope.
+    let times: [Date]
+}
+
+struct LiveLevels: Sendable {
+    private struct Gap: Sendable { let t: TimeInterval; let gap: Double }
+
+    let stretches: [LiveStretch]
+    private let runs: [[Gap]]
+
+    /// Nil when no run has two readings. `predicted` is the station's prediction, nil where it has none;
+    /// `reach` is how long past its newest reading the gauge speaks for, for a source whose readings arrive late.
+    init?(readings: [LiveReading], predicted: (Date) -> Double?, now: Date, reach: TimeInterval = liveFresh) {
+        var byTime: [TimeInterval: Double] = [:]
+        for r in readings where r.time <= now && r.level.isFinite {
+            guard let p = predicted(r.time), p.isFinite else { continue }
+            // Of two readings at one instant the later in the list stands, as a correction would.
+            byTime[r.time.timeIntervalSince1970] = r.level - p
+        }
+        let sorted = byTime.map { Gap(t: $0.key, gap: $0.value) }.sorted { $0.t < $1.t }
+
+        // Holes are judged between the readings as they came, before thinning could widen one.
+        var whole: [[Gap]] = []
+        for (i, p) in sorted.enumerated() {
+            if i == 0 || p.t - sorted[i - 1].t > liveFresh { whole.append([]) }
+            whole[whole.count - 1].append(p)
+        }
+        let minute = { (p: Gap) in (p.t / liveThin).rounded(.down) }
+        let thinned = whole.map { run in
+            run.enumerated().filter { i, p in i == 0 || i == run.count - 1 || minute(p) != minute(run[i - 1]) }.map(\.element)
+        }
+        let smoothed = thinned.filter { $0.count > 1 }.map(Self.smooth).filter { $0.allSatisfy { $0.gap.isFinite } }
+        guard !smoothed.isEmpty, let last = sorted.last else { return nil }
+
+        // Only the newest reading of all gets the source's reach: a run ended by a hole has gone quiet.
+        let tail = reach.isFinite && reach > 0 ? reach : liveFresh
+        stretches = smoothed.map { run in
+            let newest = run[run.count - 1].t
+            let speaks = newest == last.t ? tail : liveFresh
+            return LiveStretch(from: Date(timeIntervalSince1970: run[0].t),
+                               newest: Date(timeIntervalSince1970: newest),
+                               to: min(Date(timeIntervalSince1970: newest + speaks), now),
+                               times: run.map { Date(timeIntervalSince1970: $0.t) })
+        }
+        runs = smoothed
+    }
+
+    /// The gap at each reading, averaged over its neighbours in the same run with triangular weights.
+    private static func smooth(_ run: [Gap]) -> [Gap] {
+        var first = 0
+        return run.map { p in
+            while p.t - run[first].t >= liveSmooth { first += 1 }
+            var weight = 0.0, sum = 0.0
+            var i = first
+            while i < run.count, run[i].t - p.t < liveSmooth {
+                let k = 1 - abs(run[i].t - p.t) / liveSmooth
+                weight += k
+                sum += k * run[i].gap
+                i += 1
+            }
+            return Gap(t: p.t, gap: sum / weight)
+        }
+    }
+
+    /// Live minus predicted at `t`, smoothed; nil outside every stretch.
+    func gap(at t: Date) -> Double? {
+        guard let s = lastIndex(atOrBefore: t.timeIntervalSince1970, in: stretches, key: { $0.from.timeIntervalSince1970 }),
+              t <= stretches[s].to else { return nil }
+        let run = runs[s]
+        let i = lastIndex(atOrBefore: t.timeIntervalSince1970, in: run, key: \.t)!
+        guard i + 1 < run.count else { return run[i].gap }
+        let a = run[i], b = run[i + 1]
+        return a.gap + (b.gap - a.gap) * (t.timeIntervalSince1970 - a.t) / (b.t - a.t)
+    }
+
+    /// The prediction plus the gap; nil outside every stretch or where there is no prediction.
+    func level(at t: Date, predicted: (Date) -> Double?) -> Double? {
+        guard let gap = gap(at: t), let p = predicted(t) else { return nil }
+        return p + gap
+    }
+
+    /// The moments where `stretch`'s level changes slope: its readings, the prediction's own samples between
+    /// them, and its two ends, kept within `from`…`to`. A line drawn through these matches the level read between.
+    func times(in stretch: LiveStretch, samples: [Date], from: Date = .distantPast, to: Date = .distantFuture) -> [Date] {
+        let first = max(stretch.from, from), last = min(stretch.to, to)
+        guard last >= first else { return [] }
+        var out = Set([first, last])
+        for t in stretch.times where t > first && t < last { out.insert(t) }
+        let start = (lastIndex(atOrBefore: first.timeIntervalSince1970, in: samples, key: \.timeIntervalSince1970) ?? -1) + 1
+        for t in samples[start...] {
+            if t >= last { break }
+            if t > first { out.insert(t) }
+        }
+        return out.sorted()
+    }
+}
+
+/// The index of the last item at or before `t`, or nil; `items` ascend by `key`.
+private func lastIndex<T>(atOrBefore t: TimeInterval, in items: [T], key: (T) -> TimeInterval) -> Int? {
+    var lo = 0, hi = items.count
+    while lo < hi {
+        let mid = (lo + hi) / 2
+        if key(items[mid]) <= t { lo = mid + 1 } else { hi = mid }
+    }
+    return lo > 0 ? lo - 1 : nil
+}

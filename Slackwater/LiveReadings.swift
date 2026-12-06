@@ -1,0 +1,290 @@
+// Slackwater — GPL v3. Live gauge readings from Stillwell, Open Waters' water levels service, for Premium tide details.
+// The rules follow slackwater.xyz (src/lib/stillwell.ts, live-plan.ts, use-live-readings.ts) so both say the same.
+import Foundation
+import Observation
+
+// MARK: - Who asks
+
+/// A gauge to ask, the tide station whose page is asking, and the chart datum that page draws on.
+struct StillwellGauge: Equatable, Sendable {
+    let gauge: String
+    let tideStation: String
+    let chartDatum: String
+}
+
+/// The gauge a tide detail asks for live readings, or nil when it asks nothing. The database links a gauge only on
+/// the record's own chart datum; a subordinate's water is predicted from another station's, so it never asks.
+func liveGauge(for record: TideStationRecord, premium: Bool, preview: Bool) -> StillwellGauge? {
+    guard premium, !preview, !record.isSubordinate, !record.isChs, !record.chartDatum.isEmpty,
+          let gauge = record.stillwellGauge, !gauge.isEmpty else { return nil }
+    return StillwellGauge(gauge: gauge, tideStation: record.id, chartDatum: record.chartDatum)
+}
+
+/// The credit shown with live readings. Stillwell makes showing every attribution line a condition of use.
+func liveCredit(attribution: [String]) -> String {
+    let service = String(localized: "Live readings are smoothed from gauge measurements served by Open Waters' water levels service; they are preliminary.",
+                         comment: "Credit under a tide station's chart while it draws live gauge readings. Open Waters is the company name; keep it exact.")
+    let lines = attribution.filter { !$0.isEmpty }
+    guard !lines.isEmpty else { return service }
+    return String(localized: "\(service) Gauge data: \(lines.joined(separator: " · "))",
+                  comment: "The live-readings credit followed by the gauge operators' own credit lines, which stay in their original language.")
+}
+
+// MARK: - The request and the checks on its answer
+
+let stillwellBase = URL(string: "https://api.openwaters.io/water-levels")!
+/// How long past its newest reading a Stillwell gauge speaks for: its readings pass through the source,
+/// Stillwell's poller and the API's cache, and often arrive older than `liveFresh`.
+let stillwellReach: TimeInterval = 45 * 60
+/// How late a reading can reach Stillwell and still be worth asking for again.
+let stillwellLate: TimeInterval = 60 * 60
+
+/// The gauge's own readings in metres between two moments. Whole minutes, and no end for a span that runs to now:
+/// the API caches by the span asked for, so readers asking the same question share one answer.
+func stillwellLevelsURL(_ gauge: StillwellGauge, from: Date, to: Date, now: Date) -> URL {
+    let first = Date(timeIntervalSince1970: (from.timeIntervalSince1970 / 60).rounded(.down) * 60)
+    let last = Date(timeIntervalSince1970: (to.timeIntervalSince1970 / 60).rounded(.up) * 60)
+    var c = URLComponents(url: stillwellBase.appendingPathComponent("stations/\(gauge.gauge)/levels"),
+                          resolvingAgainstBaseURL: false)!
+    var items = [URLQueryItem(name: "start", value: isoMinute(first))]
+    if to < now.addingTimeInterval(-60) { items.append(URLQueryItem(name: "end", value: isoMinute(last))) }
+    items += [URLQueryItem(name: "units", value: "meters"), URLQueryItem(name: "step", value: "raw")]
+    c.queryItems = items
+    return c.url!
+}
+
+private func isoMinute(_ d: Date) -> String { d.formatted(.iso8601) }
+
+enum StillwellAnswer: Equatable, Sendable {
+    case levels(readings: [LiveReading], attribution: [String])
+    /// Stillwell has no gauge to serve here this visit: unknown, barred, or offline.
+    case none
+    /// Worth asking again.
+    case failed
+    /// Not this station's water on its chart datum from the gauge's own frame, which would draw as a false gap.
+    case mismatch
+}
+
+/// Readings flagged anything else are ones Stillwell doubts or filled in.
+private let keptFlags: Set<String> = ["good", "preliminary"]
+
+func parseStillwellLevels(status: Int, body: Data, gauge: StillwellGauge, from: Date, to: Date) -> StillwellAnswer {
+    if status == 404 || status == 451 { return .none }
+    guard (200..<300).contains(status),
+          let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+          let levels = json["levels"] as? [Any] else { return .failed }
+    if json["status"] as? String == "offline" { return .none }
+    // An answer that names no station is not one to judge by: asked again, not taken for a move.
+    guard let station = json["station"] as? [String: Any] else { return .failed }
+    guard station["tide_station"] as? String == gauge.tideStation, json["datum"] as? String == gauge.chartDatum,
+          json["frame"] as? String == "gauge" else { return .mismatch }
+    let first = (from.timeIntervalSince1970 / 60).rounded(.down) * 60
+    let last = (to.timeIntervalSince1970 / 60).rounded(.up) * 60
+    var readings: [LiveReading] = []
+    for case let row as [String: Any] in levels {
+        guard let flag = row["flag"] as? String, keptFlags.contains(flag),
+              let level = row["level"] as? Double, level.isFinite,
+              let text = row["time"] as? String, let time = readingTime(text),
+              time.timeIntervalSince1970 >= first, time.timeIntervalSince1970 <= last else { continue }
+        readings.append(LiveReading(time: time, level: level))
+    }
+    let lines = (json["attribution"] as? [Any] ?? []).compactMap { $0 as? String }.filter { !$0.isEmpty }
+    if !readings.isEmpty && lines.isEmpty { return .failed }
+    return .levels(readings: readings.sorted { $0.time < $1.time }, attribution: lines)
+}
+
+/// The instant a row names, or nil unless it reads back as written: a lenient parse rolls 30 February into March.
+private func readingTime(_ text: String) -> Date? {
+    guard let date = (try? Date(text, strategy: .iso8601))
+            ?? (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(text)) else { return nil }
+    return date.formatted(.iso8601).prefix(19) == text.prefix(19) ? date : nil
+}
+
+// MARK: - When to ask
+
+enum LivePlan {
+    /// The first request's reach behind now: enough to fill the strip's opening view.
+    static let firstHours = 12.0
+    /// The furthest behind now the detail ever asks for, and keeps.
+    static let maxHours = 96.0
+    /// How old the last answer may get before the newest water is asked for again.
+    static let refresh: TimeInterval = 10 * 60
+    static let refreshHours = 1.0
+    /// The pause before a failed request is asked again, and how many times in a row at that pace.
+    static let retry: TimeInterval = 60
+    static let retries = 3
+}
+
+struct LiveAsk: Equatable, Hashable, Sendable {
+    let from: Date
+    let to: Date
+}
+
+/// The hours already asked for, and when the newest of them was.
+struct LiveHave: Equatable, Sendable {
+    let from: Date
+    let to: Date
+    let fetchedAt: Date
+}
+
+/// The next request, or nil when there is nothing to ask. `overlap` is how far a refresh looks back over hours
+/// already asked for, where readings reach the source late.
+func nextLiveAsk(now: Date, have: LiveHave?, overlap: TimeInterval = 0) -> LiveAsk? {
+    let hour: TimeInterval = 3600
+    let floor = now.addingTimeInterval(-LivePlan.maxHours * hour)
+    guard let have else { return LiveAsk(from: now.addingTimeInterval(-LivePlan.firstHours * hour), to: now) }
+    if now.timeIntervalSince(have.fetchedAt) >= LivePlan.refresh {
+        // From the last answer when that is further back than a refresh reaches, so a long absence leaves no hole.
+        let from = max(min(now.addingTimeInterval(-LivePlan.refreshHours * hour), have.to.addingTimeInterval(-overlap)), floor)
+        return LiveAsk(from: from, to: now)
+    }
+    if have.from.timeIntervalSince(floor) >= 60 { return LiveAsk(from: floor, to: have.from) }
+    return nil
+}
+
+// MARK: - Sources
+
+/// What a source said: readings, possibly none; `failed`, worth asking again; or `none`, no gauge this visit.
+enum LiveAnswer: Sendable {
+    case readings([LiveReading], attribution: [String])
+    case failed
+    case none
+}
+
+protocol LiveSource: Sendable {
+    func ask(_ ask: LiveAsk) async -> LiveAnswer
+}
+
+/// A gauge in Stillwell. An answer for other water is taken as no gauge, since asking again would not change it.
+struct StillwellSource: LiveSource {
+    let gauge: StillwellGauge
+    var session: URLSession = .stillwellLevels
+    var now: @Sendable () -> Date = { appNow() }
+
+    func ask(_ ask: LiveAsk) async -> LiveAnswer {
+        var request = URLRequest(url: stillwellLevelsURL(gauge, from: ask.from, to: ask.to, now: now()))
+        request.timeoutInterval = LiveReadingsStore.timeout
+        guard let (body, response) = try? await session.data(for: request),
+              let status = (response as? HTTPURLResponse)?.statusCode else { return .failed }
+        switch parseStillwellLevels(status: status, body: body, gauge: gauge, from: ask.from, to: ask.to) {
+        case .levels(let readings, let attribution): return .readings(readings, attribution: attribution)
+        case .none, .mismatch: return .none
+        case .failed: return .failed
+        }
+    }
+}
+
+extension URLSession {
+    /// No cookies, no stored responses: the request carries the gauge and the hours, and nothing else of the reader's.
+    static let stillwellLevels: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.urlCache = nil
+        configuration.waitsForConnectivity = false
+        return URLSession(configuration: configuration)
+    }()
+}
+
+#if DEBUG
+/// `-liveFixture`: readings a little above the prediction, so the strip can be seen with no network.
+struct FixtureLiveSource: LiveSource {
+    let station: any TidePredicting
+
+    static var enabled: Bool { CommandLine.arguments.contains("-liveFixture") }
+
+    func ask(_ ask: LiveAsk) async -> LiveAnswer {
+        let newest = min(ask.to, appNow().addingTimeInterval(-12 * 60))
+        guard newest > ask.from else { return .readings([], attribution: ["Fixture gauge"]) }
+        let start = Date(timeIntervalSince1970: (ask.from.timeIntervalSince1970 / 360).rounded(.up) * 360)
+        let readings = station.heights(from: start, to: newest, step: 360).map { p in
+            let s = p.time.timeIntervalSince1970
+            return LiveReading(time: p.time, level: p.height + 0.25 + 0.08 * sin(s / 20_000) + 0.01 * sin(s / 700))
+        }
+        return .readings(readings, attribution: ["Fixture gauge"])
+    }
+}
+#endif
+
+// MARK: - Carrying the plan out
+
+/// One tide detail's live readings. `step` makes one request and says how long to wait before the next;
+/// `start` and `stop` run it while the detail is on screen and the app is active.
+@MainActor @Observable final class LiveReadingsStore {
+    /// The pause between one answer and the next request.
+    nonisolated static let spacing: TimeInterval = 2
+    /// How long one request may take.
+    nonisolated static let timeout: TimeInterval = 20
+
+    private let source: any LiveSource
+    private let overlap: TimeInterval
+    /// Oldest first, one per instant, none older than `LivePlan.maxHours`.
+    private(set) var readings: [LiveReading] = []
+    /// Every credit line the answers in hand carried, each once, in the order they came.
+    private(set) var attribution: [String] = []
+    /// Bumped with every change to `readings`, so a drawing keyed on it redraws only then.
+    private(set) var revision = 0
+    private var ended = false
+    private var have: LiveHave?
+    private var failures = 0
+    @ObservationIgnored private var loop: Task<Void, Never>?
+
+    init(source: any LiveSource, overlap: TimeInterval = 0) {
+        self.source = source
+        self.overlap = overlap
+    }
+
+    /// One request, if one is due. Returns the wait before the next step, or nil once there is nothing more to ask this visit.
+    func step(now: Date) async -> TimeInterval? {
+        guard !ended else { return nil }
+        guard let ask = nextLiveAsk(now: now, have: have, overlap: overlap) else {
+            let due = (have?.fetchedAt.addingTimeInterval(LivePlan.refresh).timeIntervalSince(now)) ?? 0
+            return due > 0 ? max(due, Self.spacing) : LivePlan.refresh
+        }
+        let got = await source.ask(ask)
+        switch got {
+        case .none:
+            ended = true
+            readings = []
+            attribution = []
+            revision += 1
+            return nil
+        case .failed:
+            // Unanswered hours stay unanswered, so the same ask goes out again.
+            failures += 1
+            return failures <= LivePlan.retries ? LivePlan.retry : LivePlan.refresh
+        case .readings(let got, let lines):
+            failures = 0
+            let newest = ask.to == now
+            have = LiveHave(from: min(have?.from ?? ask.from, ask.from),
+                            to: newest || have == nil ? ask.to : have!.to,
+                            fetchedAt: newest || have == nil ? now : have!.fetchedAt)
+            // The answer stands for its whole span, so a reading the source no longer returns there is let go.
+            let oldest = now.addingTimeInterval(-LivePlan.maxHours * 3600)
+            let outside = readings.filter { $0.time >= oldest && ($0.time < ask.from || $0.time > ask.to) }
+            var byTime: [Date: LiveReading] = [:]
+            for r in outside + got where r.time >= oldest { byTime[r.time] = r }
+            readings = byTime.values.sorted { $0.time < $1.time }
+            for line in lines where !attribution.contains(line) { attribution.append(line) }
+            revision += 1
+            return Self.spacing
+        }
+    }
+
+    func start() {
+        guard loop == nil, !ended else { return }
+        loop = Task { [weak self] in
+            // After the strip's first frame: predictions first, then the readings arrive over them.
+            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            while !Task.isCancelled {
+                guard let wait = await self?.step(now: appNow()), !Task.isCancelled,
+                      (try? await Task.sleep(for: .seconds(wait))) != nil else { return }
+            }
+        }
+    }
+
+    func stop() {
+        loop?.cancel()
+        loop = nil
+    }
+}

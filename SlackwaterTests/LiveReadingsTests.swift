@@ -1,0 +1,306 @@
+// Slackwater — GPL v3. Live readings from Stillwell: the request, the checks on an answer, when to ask, and who asks.
+import XCTest
+@testable import Slackwater
+
+/// A recorded answer for Friday Harbor's gauge (2026-12-06), trimmed to four rows.
+private let recorded = """
+{"station":{"id":"coops/9449880","name":"Friday Harbor","tide_station":"noaa/9449880"},
+ "datum":"MLLW","datums":{"MLLW":0,"MSL":1.387},"frame":"gauge","status":"reporting",
+ "as_of":"2026-12-06T21:30:00Z","updated":"2026-12-06T21:37:14.328Z",
+ "levels":[{"time":"2026-12-06T21:30:00Z","level":2.349,"flag":"preliminary"},
+           {"time":"2026-12-06T21:12:00Z","level":2.343,"flag":"preliminary"},
+           {"time":"2026-12-06T21:18:00Z","level":2.35,"flag":"good"},
+           {"time":"2026-12-06T21:24:00Z","level":2.352,"flag":"preliminary"}],
+ "attribution":["NOAA National Ocean Service, CO-OPS","Slackwater database (https://github.com/openwatersio/slackwater-database)"],
+ "notice":"Preliminary observations. Not for navigation."}
+"""
+
+private func iso(_ s: String) -> Date { ISO8601DateFormatter().date(from: s)! }
+
+final class StillwellAnswerTests: XCTestCase {
+    private let gauge = StillwellGauge(gauge: "coops/9449880", tideStation: "noaa/9449880", chartDatum: "MLLW")
+    private let from = iso("2026-12-06T21:00:00Z"), to = iso("2026-12-06T21:40:00Z")
+
+    private func answer(_ body: String, status: Int = 200) -> StillwellAnswer {
+        parseStillwellLevels(status: status, body: Data(body.utf8), gauge: gauge, from: from, to: to)
+    }
+
+    private func edited(_ edit: (inout [String: Any]) -> Void) -> String {
+        var json = try! JSONSerialization.jsonObject(with: Data(recorded.utf8)) as! [String: Any]
+        edit(&json)
+        return String(data: try! JSONSerialization.data(withJSONObject: json), encoding: .utf8)!
+    }
+
+    func testAsksForTheGaugesOwnReadingsInMetresWithNoEndWhenTheSpanRunsToNow() {
+        let url = stillwellLevelsURL(gauge, from: iso("2026-12-06T18:41:30Z"), to: to, now: to)
+        XCTAssertEqual(url.absoluteString,
+                       "https://api.openwaters.io/water-levels/stations/coops/9449880/levels?start=2026-12-06T18:41:00Z&units=meters&step=raw")
+    }
+
+    func testAnEarlierSpanNamesItsEndRoundedUpToTheMinute() {
+        let url = stillwellLevelsURL(gauge, from: iso("2026-12-03T21:40:00Z"), to: iso("2026-12-06T09:40:10Z"), now: to)
+        XCTAssertEqual(url.absoluteString,
+                       "https://api.openwaters.io/water-levels/stations/coops/9449880/levels?start=2026-12-03T21:40:00Z&end=2026-12-06T09:41:00Z&units=meters&step=raw")
+    }
+
+    func testAGoodAnswerIsItsReadingsOldestFirstWithEveryCreditLine() {
+        guard case .levels(let readings, let attribution) = answer(recorded) else { return XCTFail("expected levels") }
+        XCTAssertEqual(readings.map(\.time), ["21:12", "21:18", "21:24", "21:30"].map { iso("2026-12-06T\($0):00Z") })
+        XCTAssertEqual(readings.first?.level, 2.343)
+        XCTAssertEqual(attribution, ["NOAA National Ocean Service, CO-OPS",
+                                     "Slackwater database (https://github.com/openwatersio/slackwater-database)"])
+    }
+
+    func testKeepsOnlyGoodAndPreliminaryReadableRowsInsideTheSpan() {
+        let body = edited { json in
+            var rows = json["levels"] as! [[String: Any]]
+            rows += [["time": "2026-12-06T21:01:00Z", "level": 9, "flag": "suspect"],
+                     ["time": "2026-12-06T21:02:00Z", "level": 9, "flag": "interpolated"],
+                     ["time": "2026-12-06T21:03:00Z", "level": 9, "flag": "bad"],
+                     ["time": "2026-12-06T21:04:00Z", "level": NSNull(), "flag": "good"],
+                     ["time": "not a time", "level": 9, "flag": "good"],
+                     ["time": "2026-02-30T21:05:00Z", "level": 9, "flag": "good"],
+                     ["time": "2026-12-06T20:00:00Z", "level": 9, "flag": "good"],
+                     ["time": "2026-12-06T22:00:00Z", "level": 9, "flag": "good"]]
+            json["levels"] = rows
+        }
+        guard case .levels(let readings, _) = answer(body) else { return XCTFail("expected levels") }
+        XCTAssertEqual(readings.count, 4)
+        XCTAssertFalse(readings.contains { $0.level == 9 })
+    }
+
+    func testNoGaugeForThisVisit() {
+        XCTAssertEqual(answer(#"{"message":"unknown station"}"#, status: 404), .none)
+        XCTAssertEqual(answer(#"{"message":"not served"}"#, status: 451), .none)
+        XCTAssertEqual(answer(edited { $0["status"] = "offline" }), .none)
+    }
+
+    func testFailuresAreWorthAskingAgain() {
+        XCTAssertEqual(answer("oops", status: 500), .failed)
+        XCTAssertEqual(answer("not json"), .failed)
+        XCTAssertEqual(answer("[]"), .failed)
+        XCTAssertEqual(answer(edited { $0.removeValue(forKey: "levels") }), .failed)
+        XCTAssertEqual(answer(edited { $0.removeValue(forKey: "station") }), .failed)
+    }
+
+    func testReadingsWithNoCreditCannotBeShown() {
+        XCTAssertEqual(answer(edited { $0["attribution"] = [String]() }), .failed)
+        XCTAssertEqual(answer(edited { $0["attribution"] = [""] }), .failed)
+        XCTAssertEqual(answer(edited { $0["levels"] = [Any](); $0["attribution"] = [String]() }),
+                       .levels(readings: [], attribution: []))
+    }
+
+    func testAnAnswerForOtherWaterIsAMismatch() {
+        XCTAssertEqual(answer(edited { $0["station"] = ["id": "coops/9449880", "tide_station": "noaa/9449827"] }), .mismatch)
+        XCTAssertEqual(answer(edited { $0["datum"] = "MSL" }), .mismatch)
+        XCTAssertEqual(answer(edited { $0["frame"] = "source" }), .mismatch)
+        XCTAssertEqual(answer(edited { $0.removeValue(forKey: "frame") }), .mismatch)
+    }
+}
+
+final class LivePlanTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_790_000_000)
+    private let hour: TimeInterval = 3600
+
+    func testFirstTheLastTwelveHours() {
+        XCTAssertEqual(nextLiveAsk(now: now, have: nil), LiveAsk(from: now.addingTimeInterval(-12 * hour), to: now))
+    }
+
+    func testThenBackToNinetySixHours() {
+        let have = LiveHave(from: now.addingTimeInterval(-12 * hour), to: now, fetchedAt: now)
+        XCTAssertEqual(nextLiveAsk(now: now.addingTimeInterval(5), have: have),
+                       LiveAsk(from: now.addingTimeInterval(5 - 96 * hour), to: now.addingTimeInterval(-12 * hour)))
+    }
+
+    func testNothingUntilTheRefreshIsDue() {
+        let have = LiveHave(from: now.addingTimeInterval(-96 * hour), to: now, fetchedAt: now)
+        XCTAssertNil(nextLiveAsk(now: now.addingTimeInterval(9 * 60), have: have))
+    }
+
+    func testRefreshTheNewestHourLookingBackOverLateReadings() {
+        let have = LiveHave(from: now.addingTimeInterval(-96 * hour), to: now, fetchedAt: now)
+        let later = now.addingTimeInterval(11 * 60)
+        XCTAssertEqual(nextLiveAsk(now: later, have: have), LiveAsk(from: later.addingTimeInterval(-hour), to: later))
+        XCTAssertEqual(nextLiveAsk(now: later, have: have, overlap: hour),
+                       LiveAsk(from: now.addingTimeInterval(-hour), to: later))
+    }
+
+    func testALongAbsenceReachesBackToTheLastAnswerButNeverPastNinetySixHours() {
+        let have = LiveHave(from: now.addingTimeInterval(-96 * hour), to: now, fetchedAt: now)
+        let later = now.addingTimeInterval(5 * hour)
+        XCTAssertEqual(nextLiveAsk(now: later, have: have), LiveAsk(from: now, to: later))
+        let muchLater = now.addingTimeInterval(200 * hour)
+        XCTAssertEqual(nextLiveAsk(now: muchLater, have: have),
+                       LiveAsk(from: muchLater.addingTimeInterval(-96 * hour), to: muchLater))
+    }
+}
+
+final class LiveGateTests: XCTestCase {
+    private func fridayHarbor() throws -> TideStationRecord {
+        try XCTUnwrap(TideStationRecord.record(id: TideStationRecord.fridayHarborID))
+    }
+
+    func testTheBundledRecordNamesItsGauge() throws {
+        XCTAssertEqual(try fridayHarbor().stillwellGauge, "coops/9449880")
+    }
+
+    func testAPremiumReaderAsksTheRecordsGaugeOnItsChartDatum() throws {
+        XCTAssertEqual(liveGauge(for: try fridayHarbor(), premium: true, preview: false),
+                       StillwellGauge(gauge: "coops/9449880", tideStation: "noaa/9449880", chartDatum: "MLLW"))
+    }
+
+    func testNobodyElseAsks() throws {
+        let r = try fridayHarbor()
+        XCTAssertNil(liveGauge(for: r, premium: false, preview: false))
+        XCTAssertNil(liveGauge(for: r, premium: true, preview: true))
+        var subordinate = r
+        subordinate.reference = "noaa/9447130"
+        XCTAssertNil(liveGauge(for: subordinate, premium: true, preview: false))
+        var unlinked = r
+        unlinked.stillwellGauge = nil
+        XCTAssertNil(liveGauge(for: unlinked, premium: true, preview: false))
+        let noDatum = TideStationRecord(id: r.id, name: r.name, region: r.region, aliases: [], latitude: r.latitude,
+                                        longitude: r.longitude, timezone: r.timezone, chartDatum: "", datumOffset: 0,
+                                        constituents: r.constituents, stillwellGauge: r.stillwellGauge)
+        XCTAssertNil(liveGauge(for: noDatum, premium: true, preview: false))
+    }
+
+    func testTheCreditSaysWhoseReadingsAndListsEveryLine() {
+        XCTAssertEqual(liveCredit(attribution: []),
+                       "Live readings are smoothed from gauge measurements served by Open Waters' water levels service; they are preliminary.")
+        XCTAssertEqual(liveCredit(attribution: ["NOAA National Ocean Service, CO-OPS", "Slackwater database"]),
+                       "Live readings are smoothed from gauge measurements served by Open Waters' water levels service; they are preliminary. Gauge data: NOAA National Ocean Service, CO-OPS · Slackwater database")
+    }
+}
+
+/// Answers each ask from a script, and remembers what was asked.
+private final class ScriptedSource: LiveSource, @unchecked Sendable {
+    var answers: [LiveAnswer]
+    var asked: [LiveAsk] = []
+    init(_ answers: [LiveAnswer]) { self.answers = answers }
+    func ask(_ ask: LiveAsk) async -> LiveAnswer {
+        asked.append(ask)
+        return answers.isEmpty ? .failed : answers.removeFirst()
+    }
+}
+
+@MainActor final class LiveReadingsStoreTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_790_000_000)
+    private let hour: TimeInterval = 3600
+
+    private func run(_ minutesAgo: [Double], from base: Date? = nil, level: Double = 1) -> [LiveReading] {
+        minutesAgo.map { LiveReading(time: (base ?? now).addingTimeInterval(-$0 * 60), level: level) }
+    }
+
+    func testTheFirstAnswerIsShownBeforeTheBackfillIsAsked() async {
+        let source = ScriptedSource([.readings(run([10, 5]), attribution: ["A"]),
+                                     .readings(run([800, 795]), attribution: ["B", "A"])])
+        let store = LiveReadingsStore(source: source)
+        let wait = await store.step(now: now)
+        XCTAssertEqual(source.asked, [LiveAsk(from: now.addingTimeInterval(-12 * hour), to: now)])
+        XCTAssertEqual(store.readings.count, 2)
+        XCTAssertEqual(store.attribution, ["A"])
+        XCTAssertEqual(wait, LiveReadingsStore.spacing)
+
+        _ = await store.step(now: now)
+        XCTAssertEqual(source.asked.last?.to, now.addingTimeInterval(-12 * hour))
+        XCTAssertEqual(store.readings.map(\.time), run([800, 795, 10, 5]).map(\.time))
+        XCTAssertEqual(store.attribution, ["A", "B"])
+    }
+
+    func testWaitsForTheRefreshWhenThereIsNothingToAsk() async {
+        let source = ScriptedSource([.readings(run([10]), attribution: ["A"]), .readings([], attribution: [])])
+        let store = LiveReadingsStore(source: source)
+        _ = await store.step(now: now)
+        _ = await store.step(now: now)
+        let wait = await store.step(now: now.addingTimeInterval(60))
+        XCTAssertEqual(source.asked.count, 2)
+        XCTAssertEqual(wait, LivePlan.refresh - 60)
+    }
+
+    func testARefreshReplacesTheReadingsOfItsSpan() async {
+        let source = ScriptedSource([.readings(run([30, 20, 10]), attribution: ["A"]),
+                                     .readings([], attribution: []),
+                                     .readings(run([20, 0], level: 2), attribution: ["A"])])
+        let store = LiveReadingsStore(source: source, overlap: hour)
+        _ = await store.step(now: now)
+        _ = await store.step(now: now)
+        _ = await store.step(now: now.addingTimeInterval(11 * 60))
+        XCTAssertEqual(source.asked.last, LiveAsk(from: now.addingTimeInterval(-hour), to: now.addingTimeInterval(11 * 60)))
+        XCTAssertEqual(store.readings, run([20, 0], level: 2))
+    }
+
+    func testNoGaugeEndsTheVisitAndClearsTheStrip() async {
+        let source = ScriptedSource([.readings(run([10, 5]), attribution: ["A"]), .none])
+        let store = LiveReadingsStore(source: source)
+        _ = await store.step(now: now)
+        let wait = await store.step(now: now)
+        XCTAssertNil(wait)
+        XCTAssertTrue(store.readings.isEmpty)
+        XCTAssertTrue(store.attribution.isEmpty)
+        let again = await store.step(now: now.addingTimeInterval(hour))
+        XCTAssertNil(again)
+        XCTAssertEqual(source.asked.count, 2)
+    }
+
+    func testAFailureIsRetriedAMinuteLaterThreeTimesThenAtTheRefreshPace() async {
+        let source = ScriptedSource([.failed, .failed, .failed, .failed])
+        let store = LiveReadingsStore(source: source)
+        var waits: [TimeInterval?] = []
+        for _ in 0..<4 { waits.append(await store.step(now: now)) }
+        XCTAssertEqual(waits, [LivePlan.retry, LivePlan.retry, LivePlan.retry, LivePlan.refresh])
+        XCTAssertEqual(Set(source.asked).count, 1, "the same hours are asked again")
+    }
+
+    func testNothingOlderThanTheSpanIsKept() async {
+        let source = ScriptedSource([.readings(run([10, 5]), attribution: ["A"])])
+        let store = LiveReadingsStore(source: source)
+        _ = await store.step(now: now)
+        let gone = LiveReadingsStore(source: ScriptedSource([.readings(run([97 * 60, 10]), attribution: ["A"])]))
+        _ = await gone.step(now: now)
+        XCTAssertEqual(gone.readings.map(\.time), [now.addingTimeInterval(-600)])
+    }
+}
+
+/// Serves one canned answer to whatever the session asks, and records the URL.
+private final class CannedProtocol: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) static var status = 200
+    nonisolated(unsafe) static var body = Data()
+    nonisolated(unsafe) static var seen: [URL] = []
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        Self.seen.append(request.url!)
+        let response = HTTPURLResponse(url: request.url!, statusCode: Self.status, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Self.body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+final class StillwellSourceTests: XCTestCase {
+    private let gauge = StillwellGauge(gauge: "coops/9449880", tideStation: "noaa/9449880", chartDatum: "MLLW")
+
+    private func source() -> StillwellSource {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [CannedProtocol.self]
+        return StillwellSource(gauge: gauge, session: URLSession(configuration: config))
+    }
+
+    func testAGoodAnswerIsReadingsAndAnAnswerForOtherWaterIsNoGauge() async {
+        let ask = LiveAsk(from: iso("2026-12-06T21:00:00Z"), to: iso("2026-12-06T21:40:00Z"))
+        CannedProtocol.status = 200
+        CannedProtocol.body = Data(recorded.utf8)
+        CannedProtocol.seen = []
+        guard case .readings(let readings, let attribution) = await source().ask(ask) else { return XCTFail("expected readings") }
+        XCTAssertEqual(readings.count, 4)
+        XCTAssertEqual(attribution.count, 2)
+        XCTAssertEqual(CannedProtocol.seen.first?.path, "/water-levels/stations/coops/9449880/levels")
+
+        CannedProtocol.body = Data(recorded.replacingOccurrences(of: #""frame":"gauge""#, with: #""frame":"source""#).utf8)
+        guard case .none = await source().ask(ask) else { return XCTFail("a mismatch is no gauge") }
+        CannedProtocol.status = 503
+        guard case .failed = await source().ask(ask) else { return XCTFail("a 503 is worth asking again") }
+    }
+}
