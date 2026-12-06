@@ -41,8 +41,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/openwatersio/slackwater-database",
       "state" : {
-        "revision" : "d0260ab4e93be549ffb8b29aa9c6ce0aa49c6709",
-        "version" : "1.0.4-beta.20261201"
+        "revision" : "aa026968f242764b26cef498eb8fc220b8394f8d",
+        "version" : "1.0.5-beta.20261206"
       }
     }
   ],

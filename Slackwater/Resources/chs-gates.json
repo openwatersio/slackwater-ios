@@ -1,6 +1,6 @@
 [
  {
-  "id": "chs-malibu-rapids",
+  "id": "slackwater/1-malibu",
   "name": "Malibu Rapids",
   "region": "Princess Louisa Inlet",
   "aliases": [
@@ -10,10 +10,11 @@
   "latitude": 50.1626,
   "longitude": -123.8515,
   "timezone": "America/Vancouver",
-  "reference": "chs-point-atkinson",
+  "reference": "chs/07795",
   "referenceName": "Point Atkinson",
   "hwLagMinutes": 25,
   "lwLagMinutes": 35,
-  "magnitudeNote": "9 kn flood & ebb"
+  "magnitudeNote": "9 kn flood & ebb",
+  "legacyID": "chs-malibu-rapids"
  }
 ]

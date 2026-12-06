@@ -42,7 +42,7 @@
       "kind": "remote",
       "repository": "https://github.com/openwatersio/slackwater-database",
       "version": {
-        "version": "1.0.4-beta.20261201",
+        "version": "1.0.5-beta.20261206",
       },
     }, {
       "kind": "remote",
