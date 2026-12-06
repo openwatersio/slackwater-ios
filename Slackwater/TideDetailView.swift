@@ -51,6 +51,12 @@ struct TideDetailView: View {
     /// on the way to a week already chosen for them; the bars ignore the ride
     /// until the scrub next rests.
     @State private var outlookHeld = true
+    @ObservedObject private var premium = PremiumStore.shared
+    @Environment(\.scenePhase) private var scenePhase
+    /// This visit's live gauge readings (LiveReadings.swift), kept while the app is away so a return refreshes them.
+    @State private var gauge: LiveReadingsStore?
+    @State private var liveLevels: LiveLevels?
+    @State private var liveDrawing: LiveDrawing?
 
     private var timeline: TimelineData? { store?.timeline ?? previewTimeline }
     private var activePreview: ChsTidePreview? { store == nil ? preview ?? displayedPreview : nil }
@@ -59,6 +65,10 @@ struct TideDetailView: View {
     private var tz: TimeZone { record.tz }
     private var unit: String { heightUnit(imperial: imperial) }
     private var scrubHeight: Double { exactHeight(at: scrubTime) }
+    /// The live level under the centerline, while the gauge speaks for that moment.
+    private var scrubLive: Double? {
+        liveLevels?.level(at: scrubTime) { exactHeight(at: $0) }
+    }
     private var nextExtreme: TideExtreme? {
         timeline?.tideExtremes.first { $0.time > scrubTime }
     }
@@ -70,8 +80,8 @@ struct TideDetailView: View {
     /// The lead over the centerline, nil until a timeline is loaded.
     private var lead: TideLead? {
         timeline.map {
-            TideLead(timeline: $0, scrubTime: scrubTime, height: scrubHeight, rate: scrubRate,
-                     imperial: imperial, tz: tz)
+            TideLead(timeline: $0, scrubTime: scrubTime, height: scrubLive ?? scrubHeight, rate: scrubRate,
+                     imperial: imperial, tz: tz, live: scrubLive != nil)
         }
     }
     /// The lead wearing the sky's ink and ground.
@@ -152,11 +162,13 @@ struct TideDetailView: View {
                                                    onCommentary: scrubToCommentary,
                                                    scrollGate: store?.gate ?? previewGate,
                                                    onViewportWidth: { viewportPts = $0 },
-                                                   moveRequests: clampRequests)
+                                                   moveRequests: clampRequests,
+                                                   live: liveDrawing)
                                     .overlay(alignment: .top) { shownLead(lead, sky: sky) }
                             },
                             links: { tl, jump in
                                 VStack(spacing: 12) {
+                                    if liveDrawing != nil { LiveLegend() }
                                     SummaryTiles(primary: range,
                                                  primaryDetail: rangeDetail(jump: jump),
                                                  primaryOutlook: AnyView(RangeOutlook(timeline: tl,
@@ -233,6 +245,8 @@ struct TideDetailView: View {
                 // so it comes after the fortnight and never blocks the strip.
                 await standings.loadYear(record: record, around: live)
             }
+            .task(id: LiveVisit(gauge: liveGaugeLink, active: scenePhase == .active)) { await followGauge() }
+            .onChange(of: gauge?.revision) { liveReadingsChanged() }
             .onChange(of: scrubTime) { _, t in
                 if !outlookHeld { outlookWeek = RangeOutlook.week(from: outlookWeek, scrub: t, tz: tz) }
                 if let coverage = activePreview?.coverage {
@@ -398,13 +412,88 @@ struct TideDetailView: View {
             } else if record.id.hasPrefix("noaa/") {
                 Text("\(record.chartDatum) chart datum. NOAA harmonic prediction.")
                     .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
+                    .multilineTextAlignment(.center)
+                liveCreditLine
             } else if let source = record.source {
                 // Kartverket's terms ask to be named wherever its data is used.
                 Text(tideSourceNotice(chartDatum: record.chartDatum, source: source))
                     .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
                     .multilineTextAlignment(.center)
+                liveCreditLine
             }
         }
+    }
+
+    /// Stillwell's terms: every credit line, wherever its readings are drawn.
+    @ViewBuilder private var liveCreditLine: some View {
+        if liveDrawing != nil, let gauge {
+            Text(liveCredit(attribution: gauge.attribution))
+                .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("detail-live-credit")
+        }
+    }
+
+    // MARK: - Live readings
+
+    /// The gauge this detail asks, nil for everyone the readings are not for.
+    private var liveGaugeLink: StillwellGauge? {
+        #if PREMIUM_ENABLED
+        liveGauge(for: record, premium: premium.isPremium, preview: activePreview != nil)
+        #else
+        nil
+        #endif
+    }
+
+    /// Asks for readings while this detail is on screen with the app active; the task is cancelled when either ends.
+    private func followGauge() async {
+        guard let link = liveGaugeLink else {
+            if gauge != nil { gauge = nil; liveReadingsChanged() }
+            return
+        }
+        guard scenePhase == .active else { return }
+        if gauge == nil {
+            guard let source = liveSource(link) else { return }
+            gauge = LiveReadingsStore(source: source, overlap: stillwellLate)
+        }
+        // Predictions first: the strip's opening frames are drawn before any reading is asked for.
+        guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+        await gauge?.run()
+    }
+
+    private func liveSource(_ link: StillwellGauge) -> (any LiveSource)? {
+        #if DEBUG
+        if FixtureLiveSource.enabled { return FixtureLiveSource(station: record.engineStation) }
+        #endif
+        return networkKillSwitch ? nil : StillwellSource(gauge: link)
+    }
+
+    /// New readings: read them against the prediction, and carry a reader resting at now forward to the newest water.
+    private func liveReadingsChanged() {
+        if !scrubbedAway(scrubTime, from: live), gauge?.readings.isEmpty == false {
+            live = appNow()
+            clampRequests += 1
+            scrubTime = live
+        }
+        guard let gauge, !gauge.attribution.isEmpty else { return setLive(nil) }
+        let station = record.engineStation
+        let predicted: (Date) -> Double? = { t in
+            station.heights(from: t, to: t.addingTimeInterval(1), step: 1).first?.height
+        }
+        guard let levels = LiveLevels(readings: gauge.readings, predicted: predicted, now: live, reach: stillwellReach),
+              let first = levels.stretches.first?.from else { return setLive(nil) }
+        // The strip's own prediction samples, so the live line bends where the drawn prediction does.
+        let step: TimeInterval = 600
+        let samples = stride(from: (first.timeIntervalSince1970 / step).rounded(.up) * step,
+                             through: live.timeIntervalSince1970, by: step).map(Date.init(timeIntervalSince1970:))
+        setLive(levels, LiveDrawing(levels: levels, predicted: predicted, samples: samples,
+                                    revision: (liveDrawing?.revision ?? 0) &+ 1))
+    }
+
+    private func setLive(_ levels: LiveLevels?, _ drawing: LiveDrawing? = nil) {
+        liveLevels = levels
+        liveDrawing = drawing
+        store?.live = drawing
     }
 
     private var stationDetails: some View {

@@ -231,6 +231,20 @@ enum SN {
 /// both surfaces read lives here; a value only one of them uses stays local.
 enum CurveStyle {
     static let lineWidth: CGFloat = 2.5
+    /// Live readings over the tide, as slackwater.xyz draws them (@slackwater/react, TideGraph's live layer).
+    /// The share of each stretch, oldest end, over which the live line eases in and the prediction out.
+    static let liveFadeIn: CGFloat = 0.3
+    static let liveLineWidth: CGFloat = 2.5
+    static let liveBehindWidth: CGFloat = 1.5
+    static let liveBehindOpacity = 0.55
+    static let liveFillTop = 0.22
+    static let liveFillBottom = 0.02
+    static let liveGhostOpacity = 0.3
+    static let liveGhostWidth: CGFloat = 1.25
+    static let liveGhostDash: [CGFloat] = [2, 5]
+    static let liveDropOpacity = 0.7
+    static let liveDropDash: [CGFloat] = [1, 4]
+    static let liveEndRadius: CGFloat = 4
     /// The line left of now, and the labels of moments already passed.
     static let pastLineOpacity = 0.35
     static let pastLabelFade = 0.45

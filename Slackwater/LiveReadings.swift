@@ -2,6 +2,7 @@
 // The rules follow slackwater.xyz (src/lib/stillwell.ts, live-plan.ts, use-live-readings.ts) so both say the same.
 import Foundation
 import Observation
+import SwiftUI
 
 // MARK: - Who asks
 
@@ -206,10 +207,41 @@ struct FixtureLiveSource: LiveSource {
 }
 #endif
 
+// MARK: - On the detail
+
+/// What the detail's reading task is keyed on: a new gauge, or the app coming back, starts it again.
+struct LiveVisit: Equatable {
+    let gauge: StillwellGauge?
+    let active: Bool
+}
+
+/// The strip's two lines, named under it while it draws both. The dots match the riding dot's two colours.
+struct LiveLegend: View {
+    var body: some View {
+        HStack(spacing: 16) {
+            item(String(localized: "Live readings", comment: "Legend under a tide station's chart: the line drawn from gauge measurements."),
+                 color: SN.graphLine)
+            item(String(localized: "Predictions", comment: "Legend under a tide station's chart: the predicted tide line."),
+                 color: SN.paper)
+        }
+        .font(.caption)
+        .foregroundStyle(SN.foam.opacity(0.7))
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("detail-live-legend")
+    }
+
+    private func item(_ label: String, color: Color) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 8, height: 8).accessibilityHidden(true)
+            Text(label)
+        }
+    }
+}
+
 // MARK: - Carrying the plan out
 
-/// One tide detail's live readings. `step` makes one request and says how long to wait before the next;
-/// `start` and `stop` run it while the detail is on screen and the app is active.
+/// One tide detail's live readings. `step` makes one request and says how long to wait before the next.
 @MainActor @Observable final class LiveReadingsStore {
     /// The pause between one answer and the next request.
     nonisolated static let spacing: TimeInterval = 2
@@ -227,7 +259,6 @@ struct FixtureLiveSource: LiveSource {
     private var ended = false
     private var have: LiveHave?
     private var failures = 0
-    @ObservationIgnored private var loop: Task<Void, Never>?
 
     init(source: any LiveSource, overlap: TimeInterval = 0) {
         self.source = source
@@ -271,20 +302,11 @@ struct FixtureLiveSource: LiveSource {
         }
     }
 
-    func start() {
-        guard loop == nil, !ended else { return }
-        loop = Task { [weak self] in
-            // After the strip's first frame: predictions first, then the readings arrive over them.
-            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
-            while !Task.isCancelled {
-                guard let wait = await self?.step(now: appNow()), !Task.isCancelled,
-                      (try? await Task.sleep(for: .seconds(wait))) != nil else { return }
-            }
+    /// Steps until the visit has nothing more to ask or the calling task is cancelled: the detail runs it
+    /// in a task tied to being on screen with the app active, so leaving either stops the requests.
+    func run() async {
+        while let wait = await step(now: appNow()), !Task.isCancelled {
+            guard (try? await Task.sleep(for: .seconds(wait))) != nil else { return }
         }
-    }
-
-    func stop() {
-        loop?.cancel()
-        loop = nil
     }
 }

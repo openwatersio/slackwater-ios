@@ -104,6 +104,7 @@ struct TimelineScrubber: UIViewRepresentable {
     var alertMoments: [AlertMoment] = []
     /// Sunrise and sunset are drawn, and so are stops (`TimelineData.stops`).
     var showsSun = true
+    var live: LiveDrawing? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -260,7 +261,7 @@ struct TimelineScrubber: UIViewRepresentable {
     private func canvas(tiles: Range<Int>?) -> TimelineCanvas {
         TimelineCanvas(data: data, geo: geo, imperial: imperial, speedUnit: speedUnit,
                        now: now,
-                       floodDeg: floodDeg, ebbDeg: ebbDeg, showsSunMarks: showsSun, tileRange: tiles)
+                       floodDeg: floodDeg, ebbDeg: ebbDeg, showsSunMarks: showsSun, tileRange: tiles, live: live)
     }
 
     final class Coordinator: NSObject, UIScrollViewDelegate, UIGestureRecognizerDelegate {
@@ -343,6 +344,7 @@ struct TimelineScrubber: UIViewRepresentable {
             let tiles: Range<Int>
             let alertMoments: [AlertMoment]
             let showsSun: Bool
+            let live: LiveDrawing?
         }
         var canvasKey: CanvasKey?
 
@@ -365,14 +367,15 @@ struct TimelineScrubber: UIViewRepresentable {
                                 now: parent.now, imperial: parent.imperial,
                                 speedUnit: parent.speedUnit,
                                 floodDeg: parent.floodDeg, ebbDeg: parent.ebbDeg,
-                                tiles: tiles, alertMoments: parent.alertMoments, showsSun: parent.showsSun)
+                                tiles: tiles, alertMoments: parent.alertMoments, showsSun: parent.showsSun,
+                                live: parent.live)
             guard key != canvasKey else { return }
             canvasKey = key
             host?.rootView = TimelineCanvas(data: data, geo: geo,
                                             imperial: parent.imperial, speedUnit: parent.speedUnit,
                                             now: parent.now, alertMoments: parent.alertMoments,
                                             floodDeg: parent.floodDeg, ebbDeg: parent.ebbDeg,
-                                            showsSunMarks: parent.showsSun, tileRange: tiles)
+                                            showsSunMarks: parent.showsSun, tileRange: tiles, live: parent.live)
         }
 
         /// Tell the store whether the offset may be rewritten right now.
@@ -922,6 +925,8 @@ struct TimelineScrubStrip: View {
     var onViewportWidth: ((CGFloat) -> Void)? = nil
     /// Bumped by the detail when it moves the selection itself.
     var moveRequests = 0
+    /// Live gauge levels over the tide; the riding dot reads them while the selection is on one.
+    var live: LiveDrawing? = nil
     @Environment(\.openWeekPicker) private var openWeekPicker
     @Environment(\.stripTrailingBleed) private var trailingBleed
     @Environment(\.stripStationID) private var stationID
@@ -950,7 +955,7 @@ struct TimelineScrubStrip: View {
                          stationID: stationID,
                          foldPage: foldPage,
                          restingPills: restingPills, alertMoments: alertMoments,
-                         showsSun: showsSkyBodies)
+                         showsSun: showsSkyBodies, live: frontedLive)
             .frame(height: geo.height)
             // Stretched, not widened: the scroll view keeps its bounds, so the
             // centerline stays at the visible center while the drawing runs
@@ -985,6 +990,13 @@ struct TimelineScrubStrip: View {
     }
 
     private static let space = "timeline-strip"
+
+    /// The live line leads while the selection is on it; elsewhere the prediction comes forward.
+    private var frontedLive: LiveDrawing? {
+        guard var live else { return nil }
+        live.front = live.level(at: scrubTime) != nil
+        return live
+    }
 
     /// Only a settled pill takes touches, so only then does the strip stand aside for it.
     private var restingPills: [CGRect] {
@@ -1076,10 +1088,12 @@ struct TimelineScrubStrip: View {
                     // Neutral white, like the current dot below it — a green
                     // dot coloured the mark by SERIES IDENTITY inside a canvas
                     // where green means slack.
-                    Circle().fill(.white)
+                    // Blue on a live level, which the legend under the strip names.
+                    let liveLevel = live?.level(at: scrubTime)
+                    Circle().fill(liveLevel == nil ? Color.white : SN.graphLine)
                         .frame(width: 13, height: 13)
-                        .shadow(color: .white.opacity(0.9), radius: 4)
-                        .position(x: w / 2, y: geo.tideY(data.heightAt(scrubTime)))
+                        .shadow(color: (liveLevel == nil ? Color.white : SN.graphLine).opacity(0.9), radius: 4)
+                        .position(x: w / 2, y: geo.tideY(liveLevel ?? data.heightAt(scrubTime)))
                 }
                 if geo.hasCurrent {
                     Circle().fill(.white)

@@ -122,6 +122,37 @@ final class LiveLevelsTests: XCTestCase {
         XCTAssertLessThan(try XCTUnwrap(live.level(at: t, predicted: predicted)), p)
     }
 
+    func testTheDrawingReadsTheSameLevelsAndOnlyItsStretches() throws {
+        let levels = try XCTUnwrap(LiveLevels(readings: readings(from: 60, to: 180) { _ in 0.2 }
+                                                + readings(from: 220, to: 360) { _ in 0.6 },
+                                              predicted: predicted, now: at(370), reach: 45 * minute))
+        let samples = stride(from: 0.0, through: 600, by: 10).map(at)
+        let drawing = LiveDrawing(levels: levels, predicted: predicted, samples: samples, revision: 1)
+        XCTAssertEqual(drawing.runs.count, 2)
+        XCTAssertEqual(drawing.runs[1].to, at(370), "the newest run reaches now")
+        for m in [60.0, 125, 200, 230, 365] {
+            let exact = try XCTUnwrap(levels.level(at: at(m), predicted: predicted))
+            XCTAssertEqual(try XCTUnwrap(drawing.level(at: at(m))), exact, accuracy: 0.01, "at \(m)")
+        }
+        XCTAssertNil(drawing.level(at: at(210)))
+        XCTAssertNil(drawing.level(at: at(380)))
+        XCTAssertEqual(try XCTUnwrap(drawing.predictedAtEnd), try XCTUnwrap(predicted(at(370))), accuracy: 1e-9)
+        let range = try XCTUnwrap(drawing.range(from: at(0), to: at(600)))
+        XCTAssertLessThanOrEqual(range.lowerBound, try XCTUnwrap(drawing.level(at: at(125))))
+        XCTAssertNil(drawing.range(from: at(400), to: at(600)))
+    }
+
+    func testADrawingKeysOnItsRevisionAndWhichLineLeads() throws {
+        let levels = try XCTUnwrap(LiveLevels(readings: readings(from: 60, to: 180) { _ in 0.2 },
+                                              predicted: predicted, now: at(400)))
+        let a = LiveDrawing(levels: levels, predicted: predicted, samples: [], revision: 1)
+        var b = a
+        XCTAssertEqual(a, b)
+        b.front = false
+        XCTAssertNotEqual(a, b)
+        XCTAssertNotEqual(a, LiveDrawing(levels: levels, predicted: predicted, samples: [], revision: 2))
+    }
+
     func testTimesWhereTheLineBendsIncludeReadingsSamplesAndEnds() throws {
         let live = try XCTUnwrap(LiveLevels(readings: readings(from: 60, to: 120, step: 15) { _ in 0.4 },
                                             predicted: predicted, now: at(400)))

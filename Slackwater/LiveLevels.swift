@@ -119,6 +119,66 @@ struct LiveLevels: Sendable {
     }
 }
 
+/// Live levels as the strip draws them: each stretch as a polyline through the times its level bends,
+/// so the canvas, the riding dot and the scale read one line without asking the prediction again.
+struct LiveDrawing: Sendable {
+    struct Run: Equatable, Sendable {
+        /// Oldest first, from the stretch's start to the last moment it speaks for.
+        let points: [LiveReading]
+        let newest: Date
+        var from: Date { points[0].time }
+        var to: Date { points[points.count - 1].time }
+    }
+
+    let runs: [Run]
+    /// The prediction at the newest run's end, where the live line drops back to it.
+    let predictedAtEnd: Double?
+    /// Changes whenever the readings or the moment they were read against do, so a key on it redraws only then.
+    let revision: Int
+    /// The selection is on a stretch, so the live line leads and the prediction gives way under it.
+    var front = true
+
+    /// `samples` are the prediction's own times, so the polyline bends where the drawn prediction does.
+    init(levels: LiveLevels, predicted: (Date) -> Double?, samples: [Date], revision: Int) {
+        runs = levels.stretches.compactMap { s in
+            let points = levels.times(in: s, samples: samples).compactMap { t in
+                levels.level(at: t, predicted: predicted).map { LiveReading(time: t, level: $0) }
+            }
+            return points.count > 1 ? Run(points: points, newest: s.newest) : nil
+        }
+        predictedAtEnd = runs.last.flatMap { predicted($0.to) }
+        self.revision = revision
+    }
+
+    /// The live level at `t`, read off the drawn line; nil outside every stretch.
+    func level(at t: Date) -> Double? {
+        guard let r = lastIndex(atOrBefore: t.timeIntervalSince1970, in: runs, key: { $0.from.timeIntervalSince1970 }),
+              t <= runs[r].to else { return nil }
+        let points = runs[r].points
+        let i = lastIndex(atOrBefore: t.timeIntervalSince1970, in: points, key: { $0.time.timeIntervalSince1970 })!
+        guard i + 1 < points.count else { return points[i].level }
+        let a = points[i], b = points[i + 1]
+        return a.level + (b.level - a.level) * t.timeIntervalSince(a.time) / b.time.timeIntervalSince(a.time)
+    }
+
+    /// The lowest and highest live level drawn between two moments, for the scale to fit.
+    func range(from: Date, to: Date) -> ClosedRange<Double>? {
+        var lo = Double.infinity, hi = -Double.infinity
+        for run in runs where run.to >= from && run.from <= to {
+            for p in run.points where p.time >= from && p.time <= to {
+                lo = min(lo, p.level)
+                hi = max(hi, p.level)
+            }
+        }
+        return lo <= hi ? lo...hi : nil
+    }
+}
+
+extension LiveDrawing: Equatable {
+    /// By revision rather than by point: the canvas key compares on every scroll frame.
+    static func == (a: Self, b: Self) -> Bool { a.revision == b.revision && a.front == b.front }
+}
+
 /// The index of the last item at or before `t`, or nil; `items` ascend by `key`.
 private func lastIndex<T>(atOrBefore t: TimeInterval, in items: [T], key: (T) -> TimeInterval) -> Int? {
     var lo = 0, hi = items.count
