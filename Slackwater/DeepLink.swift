@@ -230,6 +230,7 @@ func stationItem(for link: StationLink) -> StationItem? {
 /// the station has no published slug, which the generator makes impossible
 /// for anything bundled.
 func shareURL(forStationID id: String, at instant: Date?, tz: TimeZone) -> URL? {
+    let id = StationSuccessors.resolve(id)
     guard let item = StationItem.byId[id] else { return nil }
     let kind: StationLink.Kind
     let slug: String?

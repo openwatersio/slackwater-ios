@@ -19,8 +19,9 @@ final class DoddMapFlowProvider: Sendable {
 
     /// Missing predictions stay absent rather than inventing a map flow.
     init() {
+        let id = StationSuccessors.resolve("chs-dodd-narrows")
         flowAtDate = { date in
-            guard let gate = ChsCurrentGateInfo.all.first(where: { $0.id == "chs-dodd-narrows" }) else { return nil }
+            guard let gate = ChsCurrentGateInfo.all.first(where: { $0.id == id }) else { return nil }
             if gate.isOnline {
                 guard let window = ChsModelStore.loadOnline(gate.id)?.blocks.first(where: { $0.start <= date && date <= $0.end }),
                       window.signedSpeed(at: date) != nil,

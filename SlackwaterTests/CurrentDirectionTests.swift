@@ -75,7 +75,7 @@ final class CurrentDirectionTests: XCTestCase {
     }
 
     func testDoddProductionUsesOnlineCacheAndNeverExtrapolates() throws {
-        let id = "chs-dodd-narrows"
+        let id = StationSuccessors.resolve("chs-dodd-narrows")
         let url = ChsModelStore.onlineUrl(id)
         let saved = try? Data(contentsOf: url)
         defer {

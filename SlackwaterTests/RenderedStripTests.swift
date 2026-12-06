@@ -746,7 +746,7 @@ final class RenderedStripTests: XCTestCase {
             timezone: "America/Vancouver", chartDatum: "Chart", datumOffset: 3.0,
             constituents: [.init(name: "M2", amplitude: 1.5, phase: 0),
                            .init(name: "K1", amplitude: 0.9, phase: 90)])
-        let gate = try XCTUnwrap(ChsGateInfo.all.first { $0.id == "chs-malibu-rapids" })
+        let gate = try XCTUnwrap(ChsGateInfo.all.first { $0.id == StationSuccessors.resolve("chs-malibu-rapids") })
         let record = DerivedGateRecord(gate: gate, port: port)
         let now = appNow()
         let tl = TimelineData.build(gate: record, now: now, anchor: todayLocal(gate.tz))
@@ -779,7 +779,7 @@ final class RenderedStripTests: XCTestCase {
     ///
     @MainActor
     func testOnlineGateDrawsItsFetchedStrip() throws {
-        let gate = try XCTUnwrap(ChsCurrentGateInfo.all.first { $0.id == "chs-sechelt-rapids" })
+        let gate = try XCTUnwrap(ChsCurrentGateInfo.all.first { $0.id == StationSuccessors.resolve("chs-sechelt-rapids") })
         let now = appNow()
         let today = todayLocal(gate.tz)
         let span = Timeline.window(anchor: today)

@@ -110,7 +110,8 @@ final class ChsCurrentGateTests: XCTestCase {
 
     func testBundledGatesAreRegistryKeysWithBundledPairings() {
         for gate in ChsCurrentGateInfo.all {
-            XCTAssert(gate.id.hasPrefix("chs-"), "\(gate.id) is not a registry key")
+            XCTAssert(isChsStationKey(gate.id), "\(gate.id) is not a registry key")
+            if let code = gate.stationCode { XCTAssertEqual(gate.id, "chs/\(code)") }
             // Was `== "America/Vancouver"`, which held only while every gate
             // was Salish. The bundle now reaches Cape Breton, so assert the
             // thing that assertion was really protecting: the zone resolves,
@@ -138,7 +139,7 @@ final class ChsCurrentGateTests: XCTestCase {
     }
 
     func testDoddNarrowsShipsAndIsSearchable() throws {
-        let dodd = try XCTUnwrap(ChsCurrentGateInfo.all.first { $0.id == "chs-dodd-narrows" },
+        let dodd = try XCTUnwrap(ChsCurrentGateInfo.all.first { $0.id == StationSuccessors.resolve("chs-dodd-narrows") },
                                  "Dodd Narrows missing from chs-current-gates.json")
         XCTAssertEqual(dodd.name, "Dodd Narrows")
         for query in ["dodd", "northumberland"] {
@@ -1152,18 +1153,18 @@ final class ChsCurrentGateTests: XCTestCase {
         let online = ChsCurrentGateInfo.all.filter(\.isOnline)
         XCTAssertEqual(online.count, 16, "year-round evidence decides online admission")
         for g in online {
-            XCTAssert(g.id.hasPrefix("chs-"))
+            XCTAssert(isChsStationKey(g.id))
             XCTAssertFalse(g.offersProvisional, "an online gate never offers a fast answer")
             XCTAssertNotNil(g.onlineMiss, "\(g.id) needs its measured failing clause")
         }
         // Seven gates qualify for a fitted model on year-round evidence.
         XCTAssertEqual(ChsCurrentGateInfo.all.filter { !$0.isOnline }.count, 7)
-        XCTAssert(ChsCurrentGateInfo.all.first { $0.id == "chs-active-pass" }?.isOnline == false)
+        XCTAssert(ChsCurrentGateInfo.all.first { $0.id == StationSuccessors.resolve("chs-active-pass") }?.isOnline == false)
     }
 
     /// The origin bug: Sechelt Rapids must be findable by name AND alias.
     func testSecheltIsSearchable() throws {
-        let sechelt = try XCTUnwrap(ChsCurrentGateInfo.all.first { $0.id == "chs-sechelt-rapids" })
+        let sechelt = try XCTUnwrap(ChsCurrentGateInfo.all.first { $0.id == StationSuccessors.resolve("chs-sechelt-rapids") })
         XCTAssert(sechelt.isOnline)
         XCTAssertEqual(sechelt.magnitudeNote,
                        "16.5 kn flood · 16 kn ebb")

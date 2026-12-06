@@ -477,7 +477,7 @@ import SlackwaterKit
         XCTAssertEqual(Set(everyGate.map(\.id)),
                        Set(ChsCurrentGateInfo.all.filter { !$0.isOnline }.map(\.id)),
                        "every fittable gate is either already queued or one tap from it")
-        XCTAssertTrue(everyGate.contains { $0.id == "chs-quatsino-narrows" },
+        XCTAssertTrue(everyGate.contains { $0.id == StationSuccessors.resolve("chs-quatsino-narrows") },
                       "the distant fitted gate remains available through the bulk download")
         let seconds = everyGate.reduce(0) { $0 + $1.estimatedSeconds() }
         XCTAssertLessThan(seconds, 30 * 60,
@@ -548,7 +548,7 @@ import SlackwaterKit
         let victoria = ChsFitService.autoPrefetchGates(lat: victoriaFix.lat, lon: victoriaFix.lon,
                                                        constrained: true)
         XCTAssertFalse(victoria.isEmpty, "Victoria's nearest pass is 3.4 km away and must not be left to a tap")
-        XCTAssertEqual(victoria.first?.id, "chs-tillicum-bridge",
+        XCTAssertEqual(victoria.first?.id, StationSuccessors.resolve("chs-tillicum-bridge"),
                        "nearest first, like every other download decision")
         XCTAssertLessThanOrEqual(victoria.count, ChsFitService.autoFitGates)
         XCTAssertTrue(victoria.allSatisfy(\.isOnline), "a fittable gate belongs in the queue, not here")

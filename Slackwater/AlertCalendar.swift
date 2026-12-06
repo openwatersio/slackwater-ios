@@ -66,6 +66,7 @@ func calendarShouldCreate(stationID: String, stopped: Set<String>, hasEvents: Bo
     /// this app didn't mint — a hand-made event's own link — resolves to no station and never
     /// matches.
     nonisolated static func urlNames(_ wanted: String, url: URL) -> Bool {
+        let wanted = StationSuccessors.resolve(wanted)
         if let link = stationLink(from: url) { return stationItem(for: link)?.id == wanted }
         if url.scheme == "slackwater" { return stationID(from: url) == wanted }
         return false

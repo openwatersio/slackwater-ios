@@ -131,20 +131,20 @@ final class ChsFitService: ObservableObject {
     private static let fitOnly: Set<String>? = {
         guard let at = CommandLine.arguments.firstIndex(of: "-chsFitOnly"),
               CommandLine.arguments.indices.contains(at + 1) else { return nil }
-        return Set(CommandLine.arguments[at + 1].split(separator: ",").map(String.init))
+        return Set(CommandLine.arguments[at + 1].split(separator: ",").map { StationSuccessors.resolve(String($0)) })
     }()
 
     /// UI-test hook: `-chsFailOnly <id,id>` marks jobs `.failed` at launch.
     private static let failOnly: Set<String> = {
         guard let at = CommandLine.arguments.firstIndex(of: "-chsFailOnly"),
               CommandLine.arguments.indices.contains(at + 1) else { return [] }
-        return Set(CommandLine.arguments[at + 1].split(separator: ",").map(String.init))
+        return Set(CommandLine.arguments[at + 1].split(separator: ",").map { StationSuccessors.resolve(String($0)) })
     }()
 
     private static let deferOnly: Set<String> = {
         guard let at = CommandLine.arguments.firstIndex(of: "-chsDeferOnly"),
               CommandLine.arguments.indices.contains(at + 1) else { return [] }
-        return Set(CommandLine.arguments[at + 1].split(separator: ",").map(String.init))
+        return Set(CommandLine.arguments[at + 1].split(separator: ",").map { StationSuccessors.resolve(String($0)) })
     }()
 
     private var started = false

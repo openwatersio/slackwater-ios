@@ -1829,7 +1829,7 @@ private struct FoldPageTestHarness: View {
             aliases: [], latitude: 49.337, longitude: -123.254,
             timezone: "America/Vancouver", chartDatum: "Chart", datumOffset: 3.0,
             constituents: [.init(name: "M2", amplitude: 1.5, phase: 0)])
-        let gate = DerivedGateRecord(gate: ChsGateInfo.all.first { $0.id == "chs-malibu-rapids" }!,
+        let gate = DerivedGateRecord(gate: ChsGateInfo.all.first { $0.id == StationSuccessors.resolve("chs-malibu-rapids") }!,
                                      port: port)
         let d = TimelineData.build(gate: gate, now: Date(), anchor: todayLocal(gate.gate.tz))
         XCTAssert(d.hasCurrent, "the schematic track exists")

@@ -295,8 +295,8 @@ import XCTest
         XCTAssertEqual(stationFixture("linz/070", "Test", 0, 0).kindLabel, "Tide · LINZ")
         XCTAssertEqual(stationFixture("kartverket/ANX", "Test", 0, 0).kindLabel, "Tide · Kartverket")
         XCTAssertEqual(byId["current:noaa/PUG1744"]?.kindLabel, "Current · NOAA")
-        XCTAssertEqual(byId["chs-victoria"]?.kindLabel, "Tide · CHS")
-        XCTAssertEqual(byId["chs-active-pass"]?.kindLabel, "Current · CHS")
+        XCTAssertEqual(byId[StationSuccessors.resolve("chs-victoria")]?.kindLabel, "Tide · CHS")
+        XCTAssertEqual(byId[StationSuccessors.resolve("chs-active-pass")]?.kindLabel, "Current · CHS")
     }
 
     // MARK: - Distance ranking (#317)

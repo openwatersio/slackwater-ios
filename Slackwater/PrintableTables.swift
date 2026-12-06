@@ -142,8 +142,7 @@ func printCoverageNote(range: Range<Date>, covered: [Range<Date>]?, tz: TimeZone
 
 /// The printed header's source: the publisher by name, then the station's own ID.
 /// "NOAA 9449880" for `noaa/9449880`; "Kartverket ANX" for `kartverket/ANX` when the
-/// tcdb names its publisher. A CHS place prints "CHS" alone: its key (`chs-sechelt-rapids`)
-/// is this app's, and the bundle carries no CHS station code. Anything else prints its ID.
+/// tcdb names its publisher. A CHS place prints "CHS" alone. Anything else prints its ID.
 func printSourceLabel(id: String, publisher: String? = nil) -> String {
     if isChsStationKey(id) { return "CHS" }
     let parts = id.split(separator: "/", maxSplits: 1).map(String.init)
