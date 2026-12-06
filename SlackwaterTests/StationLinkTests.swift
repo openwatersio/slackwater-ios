@@ -131,8 +131,8 @@ import XCTest
     /// CHS current gates and derived gates key the list bare, and both are
     /// currents on the web.
     func testChsGateSlugsResolveBare() {
-        XCTAssertEqual(item("https://slackwater.xyz/currents/dodd-narrows")?.id, "chs-dodd-narrows")
-        XCTAssertEqual(item("https://slackwater.xyz/currents/malibu-rapids")?.id, "chs-malibu-rapids")
+        XCTAssertEqual(item("https://slackwater.xyz/currents/dodd-narrows")?.id, StationSuccessors.resolve("chs-dodd-narrows"))
+        XCTAssertEqual(item("https://slackwater.xyz/currents/malibu-rapids")?.id, StationSuccessors.resolve("chs-malibu-rapids"))
     }
 
     /// Alcatraz Island is a tide station and a current station with one
@@ -182,7 +182,7 @@ import XCTest
             let url = try XCTUnwrap(shareURL(forStationID: id, at: nil, tz: vancouver), id)
             let parsed = try XCTUnwrap(stationLink(from: url), id)
             XCTAssertNil(parsed.instant, id)
-            XCTAssertEqual(stationItem(for: parsed)?.id, id)
+            XCTAssertEqual(stationItem(for: parsed)?.id, StationSuccessors.resolve(id))
         }
     }
 

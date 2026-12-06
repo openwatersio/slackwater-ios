@@ -7,6 +7,8 @@ import Combine
 @testable import Slackwater
 
 final class ChsQueueTests: XCTestCase {
+    private func key(_ legacyID: String) -> String { StationSuccessors.resolve(legacyID) }
+
     private final class Reachability {
         @Published var online = false
     }
@@ -57,10 +59,10 @@ final class ChsQueueTests: XCTestCase {
         service.setAllCurrents(false)
         service.accept(.inView)
         service.prioritize(lat: 48.4235, lon: -123.3705, favorites: [])
-        service.captureCohort(ids: ["chs-tillicum-bridge"], heroID: "failed-automatic")
-        service.noteOnlineFailure("chs-tillicum-bridge", error: "no predictions", permanent: true)
+        service.captureCohort(ids: [key("chs-tillicum-bridge")], heroID: "failed-automatic")
+        service.noteOnlineFailure(key("chs-tillicum-bridge"), error: "no predictions", permanent: true)
         service.prioritize(lat: 48.4235, lon: -123.3705, favorites: [])
-        XCTAssertFalse(AppGroup.defaults.stringArray(forKey: AppGroup.requestedDownloadsKey)?.contains("chs-tillicum-bridge") == true,
+        XCTAssertFalse(AppGroup.defaults.stringArray(forKey: AppGroup.requestedDownloadsKey)?.contains(key("chs-tillicum-bridge")) == true,
                        "a location tick must not remember a terminal failure for relaunch")
     }
 
@@ -72,13 +74,13 @@ final class ChsQueueTests: XCTestCase {
         service.accept(.inView)
         service.setAllCurrents(false)
         service.prioritize(lat: 49.1344, lon: -123.8171, favorites: [])
-        service.captureCohort(ids: ["chs-johnstone-strait-central"], heroID: "earlier-automatic")
+        service.captureCohort(ids: [key("chs-johnstone-strait-central")], heroID: "earlier-automatic")
         service.prioritize(lat: 44.65, lon: -63.57, favorites: [])
-        service.captureCohort(ids: ["chs-halifax"], heroID: "later-automatic")
-        XCTAssertNotNil(service.queue.job("chs-johnstone-strait-central"))
+        service.captureCohort(ids: [key("chs-halifax")], heroID: "later-automatic")
+        XCTAssertNotNil(service.queue.job(key("chs-johnstone-strait-central")))
         service.setAllCurrents(true)
         service.setAllCurrents(false)
-        XCTAssertNotNil(service.queue.job("chs-johnstone-strait-central"), "unchecking bulk work must keep the earlier automatic download")
+        XCTAssertNotNil(service.queue.job(key("chs-johnstone-strait-central")), "unchecking bulk work must keep the earlier automatic download")
     }
 
     func testNewerCacheClearsStaleIncompleteCooldown() {
@@ -176,14 +178,14 @@ final class ChsQueueTests: XCTestCase {
         service.resetOnlineStateForTesting()
         service.setAllCurrents(false)
         service.prioritize(lat: 48.4235, lon: -123.3705, favorites: [])
-        service.captureCohort(ids: ["chs-victoria", "chs-tillicum-bridge"], heroID: "online-radius-test")
+        service.captureCohort(ids: [key("chs-victoria"), key("chs-tillicum-bridge")], heroID: "online-radius-test")
         service.accept(.everything)
-        XCTAssertTrue(service.isFetchingOnline("chs-gabriola-passage"))
+        XCTAssertTrue(service.isFetchingOnline(key("chs-gabriola-passage")))
         service.accept(.nearby)
-        XCTAssertFalse(service.isFetchingOnline("chs-gabriola-passage"))
+        XCTAssertFalse(service.isFetchingOnline(key("chs-gabriola-passage")))
         service.accept(.inView)
-        XCTAssertFalse(service.isFetchingOnline("chs-gabriola-passage"), "unchecking 25 km must not restore an unseen gate 82 km away")
-        XCTAssertTrue(service.isFetchingOnline("chs-tillicum-bridge"), "the online gate shown on the list remains automatic")
+        XCTAssertFalse(service.isFetchingOnline(key("chs-gabriola-passage")), "unchecking 25 km must not restore an unseen gate 82 km away")
+        XCTAssertTrue(service.isFetchingOnline(key("chs-tillicum-bridge")), "the online gate shown on the list remains automatic")
         XCTAssertTrue(service.declinedNearby, "turning a radius off must not immediately offer it again")
     }
 
@@ -201,10 +203,10 @@ final class ChsQueueTests: XCTestCase {
         service.prioritize(lat: 48.4235, lon: -123.3705, favorites: [])
         service.accept(.everything)
         service.setAllCurrents(true)
-        XCTAssertNotNil(service.queue.job("chs-nanaimo-harbour"))
+        XCTAssertNotNil(service.queue.job(key("chs-nanaimo-harbour")))
         service.prioritize(lat: 44.65, lon: -63.57, favorites: [])
         service.setAllCurrents(false)
-        XCTAssertNotNil(service.queue.job("chs-nanaimo-harbour"), "the current-only choice must not cancel tide work")
+        XCTAssertNotNil(service.queue.job(key("chs-nanaimo-harbour")), "the current-only choice must not cancel tide work")
     }
 
     private var downloadPreferenceKeys: [String] {
@@ -238,24 +240,24 @@ final class ChsQueueTests: XCTestCase {
         service.accept(.inView)
         service.setAllCurrents(false)
         service.prioritize(lat: 48.4235, lon: -123.3705, favorites: [])
-        service.captureCohort(ids: ["chs-victoria"], heroID: "chs-victoria")
+        service.captureCohort(ids: [key("chs-victoria")], heroID: key("chs-victoria"))
         service.accept(.everything)
-        XCTAssertNotNil(service.queue.job("chs-nanaimo-harbour"))
+        XCTAssertNotNil(service.queue.job(key("chs-nanaimo-harbour")))
         service.accept(.nearby)
-        XCTAssertNil(service.queue.job("chs-nanaimo-harbour"))
-        XCTAssertNotNil(service.queue.job("chs-victoria"))
-        XCTAssertTrue(AppGroup.defaults.stringArray(forKey: AppGroup.cancelledDownloadsKey)?.contains("chs-nanaimo-harbour") == true)
+        XCTAssertNil(service.queue.job(key("chs-nanaimo-harbour")))
+        XCTAssertNotNil(service.queue.job(key("chs-victoria")))
+        XCTAssertTrue(AppGroup.defaults.stringArray(forKey: AppGroup.cancelledDownloadsKey)?.contains(key("chs-nanaimo-harbour")) == true)
         service.accept(.everything)
-        XCTAssertFalse(AppGroup.defaults.stringArray(forKey: AppGroup.cancelledDownloadsKey)?.contains("chs-nanaimo-harbour") == true)
+        XCTAssertFalse(AppGroup.defaults.stringArray(forKey: AppGroup.cancelledDownloadsKey)?.contains(key("chs-nanaimo-harbour")) == true)
         service.accept(.nearby)
 
         service.setAllCurrents(true)
-        XCTAssertNotNil(service.queue.job("chs-blackney-passage"))
+        XCTAssertNotNil(service.queue.job(key("chs-blackney-passage")))
         service.accept(.inView)
-        XCTAssertNotNil(service.queue.job("chs-blackney-passage"), "all currents still selects this gate")
+        XCTAssertNotNil(service.queue.job(key("chs-blackney-passage")), "all currents still selects this gate")
         service.setAllCurrents(false)
-        XCTAssertNil(service.queue.job("chs-blackney-passage"))
-        XCTAssertNotNil(service.queue.job("chs-victoria"))
+        XCTAssertNil(service.queue.job(key("chs-blackney-passage")))
+        XCTAssertNotNil(service.queue.job(key("chs-victoria")))
         XCTAssertEqual(AppGroup.defaults.string(forKey: AppGroup.downloadTierKey), "inView")
         XCTAssertFalse(AppGroup.defaults.bool(forKey: AppGroup.downloadAllCurrentsKey))
     }

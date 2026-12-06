@@ -175,7 +175,7 @@ import SlackwaterKit
             aliases: [], latitude: 49.337, longitude: -123.254,
             timezone: "America/Vancouver", chartDatum: "Chart", datumOffset: 3.0,
             constituents: [.init(name: "M2", amplitude: 1.5, phase: 0)])
-        let record = DerivedGateRecord(gate: ChsGateInfo.all.first { $0.id == "chs-malibu-rapids" }!,
+        let record = DerivedGateRecord(gate: ChsGateInfo.all.first { $0.id == StationSuccessors.resolve("chs-malibu-rapids") }!,
                                        port: port)
         let anchor = vancouverMidnight(2026, 8, 11)
         let now = anchor.addingTimeInterval(15 * 3600)

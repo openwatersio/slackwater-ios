@@ -495,7 +495,7 @@ struct OnlineGateDetailView: View {
         .padding(.horizontal, 16)
         .accessibilityElement(children: .contain)
         // The same id as the Downloads row's control: the card is this station's whole download status.
-        .accessibilityIdentifier("download-status-\(gate.id)")
+        .accessibilityIdentifier("download-status-\(gate.legacyID ?? gate.id)")
     }
 
     // MARK: - Download status

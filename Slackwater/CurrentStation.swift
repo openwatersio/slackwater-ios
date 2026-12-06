@@ -566,7 +566,7 @@ enum StationItem: Identifiable, Hashable {
             let record = try currentRecord(id: String(id.dropFirst("current:".count)), directory: directory)
             return record.map { .current(StationIndexInfo($0)) }
         }
-        if id.hasPrefix("chs-") {
+        if isChsStationKey(id) {
             let stations: [ChsStationInfo] = try readCatalog("chs-stations", directory: directory)
             if let record = stations.first(where: { $0.id == id }) { return .chs(record) }
             let gates: [ChsGateInfo] = try readCatalog("chs-gates", directory: directory)

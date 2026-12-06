@@ -11,7 +11,7 @@ final class DeepLinkTests: XCTestCase {
     private func assertRoundTrips(_ id: String, file: StaticString = #filePath, line: UInt = #line) throws {
         let url = try XCTUnwrap(deepLink(forStationID: id), file: file, line: line)
         let decoded = stationID(from: url)
-        XCTAssertEqual(decoded, id, file: file, line: line)
+        XCTAssertEqual(decoded, StationSuccessors.resolve(id), file: file, line: line)
         XCTAssertNotNil(StationItem.byId[decoded], "no bundled station for \(id)", file: file, line: line)
     }
 
@@ -25,6 +25,7 @@ final class DeepLinkTests: XCTestCase {
 
     func testChsID() throws {
         try assertRoundTrips("chs-abbotts-harbour")
+        try assertRoundTrips(StationSuccessors.resolve("chs-abbotts-harbour"))
     }
 
     func testTiconID() throws {

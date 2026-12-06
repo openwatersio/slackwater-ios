@@ -6,12 +6,12 @@ import CoreLocation
 final class TourStationTests: XCTestCase {
     func testPicksNanaimoRatherThanAFartherBundledStation() {
         XCTAssertEqual(tourStationID(near: CLLocationCoordinate2D(latitude: 49.1659, longitude: -123.9401)),
-                       "chs-nanaimo-harbour")
+                       StationSuccessors.resolve("chs-nanaimo-harbour"))
     }
 
     func testPicksVictoriaForAVictoriaFix() {
         XCTAssertEqual(tourStationID(near: CLLocationCoordinate2D(latitude: 48.42, longitude: -123.37)),
-                       "chs-victoria")
+                       StationSuccessors.resolve("chs-victoria"))
     }
 
     func testPicksSeattleForASeattleFix() {

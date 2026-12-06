@@ -1,144 +1,6 @@
 [
  {
-  "id": "chs-active-pass",
-  "name": "Active Pass",
-  "region": "Galiano & Mayne Islands",
-  "aliases": [],
-  "latitude": 48.8604,
-  "longitude": -123.3128,
-  "timezone": "America/Vancouver",
-  "tideReference": "chs-fulford-harbour",
-  "fitDays": 60,
-  "recipe": "bb3c78ac6991"
- },
- {
-  "id": "chs-arran-rapids",
-  "name": "Arran Rapids",
-  "region": "Stuart Island",
-  "aliases": [],
-  "latitude": 50.42,
-  "longitude": -125.14,
-  "timezone": "America/Vancouver",
-  "fitDays": 0,
-  "recipe": "bb3c78ac6991",
-  "online": true,
-  "onlineMiss": {
-   "clause": "slack_worst",
-   "value": 47.4
-  },
-  "missContext": "rapids"
- },
- {
-  "id": "chs-beazley-passage",
-  "name": "Beazley Passage",
-  "region": "Surge Narrows",
-  "aliases": [
-   "surge narrows"
-  ],
-  "latitude": 50.2263,
-  "longitude": -125.142,
-  "timezone": "America/Vancouver",
-  "tideReference": "chs-owen-bay",
-  "fitDays": 0,
-  "recipe": "bb3c78ac6991",
-  "online": true,
-  "onlineMiss": {
-   "clause": "slack_worst",
-   "value": 44.5,
-   "nearBar": true
-  }
- },
- {
-  "id": "chs-blackney-passage",
-  "name": "Blackney Passage",
-  "region": "Blackfish Sound",
-  "aliases": [],
-  "latitude": 50.555,
-  "longitude": -126.6842,
-  "timezone": "America/Vancouver",
-  "fitDays": 210,
-  "slackBoundMinutes": 45,
-  "recipe": "bb3c78ac6991"
- },
- {
-  "id": "chs-dent-rapids",
-  "name": "Dent Rapids",
-  "region": "Cordero Channel",
-  "aliases": [],
-  "latitude": 50.41,
-  "longitude": -125.2117,
-  "timezone": "America/Vancouver",
-  "fitDays": 0,
-  "recipe": "bb3c78ac6991",
-  "online": true,
-  "onlineMiss": {
-   "clause": "slack_worst",
-   "value": 51.9
-  },
-  "missContext": "rapids"
- },
- {
-  "id": "chs-dodd-narrows",
-  "name": "Dodd Narrows",
-  "region": "Northumberland Channel",
-  "aliases": [],
-  "latitude": 49.13546639419797,
-  "longitude": -123.81735084108287,
-  "timezone": "America/Vancouver",
-  "fitDays": 0,
-  "recipe": "bb3c78ac6991",
-  "online": true,
-  "onlineMiss": {
-   "clause": "slack_worst",
-   "value": 49.3
-  }
- },
- {
-  "id": "chs-first-narrows",
-  "name": "First Narrows",
-  "region": "Lions Gate Bridge",
-  "aliases": [
-   "lions gate"
-  ],
-  "latitude": 49.316,
-  "longitude": -123.1401,
-  "timezone": "America/Vancouver",
-  "tideReference": "chs-vancouver",
-  "fitDays": 60,
-  "recipe": "bb3c78ac6991"
- },
- {
-  "id": "chs-gabriola-passage",
-  "name": "Gabriola Passage",
-  "region": "Gulf Islands",
-  "aliases": [],
-  "latitude": 49.1291,
-  "longitude": -123.7043,
-  "timezone": "America/Vancouver",
-  "fitDays": 0,
-  "recipe": "bb3c78ac6991",
-  "online": true,
-  "onlineMiss": {
-   "clause": "invented_slack",
-   "value": 2
-  }
- },
- {
-  "id": "chs-gillard-passage",
-  "name": "Gillard Passage",
-  "region": "Yuculta Rapids",
-  "aliases": [
-   "yucultas"
-  ],
-  "latitude": 50.3933,
-  "longitude": -125.1567,
-  "timezone": "America/Vancouver",
-  "fitDays": 210,
-  "slackBoundMinutes": 40,
-  "recipe": "bb3c78ac6991"
- },
- {
-  "id": "chs-great-bras-dor",
+  "id": "chs/00620",
   "name": "Great Bras d'Or",
   "region": "Cape Breton Island",
   "aliases": [
@@ -147,6 +9,8 @@
    "boularderie",
    "seal island bridge"
   ],
+  "legacyID": "chs-great-bras-dor",
+  "stationCode": "00620",
   "latitude": 46.2816,
   "longitude": -60.4247,
   "timezone": "America/Glace_Bay",
@@ -159,39 +23,30 @@
   }
  },
  {
-  "id": "chs-hole-in-the-wall",
-  "name": "Hole in the Wall",
-  "region": "Okisollo Channel",
+  "id": "chs/07090",
+  "name": "Race Passage",
+  "region": "Race Rocks",
   "aliases": [],
-  "latitude": 50.3001,
-  "longitude": -125.2083,
+  "legacyID": "chs-race-passage",
+  "stationCode": "07090",
+  "latitude": 48.3067,
+  "longitude": -123.5367,
   "timezone": "America/Vancouver",
-  "tideReference": "chs-owen-bay",
   "fitDays": 0,
   "recipe": "bb3c78ac6991",
   "online": true,
   "onlineMiss": {
-   "clause": "slack_worst",
-   "value": 45.3
+   "clause": "invented_slack",
+   "value": 16
   }
  },
  {
-  "id": "chs-johnstone-strait-central",
-  "name": "Johnstone Strait - Central",
-  "region": "Port Neville",
-  "aliases": [],
-  "latitude": 50.4717,
-  "longitude": -126.1367,
-  "timezone": "America/Vancouver",
-  "fitDays": 210,
-  "provisionalSlackMinutes": 35,
-  "recipe": "bb3c78ac6991"
- },
- {
-  "id": "chs-juan-de-fuca-east",
+  "id": "chs/07100",
   "name": "Juan de Fuca - East",
   "region": "Victoria approaches",
   "aliases": [],
+  "legacyID": "chs-juan-de-fuca-east",
+  "stationCode": "07100",
   "latitude": 48.2317,
   "longitude": -123.53,
   "timezone": "America/Los_Angeles",
@@ -205,28 +60,309 @@
   "missContext": "slow_reversal"
  },
  {
-  "id": "chs-masset-sound",
-  "name": "Masset Sound",
-  "region": "Haida Gwaii",
-  "aliases": [
-   "masset channel",
-   "masset narrows",
-   "masset bar",
-   "masset harbour"
-  ],
-  "latitude": 54.0029,
-  "longitude": -132.1543,
+  "id": "chs/07129",
+  "name": "Tillicum Bridge",
+  "region": "Gorge Waterway",
+  "aliases": [],
+  "legacyID": "chs-tillicum-bridge",
+  "stationCode": "07129",
+  "latitude": 48.4464,
+  "longitude": -123.4002,
+  "timezone": "America/Vancouver",
+  "tideReference": "chs/07120",
+  "fitDays": 0,
+  "recipe": "bb3c78ac6991",
+  "online": true,
+  "onlineMiss": {
+   "clause": "invented_slack",
+   "value": 45
+  },
+  "missContext": "tidal_falls"
+ },
+ {
+  "id": "chs/07438",
+  "name": "Porlier Pass",
+  "region": "Galiano & Valdes Islands",
+  "aliases": [],
+  "legacyID": "chs-porlier-pass",
+  "stationCode": "07438",
+  "latitude": 49.015,
+  "longitude": -123.585,
+  "timezone": "America/Vancouver",
+  "tideReference": "chs/07330",
+  "fitDays": 0,
+  "recipe": "bb3c78ac6991",
+  "online": true,
+  "onlineMiss": {
+   "clause": "slack_worst",
+   "value": 53.7
+  }
+ },
+ {
+  "id": "chs/07487",
+  "name": "Dodd Narrows",
+  "region": "Northumberland Channel",
+  "aliases": [],
+  "legacyID": "chs-dodd-narrows",
+  "stationCode": "07487",
+  "latitude": 49.13546639419797,
+  "longitude": -123.81735084108287,
   "timezone": "America/Vancouver",
   "fitDays": 0,
   "recipe": "bb3c78ac6991",
   "online": true,
   "onlineMiss": {
    "clause": "slack_worst",
-   "value": 47.3
+   "value": 49.3
   }
  },
  {
-  "id": "chs-nakwakto-rapids",
+  "id": "chs/07527",
+  "name": "Active Pass",
+  "region": "Galiano & Mayne Islands",
+  "aliases": [],
+  "legacyID": "chs-active-pass",
+  "stationCode": "07527",
+  "latitude": 48.8604,
+  "longitude": -123.3128,
+  "timezone": "America/Vancouver",
+  "tideReference": "chs/07330",
+  "fitDays": 60,
+  "recipe": "bb3c78ac6991"
+ },
+ {
+  "id": "chs/07545",
+  "name": "Gabriola Passage",
+  "region": "Gulf Islands",
+  "aliases": [],
+  "legacyID": "chs-gabriola-passage",
+  "stationCode": "07545",
+  "latitude": 49.1291,
+  "longitude": -123.7043,
+  "timezone": "America/Vancouver",
+  "fitDays": 0,
+  "recipe": "bb3c78ac6991",
+  "online": true,
+  "onlineMiss": {
+   "clause": "invented_slack",
+   "value": 2
+  }
+ },
+ {
+  "id": "chs/07721",
+  "name": "First Narrows",
+  "region": "Lions Gate Bridge",
+  "aliases": [
+   "lions gate"
+  ],
+  "legacyID": "chs-first-narrows",
+  "stationCode": "07721",
+  "latitude": 49.316,
+  "longitude": -123.1401,
+  "timezone": "America/Vancouver",
+  "tideReference": "chs/07735",
+  "fitDays": 60,
+  "recipe": "bb3c78ac6991"
+ },
+ {
+  "id": "chs/07745",
+  "name": "Second Narrows",
+  "region": "Burrard Inlet",
+  "aliases": [],
+  "legacyID": "chs-second-narrows",
+  "stationCode": "07745",
+  "latitude": 49.2947,
+  "longitude": -123.0245,
+  "timezone": "America/Vancouver",
+  "tideReference": "chs/07735",
+  "fitDays": 0,
+  "recipe": "bb3c78ac6991",
+  "online": true,
+  "onlineMiss": {
+   "clause": "slack_worst",
+   "value": 80.6
+  }
+ },
+ {
+  "id": "chs/07840",
+  "name": "Beazley Passage",
+  "region": "Surge Narrows",
+  "aliases": [
+   "surge narrows"
+  ],
+  "legacyID": "chs-beazley-passage",
+  "stationCode": "07840",
+  "latitude": 50.2263,
+  "longitude": -125.142,
+  "timezone": "America/Vancouver",
+  "tideReference": "chs/08120",
+  "fitDays": 0,
+  "recipe": "bb3c78ac6991",
+  "online": true,
+  "onlineMiss": {
+   "clause": "slack_worst",
+   "value": 44.5,
+   "nearBar": true
+  }
+ },
+ {
+  "id": "chs/07845",
+  "name": "Sechelt Rapids",
+  "region": "Skookumchuck Narrows",
+  "aliases": [
+   "skookumchuck"
+  ],
+  "legacyID": "chs-sechelt-rapids",
+  "stationCode": "07845",
+  "latitude": 49.7383,
+  "longitude": -123.8983,
+  "timezone": "America/Vancouver",
+  "tideReference": "chs/07795",
+  "fitDays": 0,
+  "recipe": "bb3c78ac6991",
+  "online": true,
+  "onlineMiss": {
+   "clause": "invented_slack",
+   "value": 18
+  },
+  "missContext": "rapids",
+  "magnitudeNote": "16.5 kn flood · 16 kn ebb"
+ },
+ {
+  "id": "chs/08052",
+  "name": "Hole in the Wall",
+  "region": "Okisollo Channel",
+  "aliases": [],
+  "legacyID": "chs-hole-in-the-wall",
+  "stationCode": "08052",
+  "latitude": 50.3001,
+  "longitude": -125.2083,
+  "timezone": "America/Vancouver",
+  "tideReference": "chs/08120",
+  "fitDays": 0,
+  "recipe": "bb3c78ac6991",
+  "online": true,
+  "onlineMiss": {
+   "clause": "slack_worst",
+   "value": 45.3
+  }
+ },
+ {
+  "id": "chs/08059",
+  "name": "Gillard Passage",
+  "region": "Yuculta Rapids",
+  "aliases": [
+   "yucultas"
+  ],
+  "legacyID": "chs-gillard-passage",
+  "stationCode": "08059",
+  "latitude": 50.3933,
+  "longitude": -125.1567,
+  "timezone": "America/Vancouver",
+  "fitDays": 210,
+  "slackBoundMinutes": 40,
+  "recipe": "bb3c78ac6991"
+ },
+ {
+  "id": "chs/08064",
+  "name": "Arran Rapids",
+  "region": "Stuart Island",
+  "aliases": [],
+  "legacyID": "chs-arran-rapids",
+  "stationCode": "08064",
+  "latitude": 50.42,
+  "longitude": -125.14,
+  "timezone": "America/Vancouver",
+  "fitDays": 0,
+  "recipe": "bb3c78ac6991",
+  "online": true,
+  "onlineMiss": {
+   "clause": "slack_worst",
+   "value": 47.4
+  },
+  "missContext": "rapids"
+ },
+ {
+  "id": "chs/08108",
+  "name": "Seymour Narrows",
+  "region": "Discovery Passage",
+  "aliases": [],
+  "legacyID": "chs-seymour-narrows",
+  "stationCode": "08108",
+  "latitude": 50.1333,
+  "longitude": -125.35,
+  "timezone": "America/Vancouver",
+  "tideReference": "chs/08074",
+  "fitDays": 60,
+  "recipe": "bb3c78ac6991"
+ },
+ {
+  "id": "chs/08138",
+  "name": "Dent Rapids",
+  "region": "Cordero Channel",
+  "aliases": [],
+  "legacyID": "chs-dent-rapids",
+  "stationCode": "08138",
+  "latitude": 50.41,
+  "longitude": -125.2117,
+  "timezone": "America/Vancouver",
+  "fitDays": 0,
+  "recipe": "bb3c78ac6991",
+  "online": true,
+  "onlineMiss": {
+   "clause": "slack_worst",
+   "value": 51.9
+  },
+  "missContext": "rapids"
+ },
+ {
+  "id": "chs/08246",
+  "name": "Johnstone Strait - Central",
+  "region": "Port Neville",
+  "aliases": [],
+  "legacyID": "chs-johnstone-strait-central",
+  "stationCode": "08246",
+  "latitude": 50.4717,
+  "longitude": -126.1367,
+  "timezone": "America/Vancouver",
+  "fitDays": 210,
+  "provisionalSlackMinutes": 35,
+  "recipe": "bb3c78ac6991"
+ },
+ {
+  "id": "chs/08272",
+  "name": "Blackney Passage",
+  "region": "Blackfish Sound",
+  "aliases": [],
+  "legacyID": "chs-blackney-passage",
+  "stationCode": "08272",
+  "latitude": 50.555,
+  "longitude": -126.6842,
+  "timezone": "America/Vancouver",
+  "fitDays": 210,
+  "slackBoundMinutes": 45,
+  "recipe": "bb3c78ac6991"
+ },
+ {
+  "id": "chs/08277",
+  "name": "Weynton Passage",
+  "region": "Broughton Strait",
+  "aliases": [],
+  "legacyID": "chs-weynton-passage",
+  "stationCode": "08277",
+  "latitude": 50.6033,
+  "longitude": -126.8117,
+  "timezone": "America/Vancouver",
+  "fitDays": 0,
+  "recipe": "bb3c78ac6991",
+  "online": true,
+  "onlineMiss": {
+   "clause": "slack_worst",
+   "value": 45.3
+  }
+ },
+ {
+  "id": "chs/08450",
   "name": "Nakwakto Rapids",
   "region": "Slingsby Channel",
   "aliases": [
@@ -235,6 +371,8 @@
    "seymour inlet",
    "belize inlet"
   ],
+  "legacyID": "chs-nakwakto-rapids",
+  "stationCode": "08450",
   "latitude": 51.0967,
   "longitude": -127.5033,
   "timezone": "America/Vancouver",
@@ -249,30 +387,15 @@
   "magnitudeNote": "11.5 kn flood · 14.5 kn ebb"
  },
  {
-  "id": "chs-porlier-pass",
-  "name": "Porlier Pass",
-  "region": "Galiano & Valdes Islands",
-  "aliases": [],
-  "latitude": 49.015,
-  "longitude": -123.585,
-  "timezone": "America/Vancouver",
-  "tideReference": "chs-fulford-harbour",
-  "fitDays": 0,
-  "recipe": "bb3c78ac6991",
-  "online": true,
-  "onlineMiss": {
-   "clause": "slack_worst",
-   "value": 53.7
-  }
- },
- {
-  "id": "chs-quatsino-narrows",
+  "id": "chs/08760",
   "name": "Quatsino Narrows",
   "region": "Holberg & Rupert Inlets",
   "aliases": [
    "drake island",
    "coal harbour"
   ],
+  "legacyID": "chs-quatsino-narrows",
+  "stationCode": "08760",
   "latitude": 50.555,
   "longitude": -127.5574,
   "timezone": "America/Vancouver",
@@ -281,103 +404,26 @@
   "recipe": "bb3c78ac6991"
  },
  {
-  "id": "chs-race-passage",
-  "name": "Race Passage",
-  "region": "Race Rocks",
-  "aliases": [],
-  "latitude": 48.3067,
-  "longitude": -123.5367,
-  "timezone": "America/Vancouver",
-  "fitDays": 0,
-  "recipe": "bb3c78ac6991",
-  "online": true,
-  "onlineMiss": {
-   "clause": "invented_slack",
-   "value": 16
-  }
- },
- {
-  "id": "chs-sechelt-rapids",
-  "name": "Sechelt Rapids",
-  "region": "Skookumchuck Narrows",
+  "id": "chs/09911",
+  "name": "Masset Sound",
+  "region": "Haida Gwaii",
   "aliases": [
-   "skookumchuck"
+   "masset channel",
+   "masset narrows",
+   "masset bar",
+   "masset harbour"
   ],
-  "latitude": 49.7383,
-  "longitude": -123.8983,
-  "timezone": "America/Vancouver",
-  "tideReference": "chs-point-atkinson",
-  "fitDays": 0,
-  "recipe": "bb3c78ac6991",
-  "online": true,
-  "onlineMiss": {
-   "clause": "invented_slack",
-   "value": 18
-  },
-  "missContext": "rapids",
-  "magnitudeNote": "16.5 kn flood · 16 kn ebb"
- },
- {
-  "id": "chs-second-narrows",
-  "name": "Second Narrows",
-  "region": "Burrard Inlet",
-  "aliases": [],
-  "latitude": 49.2947,
-  "longitude": -123.0245,
-  "timezone": "America/Vancouver",
-  "tideReference": "chs-vancouver",
-  "fitDays": 0,
-  "recipe": "bb3c78ac6991",
-  "online": true,
-  "onlineMiss": {
-   "clause": "slack_worst",
-   "value": 80.6
-  }
- },
- {
-  "id": "chs-seymour-narrows",
-  "name": "Seymour Narrows",
-  "region": "Discovery Passage",
-  "aliases": [],
-  "latitude": 50.1333,
-  "longitude": -125.35,
-  "timezone": "America/Vancouver",
-  "tideReference": "chs-campbell-river",
-  "fitDays": 60,
-  "recipe": "bb3c78ac6991"
- },
- {
-  "id": "chs-tillicum-bridge",
-  "name": "Tillicum Bridge",
-  "region": "Gorge Waterway",
-  "aliases": [],
-  "latitude": 48.4464,
-  "longitude": -123.4002,
-  "timezone": "America/Vancouver",
-  "tideReference": "chs-victoria",
-  "fitDays": 0,
-  "recipe": "bb3c78ac6991",
-  "online": true,
-  "onlineMiss": {
-   "clause": "invented_slack",
-   "value": 45
-  },
-  "missContext": "tidal_falls"
- },
- {
-  "id": "chs-weynton-passage",
-  "name": "Weynton Passage",
-  "region": "Broughton Strait",
-  "aliases": [],
-  "latitude": 50.6033,
-  "longitude": -126.8117,
+  "legacyID": "chs-masset-sound",
+  "stationCode": "09911",
+  "latitude": 54.0029,
+  "longitude": -132.1543,
   "timezone": "America/Vancouver",
   "fitDays": 0,
   "recipe": "bb3c78ac6991",
   "online": true,
   "onlineMiss": {
    "clause": "slack_worst",
-   "value": 45.3
+   "value": 47.3
   }
  }
 ]

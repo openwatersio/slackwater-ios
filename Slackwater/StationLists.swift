@@ -167,7 +167,7 @@ import WidgetKit
         if inserted { ids.insert(new, at: i) }
         // The replacement inherits the dead station's *stamp* as well as its
         // slot, or the next device to sync would sort it to the end.
-        let stamp = FavoritesCloud.store?.double(forKey: FavoritesCloud.prefix + old) ?? 0
+        let stamp = FavoritesCloud.store?.double(forKey: FavoritesCloud.key(for: old)) ?? 0
         unstar(old)
         if inserted { star(new, at: stamp > 0 ? stamp : nil) }
         persist()
@@ -195,11 +195,11 @@ import WidgetKit
 
     private func star(_ id: String, at stamp: Double? = nil) {
         FavoritesCloud.store?.set(stamp ?? Date().timeIntervalSince1970,
-                                  forKey: FavoritesCloud.prefix + id)
+                                  forKey: FavoritesCloud.key(for: id))
     }
 
     private func unstar(_ id: String) {
-        FavoritesCloud.store?.removeObject(forKey: FavoritesCloud.prefix + id)
+        FavoritesCloud.store?.removeObject(forKey: FavoritesCloud.key(for: id))
     }
 
     private func cloudChanged(accountChanged: Bool, cloud: NSUbiquitousKeyValueStore) {
@@ -223,7 +223,8 @@ import WidgetKit
             cloud: FavoritesCloud.stamps(cloud.dictionaryRepresentation),
             migrated: migrated,
             now: Date().timeIntervalSince1970,
-            successors: StationSuccessors.bundled)
+            successors: StationSuccessors.bundled,
+            wireIDs: FavoritesCloud.wireIDs)
         for id in removals { cloud.removeObject(forKey: FavoritesCloud.prefix + id) }
         for (id, stamp) in writes { cloud.set(stamp, forKey: FavoritesCloud.prefix + id) }
         if !migrated { AppGroup.defaults.set(true, forKey: Self.migratedKey) }

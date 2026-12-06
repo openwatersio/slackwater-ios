@@ -86,6 +86,16 @@ struct ChartPackSpec: Hashable {
     let minZoom: Double, maxZoom: Double
 }
 
+// Use the old key only for a verified rename of the same record so its downloaded chart remains available.
+func chartPackStationID(_ item: StationItem) -> String {
+    switch item {
+    case .chs(let station): station.legacyID ?? station.id
+    case .chsCurrent(let station): station.legacyID ?? station.id
+    case .chsGate(let station): station.legacyID ?? station.id
+    default: item.id
+    }
+}
+
 /// The full desired pack set for a fix and the starred/downloaded stations.
 /// Pure: the manager diffs this against MLNOfflineStorage's actual packs.
 func desiredChartPacks(fix: (lat: Double, lon: Double)?,
@@ -281,7 +291,7 @@ final class ChartPackManager: NSObject, ObservableObject {
         let stations = Set(FavoritesStore.shared.ids + RecentsStore.shared.ids)
             .compactMap { id -> (String, Double, Double)? in
                 guard let item = StationItem.byId[id] else { return nil }
-                return (id, item.latitude, item.longitude)
+                return (chartPackStationID(item), item.latitude, item.longitude)
             }
         let desired = desiredChartPacks(fix: fix, stations: stations)
         let desiredByKey = Dictionary(uniqueKeysWithValues: desired.map { ($0.key, $0) })
