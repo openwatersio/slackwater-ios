@@ -42,10 +42,23 @@ export async function sourceCredits(stations) {
   return credits;
 }
 
-/** The database's bare-id records by id, in the field names the CHS generators read. */
+const CHS = "Canadian Hydrographic Service";
+export const isChsKey = (id) =>
+  id.startsWith("chs-") || id.startsWith("chs/") || id === "slackwater/1-malibu";
+export const stationItemId = (kind, id) =>
+  (kind === "current" && !isChsKey(id)) ? `current:${id}` : id;
+
+/** The verified database rename keeps the station and its datum. */
+export function chsKeySuccessor(old, station, live) {
+  if (station?.legacy_id !== old) return undefined;
+  const id = stationItemId(station.kind, station.id);
+  return live.has(id) ? { id, datumShiftM: 0 } : undefined;
+}
+
+/** Curated records and CHS identities, in the field names the catalog generators read. */
 export async function curatedRecords() {
   const db = await loadStations();
-  return Object.fromEntries(db.all.filter((s) => !s.id.includes("/")).map((s) => {
+  return Object.fromEntries(db.all.filter((s) => s.source?.name === CHS || !s.id.includes("/")).map((s) => {
     const c = s.current ?? {};
     return [s.id, {
       name: s.name,
@@ -58,6 +71,9 @@ export async function curatedRecords() {
       province: s.region_code?.split("-")[1],
       provider: s.source?.name === NOAA ? "noaa" : "chs",
       kind: s.kind,
+      legacyID: s.legacy_id,
+      stationCode: s.chs_station_code,
+      live: s.chs_live,
       tideReference: c.tide_reference,
       magnitudeNote: c.magnitude_note,
       chsFit: c.chs_fit,
@@ -139,7 +155,7 @@ export const REGION_WORD = {
  * the same reason this module is side-effect-free at import.
  */
 export function tombstones({ shipping, previous = [], existing = [] }) {
-  const live = new Set(shipping.map((s) => s.id));
+  const live = new Set(shipping.flatMap((s) => [s.id, ...(s.legacyID ? [s.legacyID] : [])]));
   const gone = new Map();
   for (const s of [...previous, ...existing]) {
     if (live.has(s.id) || gone.has(s.id)) continue;

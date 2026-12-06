@@ -145,7 +145,7 @@ func printCoverageNote(range: Range<Date>, covered: [Range<Date>]?, tz: TimeZone
 /// tcdb names its publisher. A CHS place prints "CHS" alone: its key (`chs-sechelt-rapids`)
 /// is this app's, and the bundle carries no CHS station code. Anything else prints its ID.
 func printSourceLabel(id: String, publisher: String? = nil) -> String {
-    if id.hasPrefix("chs-") { return "CHS" }
+    if isChsStationKey(id) { return "CHS" }
     let parts = id.split(separator: "/", maxSplits: 1).map(String.init)
     guard parts.count == 2 else { return id }
     if parts[0] == "noaa" { return "NOAA \(parts[1])" }

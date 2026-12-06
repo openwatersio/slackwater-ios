@@ -16,6 +16,8 @@ struct ChsCurrentGateInfo: Decodable, Identifiable, Hashable, StationIdentity {
     let tideReference: String?
     let fitDays: Double
     let provisionalSlackMinutes: Int?
+    var legacyID: String? = nil
+    var stationCode: String? = nil
     var online: Bool? = nil
     var slackBoundMinutes: Int? = nil
     var recipe: String? = nil
@@ -65,7 +67,7 @@ extension ChsModelStore {
     /// The online gate's fetched window lives beside the fitted models, under
     /// its own suffix — same reason `-current.json` doesn't shadow `.json`.
     static func onlineUrl(_ stationID: String) -> URL {
-        dir.appendingPathComponent("\(stationID)-online-v2")
+        dir.appendingPathComponent(filename(stationID, suffix: "-online-v2", extension: ""))
     }
 
     static func legacyOnlineUrl(_ stationID: String) -> URL {
@@ -109,6 +111,11 @@ extension ChsModelStore {
     }
 
     private static func onlineParts(_ stationID: String) -> (vector: ChsOnlineStore?, legacy: ChsOnlineStore?)? {
+        if let old = legacyIDs[stationID],
+           !FileManager.default.fileExists(atPath: onlineUrl(stationID).path),
+           !FileManager.default.fileExists(atPath: legacyOnlineUrl(stationID).path) {
+            migrateFiles(rekeys: [old: stationID])
+        }
         let currentURL = onlineUrl(stationID), oldURL = legacyOnlineUrl(stationID)
         let currentSignature = onlineSignature(currentURL), oldSignature = onlineSignature(oldURL)
         guard currentSignature != nil || oldSignature != nil else { return nil }
@@ -185,7 +192,7 @@ func prefetchAnchor(after window: ChsOnlineWindow, tz: TimeZone) -> Date {
 /// question, not a staleness heuristic — see `covers`.
 struct ChsOnlineWindow: Codable, Sendable {
     var schemaVersion = 1
-    let stationID: String
+    var stationID: String
     let iwlsName: String
     /// The gate's own timezone (added beyond the brief's shape), carried
     /// alongside the window's dates without reaching back into the bundled
@@ -390,8 +397,8 @@ struct ChsOnlineWindow: Codable, Sendable {
 /// samples, and claiming it renders a strip with a dead zone.
 struct ChsOnlineStore: Codable {
     var schemaVersion = 2
-    let stationID: String
-    let blocks: [ChsOnlineWindow]
+    var stationID: String
+    var blocks: [ChsOnlineWindow]
 
     /// The block whose span contains `window`'s — what `saveOnline` returns:
     /// the caller's copy must never be narrower than the disk's.
@@ -480,7 +487,7 @@ extension ChsCurrentGateInfo {
 
 extension CurrentStationRecord {
     /// Fitted-on-device CHS gate, vs a bundled NOAA harmonic station.
-    var isChs: Bool { id.hasPrefix("chs-") }
+    var isChs: Bool { isChsStationKey(id) }
     /// This record's `StationItem` id — what the favorite star and the
     /// Recents record must write for the list to resolve it. NOAA current
     /// stations are namespaced "current:<id>" (Friday Harbor has both a tide

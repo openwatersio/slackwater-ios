@@ -6,30 +6,46 @@ struct ChsModelRequest: Codable, Hashable {
     let stationID: String
     let isCurrent: Bool
 
+    private var canonicalID: String { ChsModelStore.rekeys[stationID] ?? stationID }
+
+    var wireRequest: Self {
+        // The paired phone may still be running the build that only knows the legacy ID.
+        Self(stationID: ChsModelStore.legacyIDs[canonicalID] ?? canonicalID, isCurrent: isCurrent)
+    }
+
     func decode(_ data: Data) -> ChsModel? {
-        guard let model = try? JSONDecoder().decode(ChsModel.self, from: data),
-              model.schemaVersion == 1, model.stationID == stationID,
+        let id = canonicalID
+        guard var model = try? JSONDecoder().decode(ChsModel.self, from: data),
+              model.schemaVersion == 1, model.stationID == id || model.stationID == wireRequest.stationID,
               model.offset.isFinite, model.rms.isFinite, !model.constituents.isEmpty,
               model.constituents.allSatisfy({ $0.amplitude.isFinite && $0.phase.isFinite }) else { return nil }
+        model.stationID = id
         if isCurrent {
-            guard let gate = ChsCurrentGateInfo.all.first(where: { $0.id == stationID }),
+            guard let gate = ChsCurrentGateInfo.all.first(where: { $0.id == id }),
                   gate.usableModel(model) != nil, !gate.isProvisional(model) else { return nil }
         } else {
-            guard ChsStationInfo.all.contains(where: { $0.id == stationID }) else { return nil }
+            guard ChsStationInfo.all.contains(where: { $0.id == id }) else { return nil }
         }
         return model
     }
 
     func reply(from directory: URL = ChsModelStore.dir) -> Data {
         // Resolve only bundled identities before constructing a file path.
+        let id = canonicalID
         let known = isCurrent
-            ? ChsCurrentGateInfo.all.contains { $0.id == stationID && !$0.isOnline }
-            : ChsStationInfo.all.contains { $0.id == stationID }
+            ? ChsCurrentGateInfo.all.contains { $0.id == id && !$0.isOnline }
+            : ChsStationInfo.all.contains { $0.id == id }
         guard known else { return Data() }
-        let name = ChsModelStore.url(stationID, suffix: isCurrent ? "-current" : "").lastPathComponent
-        guard let data = try? Data(contentsOf: directory.appendingPathComponent(name)),
-              data.count <= 60 * 1024, decode(data) != nil else { return Data() }
-        return data
+        let suffix = isCurrent ? "-current" : ""
+        for candidate in [id, ChsModelStore.legacyIDs[id]].compactMap({ $0 }) {
+            let name = ChsModelStore.filename(candidate, suffix: suffix)
+            guard let data = try? Data(contentsOf: directory.appendingPathComponent(name)),
+                  data.count <= 60 * 1024, var model = decode(data) else { continue }
+            if stationID == candidate { return data }
+            model.stationID = stationID
+            if let reply = try? JSONEncoder().encode(model), reply.count <= 60 * 1024 { return reply }
+        }
+        return Data()
     }
 }
 
@@ -114,14 +130,14 @@ final class ChsModelTransfer: NSObject, WCSessionDelegate, @unchecked Sendable {
         for start in stride(from: 0, to: pending.count, by: ChsModelBatch.limit) {
             try Task.checkCancellation()
             let batch = Array(pending[start..<min(start + ChsModelBatch.limit, pending.count)])
-            let response = await exchange(try JSONEncoder().encode(ChsModelBatch(requests: batch)))
+            let response = await exchange(try JSONEncoder().encode(ChsModelBatch(requests: batch.map(\.wireRequest))))
             try Task.checkCancellation()
             guard let response, let replies = try? JSONDecoder().decode([String: Data].self, from: response) else {
                 cacheLock.withLock { unavailableUntil = .now.addingTimeInterval(30) }
                 break
             }
             for request in batch {
-                if let data = replies[request.stationID], let model = request.decode(data) {
+                if let data = replies[request.wireRequest.stationID], let model = request.decode(data) {
                     models[request.stationID] = model
                 } else {
                     _ = cacheLock.withLock { missing.insert(request) }

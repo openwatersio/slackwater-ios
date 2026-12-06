@@ -28,7 +28,7 @@ import { join } from "node:path";
 // #469 moves them: the URL a station is shared at and the record it is drawn
 // from are two decisions, and this file is only the first.
 import { loadStations } from "@slackwater/database";
-import { here, writeBundle, stationSuccessors, round3 } from "./bundle.mjs";
+import { here, writeBundle, stationSuccessors, round3, stationItemId as itemId, chsKeySuccessor } from "./bundle.mjs";
 
 const db = await loadStations();
 
@@ -81,7 +81,11 @@ function routesById(kind) {
 function narrow(kind, files) {
   const routes = routesById(kind);
   const table = {};
-  const former = { ...(previous.former?.[kind] ?? {}) };
+  const previousID = new Map(db.all.flatMap((s) => s.legacy_id ? [[s.id, s.legacy_id]] : []));
+  const canonicalID = (id) => db.byId(id)?.id ?? id;
+  const former = Object.fromEntries(
+    Object.entries(previous.former?.[kind] ?? {}).map(([slug, id]) => [slug, canonicalID(id)]),
+  );
   const missing = [];
   for (const id of files.flatMap(ids)) {
     const route = routes.get(id);
@@ -90,7 +94,8 @@ function narrow(kind, files) {
       continue;
     }
     table[id] = route.slug;
-    for (const old of [previous[kind]?.[id], ...route.former]) {
+    const legacyID = previousID.get(id);
+    for (const old of [previous[kind]?.[id], legacyID && previous[kind]?.[legacyID], ...route.former]) {
       const corrected = kind === "tide" && CORRECTED.has(old);
       if (old && old !== route.slug && !corrected) former[old] = id;
     }
@@ -149,7 +154,6 @@ const size = writeBundle(out, slugs);
  * Keyed by `StationItem` id, the id a device saved: a NOAA current carries the
  * app's `current:` prefix, everything else is the catalog id.
  */
-const itemId = (kind, id) => (kind === "current" && !id.startsWith("chs-") ? `current:${id}` : id);
 const readOr = (file, fallback) => {
   try {
     return JSON.parse(readFileSync(join(res, file), "utf8"));
@@ -214,6 +218,8 @@ const sameGaugeIds = (id) => [db.byId(id)?.quality?.redundant, ...(duplicatesOf.
  * to it rather than being tombstoned when the bundle keeps the other record.
  */
 const successorOf = (item) => {
+  const renamed = chsKeySuccessor(item, db.byId(item), live);
+  if (renamed) return renamed;
   const kind = item.startsWith("current:") || (!routesByKind.tide.has(item) && routesByKind.current.has(item))
     ? "current" : "tide";
   const id = item.replace(/^current:/, "");
@@ -223,6 +229,9 @@ const successorOf = (item) => {
   const shift = kind === "tide" ? datumShift(id, twin) : undefined;
   return shift === undefined ? { id: itemId(kind, twin) } : { id: itemId(kind, twin), datumShiftM: shift };
 };
+for (const s of db.all) {
+  if (s.legacy_id && chsKeySuccessor(s.legacy_id, s, live)) departed.push(s.legacy_id);
+}
 const { successors, tombstones } = stationSuccessors({
   departed,
   live,

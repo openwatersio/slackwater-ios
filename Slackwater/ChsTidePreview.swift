@@ -8,7 +8,7 @@ struct ChsTidePreview: Codable, Sendable {
         let height: Double
     }
 
-    let stationID: String
+    var stationID: String
     let fetchedAt: Date
     let samples: [Sample]
 

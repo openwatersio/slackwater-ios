@@ -306,6 +306,7 @@ final class ChsFitService: ObservableObject {
 
     init(onlineStatus: Published<Bool>.Publisher = Connectivity.shared.$online) {
         ChsModelStore.resetIfRequested()
+        ChsModelStore.migrateFiles()
         let now = appNow()
         onlineIncompleteRetryAfter = (UserDefaults.standard.dictionary(forKey: Self.incompleteRetryKey) as? [String: Date] ?? [:])
             .filter { $0.value > now && $0.value <= now.addingTimeInterval(onlineIncompleteCooldown) }
@@ -345,14 +346,15 @@ final class ChsFitService: ObservableObject {
             }
         }
         let legacyCandidates = ChsCurrentGateInfo.all.filter {
-            $0.isOnline && !cancelledDownloads.contains($0.id) && (files.contains($0.id + "-online.json") || files.contains($0.id + "-online-v2"))
+            $0.isOnline && !cancelledDownloads.contains($0.id) && (files.contains(ChsModelStore.filename($0.id, suffix: "-online"))
+                || files.contains(ChsModelStore.filename($0.id, suffix: "-online-v2", extension: "")))
         }.map { (id: $0.id, today: todayLocal($0.tz)) }
         #if os(iOS)
         Self.invalidateCurrentCalendars(in: files)
         #endif
         var jobs: [ChsJob] = []
         for var job in Self.candidates {
-            let stored = files.contains(job.isCurrent ? "\(job.id)-current.json" : "\(job.id).json")
+            let stored = files.contains(ChsModelStore.filename(job.id, suffix: job.isCurrent ? "-current" : ""))
             if stored, !job.isCurrent, let model = ChsModelStore.load(job.id),
                let info = ChsStationInfo.all.first(where: { $0.id == job.id }) {
                 tideRecords[job.id] = info.record(with: model)
@@ -362,7 +364,7 @@ final class ChsFitService: ObservableObject {
                 currentRecords[job.id] = gate.record(with: model)
                 // A usable provisional model still needs the remaining download when selected.
                 if gate.isProvisional(model) { provisional.insert(job.id) } else { job.status = .ready }
-            } else if !job.isCurrent, files.contains("\(job.id)-tide-preview.json"),
+            } else if !job.isCurrent, files.contains(ChsModelStore.filename(job.id, suffix: "-tide-preview")),
                       let preview = ChsModelStore.loadTidePreview(job.id) {
                 tidePreviews[job.id] = preview
             } else if !stored, !requestedDownloads.contains(job.id) {
@@ -414,8 +416,10 @@ final class ChsFitService: ObservableObject {
     static func invalidateCurrentCalendars(in files: Set<String>, directory: URL = ChsModelStore.dir,
                                            defaults: UserDefaults = AppGroup.defaults) {
         var invalid: Set<String> = []
-        for gate in ChsCurrentGateInfo.all where files.contains(gate.id + "-current.json") {
-            let url = directory.appendingPathComponent(gate.id + "-current.json")
+        for gate in ChsCurrentGateInfo.all {
+            let name = ChsModelStore.filename(gate.id, suffix: "-current")
+            guard files.contains(name) else { continue }
+            let url = directory.appendingPathComponent(name)
             let model = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(ChsModel.self, from: $0) }
             if model.flatMap(gate.usableModel) == nil { invalid.insert(gate.id) }
         }
@@ -438,21 +442,21 @@ final class ChsFitService: ObservableObject {
             guard file.hasSuffix(".json") || file.hasSuffix("-online-v2") else { return false }
             let stem = file.hasSuffix(".json") ? String(file.dropLast(5)) : file
             if stem.hasSuffix("-tide-preview") {
-                return !ports.contains(String(stem.dropLast("-tide-preview".count)))
+                return !ports.contains(ChsModelStore.stationID(fromFilenameStem: String(stem.dropLast("-tide-preview".count))))
             }
             if stem.hasSuffix("-current") {
-                let id = String(stem.dropLast("-current".count))
+                let id = ChsModelStore.stationID(fromFilenameStem: String(stem.dropLast("-current".count)))
                 return !gates.contains(id) || onlineGates.contains(id)
             }
             if stem.hasSuffix("-online-v2") {
-                let id = String(stem.dropLast("-online-v2".count))
+                let id = ChsModelStore.stationID(fromFilenameStem: String(stem.dropLast("-online-v2".count)))
                 return !gates.contains(id) || !onlineGates.contains(id)
             }
             if stem.hasSuffix("-online") {
-                let id = String(stem.dropLast("-online".count))
+                let id = ChsModelStore.stationID(fromFilenameStem: String(stem.dropLast("-online".count)))
                 return !gates.contains(id) || !onlineGates.contains(id)
             }
-            return !ports.contains(stem)
+            return !ports.contains(ChsModelStore.stationID(fromFilenameStem: stem))
         }
     }
 
@@ -465,22 +469,24 @@ final class ChsFitService: ObservableObject {
     /// Runs off the listing `init` already has in hand, so it costs no I/O on
     /// the overwhelmingly common no-orphans launch.
     private static func sweepOrphans(_ files: Set<String>) {
-        let ports = Set(ChsStationInfo.all.map(\.id))
-        let gates = Set(ChsCurrentGateInfo.all.map(\.id))
+        let ports = Set(ChsStationInfo.all.flatMap { [$0.id, $0.legacyID].compactMap { $0 } })
+        let gates = Set(ChsCurrentGateInfo.all.flatMap { [$0.id, $0.legacyID].compactMap { $0 } })
         // Keep this conservative guard for an unexpectedly empty catalog:
         // nothing is worth deleting on that evidence. Bundled catalog lookup,
         // read, and decode failures terminate through the required loader.
         guard !ports.isEmpty, !gates.isEmpty else { return }
         for file in orphanFiles(in: files, ports: ports, gates: gates,
-                                onlineGates: Set(ChsCurrentGateInfo.all.filter(\.isOnline).map(\.id))) {
+                                onlineGates: Set(ChsCurrentGateInfo.all.filter(\.isOnline).flatMap { [$0.id, $0.legacyID].compactMap { $0 } })) {
             // The chunk cache is keyed by IWLS id, which only the model
             // carries — read it before the file goes. Best effort: an
             // `-online.json` decodes as no model and keeps its chunks, and a
             // chunk cache is re-fetchable by definition.
-            if file.hasSuffix(".json"), let model: ChsModel = ChsModelStore.load(String(file.dropLast(5)), suffix: "") {
+            let url = ChsModelStore.dir.appendingPathComponent(file)
+            if file.hasSuffix(".json"), let data = try? Data(contentsOf: url),
+               let model = try? JSONDecoder().decode(ChsModel.self, from: data) {
                 IwlsFetcher.chunkCache.purge(model.iwlsID, includingEmpty: true)
             }
-            try? FileManager.default.removeItem(at: ChsModelStore.dir.appendingPathComponent(file))
+            try? FileManager.default.removeItem(at: url)
         }
 
     }

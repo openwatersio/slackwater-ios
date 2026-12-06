@@ -20,9 +20,21 @@ struct ChsStationInfo: Decodable, Identifiable, Hashable, StationIdentity {
     let latitude: Double
     let longitude: Double
     let timezone: String
+    var legacyID: String? = nil
+    var stationCode: String? = nil
+    var live: ChsLiveAvailability? = nil
     var tz: TimeZone { TimeZone(identifier: timezone) ?? .current }
 
     static let all: [ChsStationInfo] = bundled("chs-stations")
+}
+
+struct ChsLiveAvailability: Decodable, Hashable {
+    let available: Bool
+    let checked_at: String
+}
+
+func isChsStationKey(_ id: String) -> Bool {
+    id.hasPrefix("chs-") || id.hasPrefix("chs/") || id == "slackwater/1-malibu"
 }
 
 /// Identity for a station that HAS shipped and no longer does
@@ -53,7 +65,7 @@ struct StationTombstone: Decodable, Identifiable, Hashable, StationIdentity {
 
     /// CHS withdrew the station. Every other tombstone is a station Slackwater
     /// stopped carrying, which says nothing about its publisher.
-    var isChsWithdrawal: Bool { id.hasPrefix("chs-") }
+    var isChsWithdrawal: Bool { isChsStationKey(id) }
     static let byId: [String: StationTombstone] =
         Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 }
@@ -100,7 +112,7 @@ struct UnavailableStation: Decodable, Identifiable, Hashable, StationIdentity {
 /// either pre-merge shape ever wrote to a device still decodes.
 struct ChsModel: Codable {
     var schemaVersion = 1
-    let stationID: String     // registry key
+    var stationID: String     // registry key
     let iwlsID: String        // resolved at runtime by position (never bundled)
     let iwlsName: String
     let fittedAt: Date
@@ -162,13 +174,76 @@ enum ChsModelStore {
         return dest
     }()
 
+    static let rekeys = Dictionary(
+        ChsStationInfo.all.compactMap { station in station.legacyID.map { ($0, station.id) } }
+            + ChsCurrentGateInfo.all.compactMap { gate in gate.legacyID.map { ($0, gate.id) } },
+        uniquingKeysWith: { old, _ in old }
+    )
+    static let legacyIDs = Dictionary(rekeys.map { ($0.value, $0.key) }, uniquingKeysWith: { old, _ in old })
+
+    static func filename(_ stationID: String, suffix: String = "", extension ext: String = ".json") -> String {
+        let escaped = stationID.replacingOccurrences(of: "%", with: "%25").replacingOccurrences(of: "/", with: "%2F")
+        return escaped + suffix + ext
+    }
+
+    static func stationID(fromFilenameStem stem: String) -> String {
+        stem.removingPercentEncoding ?? stem
+    }
+
     static func url(_ stationID: String, suffix: String = "") -> URL {
-        dir.appendingPathComponent("\(stationID)\(suffix).json")
+        dir.appendingPathComponent(filename(stationID, suffix: suffix))
+    }
+
+    static func migrateFiles(in directory: URL = dir, rekeys: [String: String] = ChsModelStore.rekeys) {
+        guard !rekeys.isEmpty, let files = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return }
+        for name in files {
+            let suffixes = ["-tide-preview.json", "-current.json", "-online.json", "-online-v2", ".json"]
+            guard let suffix = suffixes.first(where: { name.hasSuffix($0) }) else { continue }
+            let old = stationID(fromFilenameStem: String(name.dropLast(suffix.count)))
+            guard let canonical = rekeys[old] else { continue }
+            let destination = directory.appendingPathComponent(filename(canonical, extension: suffix))
+            guard !FileManager.default.fileExists(atPath: destination.path),
+                  let data = try? Data(contentsOf: directory.appendingPathComponent(name)),
+                  let rewritten = rekey(data, from: old, to: canonical, suffix: suffix) else { continue }
+            // Linking the complete copy leaves an existing canonical file and the downgrade copy intact.
+            let temporary = directory.appendingPathComponent(".rekey-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: temporary) }
+            try? rewritten.write(to: temporary, options: .atomic)
+            try? FileManager.default.linkItem(at: temporary, to: destination)
+        }
+    }
+
+    private static func rekey(_ data: Data, from old: String, to canonical: String, suffix: String) -> Data? {
+        let decoder = JSONDecoder(), encoder = JSONEncoder()
+        switch suffix {
+        case "-tide-preview.json":
+            guard var value = try? decoder.decode(ChsTidePreview.self, from: data), value.stationID == old else { return nil }
+            value.stationID = canonical
+            return try? encoder.encode(value)
+        case "-online.json", "-online-v2":
+            if var store = try? decoder.decode(ChsOnlineStore.self, from: data) {
+                guard store.stationID == old, store.blocks.allSatisfy({ $0.stationID == old }) else { return nil }
+                store.stationID = canonical
+                for index in store.blocks.indices { store.blocks[index].stationID = canonical }
+                return try? encoder.encode(store)
+            }
+            guard var value = try? decoder.decode(ChsOnlineWindow.self, from: data), value.stationID == old else { return nil }
+            value.stationID = canonical
+            return try? encoder.encode(value)
+        default:
+            guard var value = try? decoder.decode(ChsModel.self, from: data), value.stationID == old else { return nil }
+            value.stationID = canonical
+            return try? encoder.encode(value)
+        }
     }
 
     static func load<T: Decodable>(_ stationID: String, suffix: String) -> T? {
-        guard let data = try? Data(contentsOf: url(stationID, suffix: suffix)) else { return nil }
-        return try? JSONDecoder().decode(T.self, from: data)
+        if let data = try? Data(contentsOf: url(stationID, suffix: suffix)),
+           let model = try? JSONDecoder().decode(T.self, from: data) { return model }
+        guard let old = legacyIDs[stationID],
+              let data = try? Data(contentsOf: url(old, suffix: suffix)),
+              let rewritten = rekey(data, from: old, to: stationID, suffix: suffix + ".json") else { return nil }
+        return try? JSONDecoder().decode(T.self, from: rewritten)
     }
 
     static func save<T: Encodable>(_ value: T, id: String, suffix: String) throws {
@@ -191,13 +266,14 @@ enum ChsModelStore {
 extension ChsModelStore {
     /// Current models must pass the same recipe/window check as the detail loader.
     static func fittedIDs(in directory: URL = dir) -> Set<String> {
+        migrateFiles(in: directory)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         return Set(names.compactMap { name -> String? in
             guard name.hasSuffix(".json") || name.hasSuffix("-online-v2") else { return nil }
             let stem = name.hasSuffix(".json") ? String(name.dropLast(5)) : name
             if stem.hasSuffix("-online") || stem.hasSuffix("-online-v2") {
                 let suffix = stem.hasSuffix("-online-v2") ? "-online-v2" : "-online"
-                let id = String(stem.dropLast(suffix.count))
+                let id = stationID(fromFilenameStem: String(stem.dropLast(suffix.count)))
                 let store: ChsOnlineStore?
                 if directory == dir {
                     store = loadOnline(id)
@@ -212,8 +288,8 @@ extension ChsModelStore {
                       store.blocks.contains(where: { $0.stationID == id && $0.hasVectors && $0.times.count > 1 }) else { return nil }
                 return id + "-online"
             }
-            guard stem.hasSuffix("-current") else { return stem }
-            let id = String(stem.dropLast("-current".count))
+            guard stem.hasSuffix("-current") else { return stationID(fromFilenameStem: stem) }
+            let id = stationID(fromFilenameStem: String(stem.dropLast("-current".count)))
             guard let gate = ChsCurrentGateInfo.all.first(where: { $0.id == id }),
                   let data = try? Data(contentsOf: directory.appendingPathComponent(name)),
                   let model = try? JSONDecoder().decode(ChsModel.self, from: data),
@@ -279,7 +355,7 @@ extension ChsModelStore {
 
 extension TideStationRecord {
     /// Fitted-on-device CHS station, vs a bundled NOAA harmonic station.
-    var isChs: Bool { id.hasPrefix("chs-") }
+    var isChs: Bool { isChsStationKey(id) }
 }
 
 /// Presentation cadence follows each engine recipe independently of the request grid.

@@ -172,4 +172,29 @@ final class ChsModelTransferTests: XCTestCase {
         XCTAssertLessThanOrEqual(batch.reply(from: dir).count, 60 * 1024)
     }
 
+
+    func testLegacyModelMigratesToASafeCanonicalFilenameAndKeepsOriginal() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let old = dir.appendingPathComponent("chs-victoria.json")
+        try JSONEncoder().encode(model()).write(to: old)
+
+        let migration = ["chs-victoria": "chs/07120"]
+        ChsModelStore.migrateFiles(in: dir, rekeys: migration)
+        let filename = ChsModelStore.filename("chs/07120")
+        XCTAssertEqual(filename, "chs%2F07120.json")
+        let destination = dir.appendingPathComponent(filename)
+        let data = try Data(contentsOf: destination)
+        XCTAssertEqual(try JSONDecoder().decode(ChsModel.self, from: data).stationID, "chs/07120")
+        XCTAssertEqual(try JSONDecoder().decode(ChsModel.self, from: Data(contentsOf: old)).stationID, "chs-victoria")
+        XCTAssertEqual(ChsModelStore.stationID(fromFilenameStem: String(filename.dropLast(5))), "chs/07120")
+
+        var refreshed = try JSONDecoder().decode(ChsModel.self, from: data)
+        refreshed.schemaVersion = 2
+        let refreshedBytes = try JSONEncoder().encode(refreshed)
+        try refreshedBytes.write(to: destination)
+        ChsModelStore.migrateFiles(in: dir, rekeys: migration)
+        XCTAssertEqual(try Data(contentsOf: destination), refreshedBytes)
+    }
 }

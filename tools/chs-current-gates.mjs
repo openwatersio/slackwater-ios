@@ -32,6 +32,7 @@ export function currentGate(id, e, ports, stamp = recipe.stamp) {
   const online = !fit || fit.tier === "online";
   return {
     id, name: e.name, region: e.context, aliases: e.aliases ?? [],
+    legacyID: e.legacyID, stationCode: e.stationCode,
     latitude: e.position[0], longitude: e.position[1], timezone: tzLookup(...e.position),
     tideReference: ports.some(p => p.id === e.tideReference) ? e.tideReference : undefined,
     fitDays: online ? 0 : fit.days,

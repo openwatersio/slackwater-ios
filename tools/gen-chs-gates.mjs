@@ -53,6 +53,7 @@ for (const [id, e] of Object.entries(registry)) {
     hwLagMinutes: e.derived.hwLagMinutes,
     lwLagMinutes: e.derived.lwLagMinutes,
     magnitudeNote: e.magnitudeNote,
+    legacyID: e.legacyID,
   });
 }
 

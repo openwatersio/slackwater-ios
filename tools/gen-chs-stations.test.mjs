@@ -46,7 +46,7 @@ test("no name carries a double-encoded UTF-8 sequence", () => {
 // the name that ships. The id keeps the mangled slug on purpose — it is what
 // stored fitted models are keyed by.
 test("station 00550 ships its English name only", () => {
-  const sable = stations.find((s) => s.id === "chs-sable-island-sable-azle-de");
+  const sable = stations.find((s) => s.stationCode === "00550" || s.id === "chs-sable-island-sable-azle-de");
   assert.equal(sable?.name, "Sable Island");
   assert.ok(sable.aliases.includes("sable, île de"), "French half stays searchable");
 });
