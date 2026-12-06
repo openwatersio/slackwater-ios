@@ -17,8 +17,10 @@ final class ChsModelTransferTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         try JSONEncoder().encode(model()).write(to: dir.appendingPathComponent(ChsModelStore.url("chs-victoria").lastPathComponent))
         let request = ChsModelRequest(stationID: "chs-victoria", isCurrent: false)
-        let received = try XCTUnwrap(request.decode(request.reply(from: dir)))
-        XCTAssertEqual(received.stationID, "chs-victoria")
+        let reply = request.reply(from: dir)
+        XCTAssertEqual(try JSONDecoder().decode(ChsModel.self, from: reply).stationID, "chs-victoria")
+        let received = try XCTUnwrap(request.decode(reply))
+        XCTAssertEqual(received.stationID, StationSuccessors.resolve("chs-victoria"))
         XCTAssertEqual(received.fittedAt, Date(timeIntervalSince1970: 100))
         XCTAssertEqual(received.constituents.first?.amplitude, 1)
     }
@@ -63,7 +65,7 @@ final class ChsModelTransferTests: XCTestCase {
         let bytes = try JSONEncoder().encode(["chs-victoria": JSONEncoder().encode(model())])
         let transfer = ChsModelTransfer(send: { _, reply in reply(bytes) }, timeout: 0.1)
         let received = try await transfer.model(for: ChsModelRequest(stationID: "chs-victoria", isCurrent: false))
-        XCTAssertEqual(received?.stationID, "chs-victoria")
+        XCTAssertEqual(received?.stationID, StationSuccessors.resolve("chs-victoria"))
     }
 
     func testUnresponsivePhoneFallsBack() async throws {

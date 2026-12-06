@@ -143,7 +143,7 @@ import XCTest
         XCTAssertNil(StationItem.byId[ticon], "TICON's Wellington no longer ships")
         restore(store, ["chs-victoria", ticon])
         store.migrate(StationSuccessors.bundled)
-        XCTAssertEqual(store.ids, ["chs-victoria", "linz/071"])
+        XCTAssertEqual(store.ids, [StationSuccessors.resolve("chs-victoria"), "linz/071"])
         XCTAssertEqual(StationItem.byId["linz/071"]?.name, "Wellington")
     }
 

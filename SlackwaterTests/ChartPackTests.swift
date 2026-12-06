@@ -118,6 +118,17 @@ final class ChartPackTests: XCTestCase {
         XCTAssertEqual(packs.filter { $0.key.hasPrefix("area/") }.count, 9)
     }
 
+    func testExactChsRenameRetainsOfflineChartPacks() {
+        var victoria = ChsStationInfo(id: "chs/07120", name: "Victoria", region: "BC", aliases: [],
+                                      latitude: 48.4243, longitude: -123.3709, timezone: "America/Vancouver")
+        let old = desiredChartPacks(fix: nil, stations: [("chs-victoria", victoria.latitude, victoria.longitude)])
+        victoria.legacyID = "chs-victoria"
+        let upgraded = desiredChartPacks(fix: nil, stations: [
+            (chartPackStationID(.chs(victoria)), victoria.latitude, victoria.longitude)
+        ])
+        XCTAssertEqual(upgraded, old)
+    }
+
     func testTwoStationsInOneCellShareTheAreaPack() {
         // Deception Pass and Seattle sit in the same z5 cell.
         let packs = desiredChartPacks(fix: nil,
