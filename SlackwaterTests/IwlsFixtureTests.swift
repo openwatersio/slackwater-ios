@@ -47,6 +47,30 @@ final class IwlsFixtureTests: XCTestCase {
         XCTAssertFalse(ChsError.isPermanent(IwlsError.transient("HTTP 429")))
     }
 
+    func testCodedStationUsesExactPublicCode() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StationCodeURLProtocol.self]
+        let fetcher = IwlsFetcher(killSwitch: false, session: URLSession(configuration: config))
+        let station = try await fetcher.station(code: "07120", name: "Victoria", latitude: 0, longitude: 0, series: "wlp")
+        XCTAssertEqual(station.id, "victoria-fixture")
+        XCTAssertEqual(station.code, "07120")
+    }
+
+    func testMissingCodedStationNeverFallsBackToCoordinates() async {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StationCodeURLProtocol.self]
+        let fetcher = IwlsFetcher(killSwitch: false, session: URLSession(configuration: config))
+        do {
+            _ = try await fetcher.station(code: "00000", name: "Victoria", latitude: 48.42, longitude: -123.37, series: "wlp")
+            XCTFail("missing public station code resolved through a different station")
+        } catch let error as IwlsError {
+            guard case .permanent(let message) = error else { return XCTFail("expected permanent missing code: \(error)") }
+            XCTAssertTrue(message.contains("00000"))
+        } catch {
+            XCTFail("unexpected error: \(error)")
+        }
+    }
+
     struct Recording: Decodable {
         struct Station: Decodable {
             struct Metadata: Decodable { let floodDirection: Double?; let ebbDirection: Double? }
@@ -262,4 +286,34 @@ final class IwlsFixtureTests: XCTestCase {
         XCTAssertLessThanOrEqual(fullRMSE, legacyFull + 0.001)
         print("Dodd holdout RMSE: per-sample \(provisionalRMSE)/\(fullRMSE), CHS \(legacyProvisional)/\(legacyFull); fit \(provisional.fitMs)/\(full.fitMs) ms")
     }
+}
+
+private final class StationCodeURLProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url else { return }
+        let status: Int
+        let body: String
+        switch url.query {
+        case "code=07120":
+            status = 200
+            body = """
+            [{"id":"victoria-fixture","code":"07120","officialName":"Victoria","latitude":48.42,"longitude":-123.37,"timeSeries":[{"code":"wlp"}]}]
+            """
+        case "code=00000":
+            status = 200
+            body = "[]"
+        default:
+            status = 400
+            body = "[]"
+        }
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
 }

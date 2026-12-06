@@ -58,12 +58,12 @@ final class IwlsFetcher {
 
     private static func fixtureStations() -> [IwlsStation] {
         ChsStationInfo.all.map {
-            IwlsStation(id: $0.id, officialName: $0.name, latitude: $0.latitude,
-                        longitude: $0.longitude, timeSeries: [.init(code: "wlp")])
+            IwlsStation(id: $0.legacyID ?? $0.id, officialName: $0.name, latitude: $0.latitude,
+                        longitude: $0.longitude, timeSeries: [.init(code: "wlp")], code: $0.stationCode)
         } + ChsCurrentGateInfo.all.map {
-            IwlsStation(id: $0.id, officialName: $0.name, latitude: $0.latitude,
+            IwlsStation(id: $0.legacyID ?? $0.id, officialName: $0.name, latitude: $0.latitude,
                         longitude: $0.longitude,
-                        timeSeries: [.init(code: "wcsp1"), .init(code: "wcdp1")])
+                        timeSeries: [.init(code: "wcsp1"), .init(code: "wcdp1")], code: $0.stationCode)
         }
     }
 
@@ -119,7 +119,37 @@ final class IwlsFetcher {
     static let stationListCache = chunkCache.directory.deletingLastPathComponent()
         .appendingPathComponent("IwlsStations.json")
 
-    func stationList() async throws -> [IwlsStation] {
+    func station(code: String?, name: String, latitude: Double, longitude: Double, series: String) async throws -> IwlsStation {
+        try Task.checkCancellation()
+        if let code {
+            let match: IwlsStation?
+#if DEBUG
+            if Self.usesFixture {
+                let matches = Self.fixtureStations().filter {
+                    $0.code == code && $0.timeSeries.contains { $0.code == series }
+                }
+                match = matches.count == 1 ? matches[0] : nil
+            } else {
+                match = try await client.station(code: code, series: series)
+            }
+#else
+            match = try await client.station(code: code, series: series)
+#endif
+            try Task.checkCancellation()
+            guard let match else { throw IwlsError.permanent("\(name): no unique IWLS station with code \(code) serving \(series)") }
+            return match
+        }
+        let list: [IwlsStation]
+        do {
+            list = try await stationList()
+        } catch {
+            try Task.checkCancellation()
+            throw ChsError.transient("station list unavailable")
+        }
+        return try IwlsFetch.resolve(name: name, latitude: latitude, longitude: longitude, series: series, in: list)
+    }
+
+    private func stationList() async throws -> [IwlsStation] {
 #if DEBUG
         if Self.usesFixture { return Self.fixtureStations() }
 #endif

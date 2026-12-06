@@ -1312,20 +1312,6 @@ final class ChsFitService: ObservableObject {
             return
         }
         #endif
-        guard let list = try? await fetcher.stationList() else {
-            await MainActor.run {
-                if !Task.isCancelled {
-                    for job in self.queue.jobs where job.status == .pending {
-                        self.queue.deferRetry(job.id, error: "station list unavailable")
-                    }
-                }
-                self.running = false
-                self.fitTask = nil
-                self.scheduleRetryPump()
-                if Task.isCancelled { self.pump() }
-            }
-            return
-        }
         while let job = await MainActor.run(body: { self.claimNext() }) {
             do {
                 try Task.checkCancellation()
@@ -1338,16 +1324,17 @@ final class ChsFitService: ObservableObject {
                 if job.isCurrent {
                     guard let gate = ChsCurrentGateInfo.all.first(where: { $0.id == job.id })
                     else { throw ChsError.permanent("no bundled gate \(job.id)") }
-                    let model = try await fitCurrent(gate, list: list, fetcher: fetcher, fitter: fitter)
+                    let model = try await fitCurrent(gate, fetcher: fetcher, fitter: fitter)
                     try await land(model, for: job)
                 } else {
                     guard let info = ChsStationInfo.all.first(where: { $0.id == job.id })
                     else { throw ChsError.permanent("no bundled port \(job.id)") }
+                    let station = try await fetcher.station(code: info.stationCode, name: info.name, latitude: info.latitude,
+                                                            longitude: info.longitude, series: "wlp")
                     #if os(iOS)
                     let hasPreview = await MainActor.run { self.tidePreviews[job.id]?.coverage?.contains(appNow()) == true }
                     if !hasPreview {
                         do {
-                            let station = try Self.resolve(info, in: list)
                             let start = todayLocal(info.tz).addingTimeInterval(-Timeline.backHours * 3600)
                             let end = start.addingTimeInterval(7 * 24 * 3600)
                             // Preview samples are persisted only after coverage validation.
@@ -1377,7 +1364,7 @@ final class ChsFitService: ObservableObject {
                         }
                     }
                     #endif
-                    let model = try await fit(info, list: list, fetcher: fetcher, fitter: fitter)
+                    let model = try await fit(info, station: station, fetcher: fetcher, fitter: fitter)
                     try await land(model, for: job)
                 }
             } catch {
@@ -1454,9 +1441,8 @@ final class ChsFitService: ObservableObject {
     /// not per-gate: per-gate windows are a currents-only concern.
     nonisolated static let tideFitDays = Double(ChsTideFit.days)
 
-    private nonisolated func fit(_ info: ChsStationInfo, list: [IwlsStation],
+    private nonisolated func fit(_ info: ChsStationInfo, station: IwlsStation,
                                  fetcher: IwlsFetcher, fitter: ChsFitter) async throws -> ChsModel {
-        let station = try Self.resolve(info, in: list)
         // The STATION's today, on the app clock — not the device's. A phone
         // set to UTC, or a traveller outside Pacific time, would otherwise
         // anchor the window a day off (#230).
@@ -1497,10 +1483,10 @@ final class ChsFitService: ObservableObject {
     /// a 210-day gate can publish its fast answer at ~45 s and keep going. The
     /// 60-day chunks are the same chunks the 210-day fetch needs: no request is
     /// made twice, and nothing is thrown away.
-    private nonisolated func fitCurrent(_ gate: ChsCurrentGateInfo, list: [IwlsStation],
-                                        fetcher: IwlsFetcher, fitter: ChsFitter) async throws -> ChsModel {
-        let station = try Self.resolve(name: gate.name, latitude: gate.latitude, longitude: gate.longitude,
-                                       series: "wcsp1", in: list)
+    private nonisolated func fitCurrent(_ gate: ChsCurrentGateInfo, fetcher: IwlsFetcher,
+                                        fitter: ChsFitter) async throws -> ChsModel {
+        let station = try await fetcher.station(code: gate.stationCode, name: gate.name, latitude: gate.latitude,
+                                                longitude: gate.longitude, series: "wcsp1")
         let end = IwlsFetch.localMidnight(now: appNow(), timeZone: gate.tz)
         let plan = Self.chunkPlan(days: gate.fitDays, end: end)
         let total = plan.count * 2 + 1
