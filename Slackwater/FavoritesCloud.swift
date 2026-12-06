@@ -22,6 +22,13 @@ import Foundation
 enum FavoritesCloud {
     static let prefix = "slackwater.fav."
 
+    // Exact renames share one cloud key with older devices throughout the rollout.
+    static let wireIDs = ChsModelStore.legacyIDs.merging(
+        Dictionary(uniqueKeysWithValues: ChsGateInfo.all.compactMap { gate in gate.legacyID.map { (gate.id, $0) } })
+    ) { existing, _ in existing }
+
+    static func key(for id: String) -> String { prefix + (wireIDs[id] ?? id) }
+
     /// Nil under test. The `-resetFavorites` / `-seedFavorites` UI-test hooks
     /// and the unit-test host must never read or write a real iCloud store:
     /// the simulator's KVS outlives the run, so one seeded test would leak its
@@ -99,12 +106,16 @@ enum FavoritesCloud {
     /// stars moved, then the reconcile. Pure, so the order that decides which
     /// stamp survives is testable without iCloud.
     static func launch(local: [String], cloud: [String: Double], migrated: Bool, now: Double,
-                       successors: [String: String])
+                       successors: [String: String], wireIDs: [String: String] = [:])
         -> (ids: [String], writes: [String: Double], removals: [String]) {
-        let moved = migrate(cloud, successors: successors)
-        let (ids, seeded) = reconcile(local: StationSuccessors.remap(local, in: successors),
-                                      cloud: moved.stamps, migrated: migrated, now: now)
-        return (ids, moved.writes.merging(seeded) { _, seed in seed }, moved.removals)
+        let cloudSuccessors = successors.mapValues { wireIDs[$0] ?? $0 }
+            .merging(wireIDs) { _, wireID in wireID }
+            .filter { $0.key != $0.value }
+        let moved = migrate(cloud, successors: cloudSuccessors)
+        let localKeys = StationSuccessors.remap(local, in: successors).map { wireIDs[$0] ?? $0 }
+        let (ids, seeded) = reconcile(local: localKeys, cloud: moved.stamps, migrated: migrated, now: now)
+        return (StationSuccessors.remap(ids, in: successors),
+                moved.writes.merging(seeded) { _, seed in seed }, moved.removals)
     }
 
     /// The one-time upgrade: stars this device made before it had a cloud copy.

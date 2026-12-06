@@ -98,7 +98,7 @@ final class ChsVisibilityTests: XCTestCase {
         var model = ChsModel(stationID: gate.id, iwlsID: "fixture", iwlsName: gate.name,
                              fittedAt: .now, fitStartMs: 0, fitEndMs: 1, fitDays: gate.fitDays,
                              offset: 0, rms: 0, constituents: [.init(name: "M2", amplitude: 1, phase: 0)])
-        let url = dir.appendingPathComponent(gate.id + "-current.json")
+        let url = dir.appendingPathComponent(ChsModelStore.filename(gate.id, suffix: "-current"))
         try JSONEncoder().encode(model).write(to: url)
         XCTAssertFalse(ChsModelStore.fittedIDs(in: dir).contains(gate.id + "-current"))
         model.recipe = "other"

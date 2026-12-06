@@ -256,9 +256,8 @@ extension ChsFitService {
     private nonisolated static func runOnlineFetch(for gate: ChsCurrentGateInfo,
                                                   from anchor: Date?) async throws -> ChsOnlineWindow {
         let fetcher = IwlsFetcher()
-        let list = try await fetcher.stationList()
-        let station = try Self.resolve(name: gate.name, latitude: gate.latitude, longitude: gate.longitude,
-                                       series: "wcsp1", in: list)
+        let station = try await fetcher.station(code: gate.stationCode, name: gate.name, latitude: gate.latitude,
+                                                longitude: gate.longitude, series: "wcsp1")
         let meta = try await fetcher.metadata(stationID: station.id)
         guard let flood = meta.floodDirection, let ebb = meta.ebbDirection else {
             throw ChsError.permanent("\(gate.name): IWLS metadata has no flood axis")

@@ -127,7 +127,7 @@ import SlackwaterDatabase
     }
 
     func testTimelineSourceChecksSavedOnlineCoverageForEachDate() throws {
-        let id = "chs-tillicum-bridge"
+        let id = StationSuccessors.resolve("chs-tillicum-bridge")
         let gate = try XCTUnwrap(ChsCurrentGateInfo.all.first { $0.id == id })
         let start = dayLocal(Date(timeIntervalSince1970: 1_750_000_000), gate.tz)
         func window(from firstDay: Double, to lastDay: Double, speed: Double) -> ChsOnlineWindow {
@@ -332,7 +332,8 @@ import SlackwaterDatabase
                            through: start.timeIntervalSince1970 + 12 * 86_400,
                            by: 900).map { $0 }
         let speeds = times.map { sin(($0 - start.timeIntervalSince1970) * .pi / (6 * 3_600)) }
-        for id in ["chs-tillicum-bridge", "chs-nakwakto-rapids"] {
+        for legacyID in ["chs-tillicum-bridge", "chs-nakwakto-rapids"] {
+            let id = StationSuccessors.resolve(legacyID)
             let gate = try XCTUnwrap(ChsCurrentGateInfo.all.first { $0.id == id })
             let url = ChsModelStore.onlineUrl(id)
             let previous = try? Data(contentsOf: url)

@@ -242,7 +242,7 @@ struct ChsPendingCard: View {
             // predictions'" was a unique locator with a handful of Canadian stations and
             // is meaningless with a thousand — every undownloaded station says it, so a test
             // waiting for THIS station's copy to go never sees it go.
-            .accessibilityIdentifier("chs-pending-\(id)")
+            .accessibilityIdentifier("chs-pending-\(ChsModelStore.legacyIDs[id] ?? id)")
     }
 }
 

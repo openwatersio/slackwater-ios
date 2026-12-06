@@ -141,7 +141,8 @@ final class PatchField: Sendable {
         case "noaa":
             record = CurrentStationRecord.record(id: "noaa/\(anchor.stationId)")
         case "chs":
-            return ChsCurrentGateInfo.all.first { $0.id == anchor.stationId }?.cachedReading(at: date)?.signedKn
+            let id = ChsModelStore.rekeys[anchor.stationId] ?? anchor.stationId
+            return ChsCurrentGateInfo.all.first { $0.id == id }?.cachedReading(at: date)?.signedKn
         default:
             record = nil
         }

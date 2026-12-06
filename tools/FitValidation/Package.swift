@@ -12,7 +12,7 @@ let package = Package(
         // 4), so no post-rename semver tag exists yet. Becomes `from:` at the
         // deliberate 1.0.0 release.
         .package(url: "https://github.com/openwatersio/slackwater",
-                 revision: "108f451781ba1ac3a38e0bce9a117d70929c5c9f"),
+                 revision: "f566669bc3e38400087719e476c006e63d8a1bf1"),
     ],
     targets: [
         .executableTarget(

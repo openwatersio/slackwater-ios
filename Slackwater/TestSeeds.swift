@@ -71,10 +71,10 @@ import Foundation
     // -chsResetModels, whose wipe runs inside that same later init and
     // would delete the seed. The hook wipes the store itself instead.
     if let id = UserDefaults.standard.string(forKey: "seedTideModel") {
-        seedTideModel(stationID: id)
+        seedTideModel(stationID: StationSuccessors.resolve(id))
     }
     if let id = UserDefaults.standard.string(forKey: "seedCurrentModel") {
-        seedCurrentModel(stationID: id,
+        seedCurrentModel(stationID: StationSuccessors.resolve(id),
                          provisional: CommandLine.arguments.contains("-seedCurrentProvisional"))
     }
     // -seedOnlineWindow <id> (UserDefaults argument domain): writes a
@@ -91,20 +91,20 @@ import Foundation
         // silently delete it. Touch `.shared` now so the one-time
         // init/reset happens before the write, never after.
         _ = ChsFitService.shared
-        seedOnlineWindow(stationID: id)
+        seedOnlineWindow(stationID: StationSuccessors.resolve(id))
     }
     // -seedOnlineFarWindow <id>: same trap, same fix — a second, DISJOINT
     // seeded block (#67 item 4) for the hermetic two-block UI proof.
     if let id = UserDefaults.standard.string(forKey: "seedOnlineFarWindow") {
         _ = ChsFitService.shared
-        seedOnlineFarWindow(stationID: id)
+        seedOnlineFarWindow(stationID: StationSuccessors.resolve(id))
     }
     // -seedOnlineMonth <id>: same trap, same fix — a fresh download's month
     // from two days back, so the status reads "Through <date>" and no daily
     // refresh is due.
     if let id = UserDefaults.standard.string(forKey: "seedOnlineMonth") {
         _ = ChsFitService.shared
-        seedOnline(stationID: id, offsetDays: -2, spanDays: Int(Timeline.onlineFetchDays) + 2)
+        seedOnline(stationID: StationSuccessors.resolve(id), offsetDays: -2, spanDays: Int(Timeline.onlineFetchDays) + 2)
     }
     // Clears the iCloud copy even under -noCloudSync, as -resetTour does: a cold launch
     // without the test's arguments would otherwise adopt an earlier test's free day.
@@ -119,7 +119,8 @@ import Foundation
     // day has ended. After -resetCalendars, which the store applies when first read.
     if let i = CommandLine.arguments.firstIndex(of: "-seedFreeDayCalendar"),
        CommandLine.arguments.indices.contains(i + 1) {
-        StationCalendarStore.shared.subscribe(CommandLine.arguments[i + 1], notify: false, freeDay: true)
+        let id = StationSuccessors.resolve(CommandLine.arguments[i + 1])
+        StationCalendarStore.shared.subscribe(id, notify: false, freeDay: true)
     }
     // This month's free day, used and over: a day ago, or the month's first instant when that
     // falls in last month. On the 1st that start is still running unless the test also passes

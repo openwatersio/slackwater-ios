@@ -17,7 +17,7 @@ final class ChsProvisionalTests: XCTestCase {
     private let floorMinutes = 45
 
     private func gate(_ id: String) -> ChsCurrentGateInfo {
-        ChsCurrentGateInfo.all.first { $0.id == id }!
+        ChsCurrentGateInfo.all.first { $0.id == StationSuccessors.resolve(id) }!
     }
 
     // MARK: - The bundled per-gate windows
@@ -29,7 +29,9 @@ final class ChsProvisionalTests: XCTestCase {
             XCTAssert(g.fitDays == 60 || g.fitDays == 210, "\(g.id): unexpected window \(g.fitDays)")
         }
         let fast = ChsCurrentGateInfo.all.filter { $0.fitDays == 60 }.map(\.id).sorted()
-        XCTAssertEqual(fast, ["chs-active-pass", "chs-first-narrows", "chs-seymour-narrows"])
+        let expected = ["chs-active-pass", "chs-first-narrows", "chs-seymour-narrows"]
+            .map { StationSuccessors.resolve($0) }.sorted()
+        XCTAssertEqual(fast, expected)
 
     }
 

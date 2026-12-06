@@ -110,7 +110,7 @@ final class PrintableSheetTests: XCTestCase {
             aliases: [], latitude: 49.337, longitude: -123.254,
             timezone: "America/Vancouver", chartDatum: "Chart", datumOffset: 3.0,
             constituents: [.init(name: "M2", amplitude: 1.5, phase: 0)])
-        let info = try XCTUnwrap(ChsGateInfo.all.first { $0.id == "chs-malibu-rapids" })
+        let info = try XCTUnwrap(ChsGateInfo.all.first { $0.id == StationSuccessors.resolve("chs-malibu-rapids") })
         let rec = DerivedGateRecord(gate: info, port: port)
         return PrintableConfig(source: .computed(.gate(rec)), kind: .derivedGate,
                                facts: PrintFacts(name: info.name, region: info.region, units: "", datum: nil,
@@ -145,7 +145,7 @@ final class PrintableSheetTests: XCTestCase {
 
     func testADerivedGateWeekAndMonthEachFitOnePageOnLetterAndA4() throws {
         let config = try gateConfig()
-        let zone = try XCTUnwrap(ChsGateInfo.all.first { $0.id == "chs-malibu-rapids" }?.tz)
+        let zone = try XCTUnwrap(ChsGateInfo.all.first { $0.id == StationSuccessors.resolve("chs-malibu-rapids") }?.tz)
         for (name, paper) in [("Letter", letter), ("A4", a4)] {
             for span in [PrintSpan.week, .month] {
                 XCTAssertEqual(try pdf(config, span, paper, zone: zone).pageCount, 1, "gate \(span) on \(name)")

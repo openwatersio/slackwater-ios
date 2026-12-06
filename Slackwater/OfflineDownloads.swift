@@ -702,7 +702,7 @@ struct OfflineManagerList: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(SN.cardFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("download-row-\(gate.id)")
+        .accessibilityIdentifier("download-row-\(gate.legacyID ?? gate.id)")
     }
 
     /// This job's navigation target — a job is identity only (ChsJob's doc
@@ -784,7 +784,7 @@ struct OfflineManagerList: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("download-row-\(job.id)")
+        .accessibilityIdentifier("download-row-\(ChsModelStore.legacyIDs[job.id] ?? job.id)")
     }
 }
 

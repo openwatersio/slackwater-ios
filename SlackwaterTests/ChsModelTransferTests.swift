@@ -17,8 +17,10 @@ final class ChsModelTransferTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         try JSONEncoder().encode(model()).write(to: dir.appendingPathComponent(ChsModelStore.url("chs-victoria").lastPathComponent))
         let request = ChsModelRequest(stationID: "chs-victoria", isCurrent: false)
-        let received = try XCTUnwrap(request.decode(request.reply(from: dir)))
-        XCTAssertEqual(received.stationID, "chs-victoria")
+        let reply = request.reply(from: dir)
+        XCTAssertEqual(try JSONDecoder().decode(ChsModel.self, from: reply).stationID, "chs-victoria")
+        let received = try XCTUnwrap(request.decode(reply))
+        XCTAssertEqual(received.stationID, StationSuccessors.resolve("chs-victoria"))
         XCTAssertEqual(received.fittedAt, Date(timeIntervalSince1970: 100))
         XCTAssertEqual(received.constituents.first?.amplitude, 1)
     }
@@ -63,7 +65,7 @@ final class ChsModelTransferTests: XCTestCase {
         let bytes = try JSONEncoder().encode(["chs-victoria": JSONEncoder().encode(model())])
         let transfer = ChsModelTransfer(send: { _, reply in reply(bytes) }, timeout: 0.1)
         let received = try await transfer.model(for: ChsModelRequest(stationID: "chs-victoria", isCurrent: false))
-        XCTAssertEqual(received?.stationID, "chs-victoria")
+        XCTAssertEqual(received?.stationID, StationSuccessors.resolve("chs-victoria"))
     }
 
     func testUnresponsivePhoneFallsBack() async throws {
@@ -172,4 +174,29 @@ final class ChsModelTransferTests: XCTestCase {
         XCTAssertLessThanOrEqual(batch.reply(from: dir).count, 60 * 1024)
     }
 
+
+    func testLegacyModelMigratesToASafeCanonicalFilenameAndKeepsOriginal() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let old = dir.appendingPathComponent("chs-victoria.json")
+        try JSONEncoder().encode(model()).write(to: old)
+
+        let migration = ["chs-victoria": "chs/07120"]
+        ChsModelStore.migrateFiles(in: dir, rekeys: migration)
+        let filename = ChsModelStore.filename("chs/07120")
+        XCTAssertEqual(filename, "chs%2F07120.json")
+        let destination = dir.appendingPathComponent(filename)
+        let data = try Data(contentsOf: destination)
+        XCTAssertEqual(try JSONDecoder().decode(ChsModel.self, from: data).stationID, "chs/07120")
+        XCTAssertEqual(try JSONDecoder().decode(ChsModel.self, from: Data(contentsOf: old)).stationID, "chs-victoria")
+        XCTAssertEqual(ChsModelStore.stationID(fromFilenameStem: String(filename.dropLast(5))), "chs/07120")
+
+        var refreshed = try JSONDecoder().decode(ChsModel.self, from: data)
+        refreshed.schemaVersion = 2
+        let refreshedBytes = try JSONEncoder().encode(refreshed)
+        try refreshedBytes.write(to: destination)
+        ChsModelStore.migrateFiles(in: dir, rekeys: migration)
+        XCTAssertEqual(try Data(contentsOf: destination), refreshedBytes)
+    }
 }

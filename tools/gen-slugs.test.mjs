@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadStations } from "@slackwater/database";
-import { here, stationSuccessors, gateTombstones } from "./bundle.mjs";
+import { here, stationSuccessors, gateTombstones, chsKeySuccessor } from "./bundle.mjs";
 
 const db = await loadStations();
 
@@ -234,7 +234,7 @@ test("a saved New Zealand TICON station moves to LINZ's record of the same gauge
   const successors = read("station-successors.json");
   // A known datum shift moves a saved tide height; a CHS port has none.
   assert.deepEqual(successors["ticon/wellington-071-nzl-uhslc_fd"], { id: "linz/071", datumShiftM: 0.416 });
-  assert.deepEqual(successors["noaa/8218617"], { id: "chs-mill-bay" });
+  assert.deepEqual(successors["noaa/8218617"], { id: db.byId("chs-mill-bay").id });
   // Not on LINZ's route, but the database rejects LINZ's Auckland record as its duplicate.
   assert.deepEqual(successors["ticon/auckland-070a-nzl-uhslc_rq"], { id: "linz/070", datumShiftM: 0.097 });
   const stones = read("station-tombstones.json").map((t) => t.id).filter(id => id.includes("-nzl-"));
@@ -263,4 +263,15 @@ test("no station is tombstoned while the bundle carries another record of its ga
   const successors = read("station-successors.json");
   assert.equal(successors["ticon/ilulissat-298a-dnk-uhslc_rq"]?.id, "dmi/2991550");
   assert.equal(successors["ticon/nuuk_godthaab-820-dnk-uhslc_fd"]?.id, "dmi/2991320");
+});
+
+test("a database CHS key rename preserves the exact station and alert datum", () => {
+  const victoria = { id: "chs/07120", kind: "tide", legacy_id: "chs-victoria" };
+  const malibu = { id: "slackwater/1-malibu", kind: "current", legacy_id: "chs-malibu" };
+  assert.deepEqual(chsKeySuccessor("chs-victoria", victoria, new Set([victoria.id])),
+    { id: "chs/07120", datumShiftM: 0 });
+  assert.deepEqual(chsKeySuccessor("chs-malibu", malibu, new Set([malibu.id])),
+    { id: "slackwater/1-malibu", datumShiftM: 0 });
+  assert.equal(chsKeySuccessor("chs-other", victoria, new Set([victoria.id])), undefined);
+  assert.equal(chsKeySuccessor("chs-victoria", victoria, new Set()), undefined);
 });

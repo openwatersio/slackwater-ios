@@ -26,6 +26,7 @@ struct ChsGateInfo: Decodable, Identifiable, Hashable, StationIdentity {
     let hwLagMinutes: Double
     let lwLagMinutes: Double
     let magnitudeNote: String?
+    var legacyID: String? = nil
 
     var tz: TimeZone { TimeZone(identifier: timezone) ?? .current }
 

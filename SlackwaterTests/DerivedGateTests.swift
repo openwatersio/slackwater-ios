@@ -6,7 +6,7 @@ import XCTest
 import SlackwaterKit
 
 @MainActor final class DerivedGateTests: XCTestCase {
-    let malibu = ChsGateInfo.all.first { $0.id == "chs-malibu-rapids" }
+    let malibu = ChsGateInfo.all.first { $0.id == StationSuccessors.resolve("chs-malibu-rapids") }
 
     // MARK: - Bundled identity (chs-gates.json, generated from the registry)
 
@@ -14,7 +14,7 @@ import SlackwaterKit
         let gate = try XCTUnwrap(malibu, "Malibu Rapids missing from chs-gates.json")
         XCTAssertEqual(gate.name, "Malibu Rapids")
         XCTAssertEqual(gate.region, "Princess Louisa Inlet")
-        XCTAssertEqual(gate.reference, "chs-point-atkinson")
+        XCTAssertEqual(gate.reference, StationSuccessors.resolve("chs-point-atkinson"))
         XCTAssertEqual(gate.hwLagMinutes, 25)
         XCTAssertEqual(gate.lwLagMinutes, 35)
         XCTAssertEqual(gate.magnitudeNote,
@@ -29,11 +29,11 @@ import SlackwaterKit
     func testSearchFindsMalibu() {
         for query in ["malibu", "princess louisa", "malibu islet"] {
             let hits = StationItem.search(query, near: firstRunFix)
-            XCTAssert(hits.contains { $0.id == "chs-malibu-rapids" },
+            XCTAssert(hits.contains { $0.id == StationSuccessors.resolve("chs-malibu-rapids") },
                       "search '\(query)' did not find Malibu Rapids")
         }
         // It joins the pin pool as a current gate (web: series "current").
-        let item = StationItem.all.first { $0.id == "chs-malibu-rapids" }
+        let item = StationItem.all.first { $0.id == StationSuccessors.resolve("chs-malibu-rapids") }
         XCTAssertEqual(item?.pinKind, "current")
     }
 
@@ -90,7 +90,7 @@ import SlackwaterKit
             aliases: [], latitude: 49.337, longitude: -123.254,
             timezone: "America/Vancouver", chartDatum: "Chart", datumOffset: 3.0,
             constituents: [.init(name: "M2", amplitude: 1.5, phase: 0)])
-        let gate = DerivedGateRecord(gate: ChsGateInfo.all.first { $0.id == "chs-malibu-rapids" }!,
+        let gate = DerivedGateRecord(gate: ChsGateInfo.all.first { $0.id == StationSuccessors.resolve("chs-malibu-rapids") }!,
                                      port: port)
         let d = TimelineData.build(gate: gate, now: Date(), anchor: todayLocal(gate.gate.tz))
 

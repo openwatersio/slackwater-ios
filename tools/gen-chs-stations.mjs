@@ -77,6 +77,9 @@ const stations = Object.entries(await curatedRecords())
       aliases: e.aliases,
       latitude: e.position[0], longitude: e.position[1],
       timezone: e.timezone,
+      legacyID: e.legacyID,
+      stationCode: e.stationCode,
+      live: e.live,
     };
   })
   .sort(byNameThenId);

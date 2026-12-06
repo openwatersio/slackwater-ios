@@ -76,6 +76,43 @@ import XCTest
         XCTAssertEqual(FavoritesCloud.order(moved.stamps), ["noaa/9447130", new, "chs-victoria"])
     }
 
+    func testExactRenameKeepsOneCloudKeyWhileOldDevicesUpgrade() {
+        let old = "chs-victoria", new = "chs/07120"
+        let successors = [old: new]
+        let wireIDs = [new: old]
+        let existing = FavoritesCloud.launch(local: [old], cloud: [old: 3], migrated: true,
+                                             now: 100, successors: successors, wireIDs: wireIDs)
+        XCTAssertEqual(existing.ids, [new])
+        XCTAssertTrue(existing.writes.isEmpty)
+        XCTAssertTrue(existing.removals.isEmpty)
+
+        let unstarredOnOldDevice = FavoritesCloud.launch(local: [new], cloud: [:], migrated: true,
+                                                         now: 100, successors: successors, wireIDs: wireIDs)
+        XCTAssertTrue(unstarredOnOldDevice.ids.isEmpty)
+        XCTAssertTrue(unstarredOnOldDevice.writes.isEmpty)
+
+        let seeded = FavoritesCloud.launch(local: [new], cloud: [:], migrated: false,
+                                           now: 100, successors: successors, wireIDs: wireIDs)
+        XCTAssertEqual(seeded.ids, [new])
+        XCTAssertEqual(seeded.writes, [old: 100])
+    }
+
+    func testBundledCHSFavoritesKeepTheirLegacyCloudKey() {
+        for legacyID in ["chs-victoria", "chs-dodd-narrows", "chs-malibu-rapids"] {
+            let currentID = StationSuccessors.resolve(legacyID)
+            XCTAssertEqual(FavoritesCloud.key(for: currentID), FavoritesCloud.prefix + legacyID)
+        }
+    }
+
+    func testExactRenameConsolidatesBothCloudStampsUnderTheSharedKey() {
+        let old = "chs-victoria", new = "chs/07120"
+        let result = FavoritesCloud.launch(local: [], cloud: [old: 5, new: 2], migrated: true,
+                                           now: 100, successors: [old: new], wireIDs: [new: old])
+        XCTAssertEqual(result.ids, [new])
+        XCTAssertEqual(result.writes, [old: 2])
+        XCTAssertEqual(result.removals, [new])
+    }
+
     func testCloudKeepsTheEarlierStarWhenBothIDsAreStarred() {
         let moved = FavoritesCloud.migrate([new: 5, old: 2, otherOld: 9], successors: map)
         XCTAssertEqual(moved.stamps, [new: 2])
@@ -143,7 +180,7 @@ import XCTest
         XCTAssertNil(StationItem.byId[ticon], "TICON's Wellington no longer ships")
         restore(store, ["chs-victoria", ticon])
         store.migrate(StationSuccessors.bundled)
-        XCTAssertEqual(store.ids, ["chs-victoria", "linz/071"])
+        XCTAssertEqual(store.ids, [StationSuccessors.resolve("chs-victoria"), "linz/071"])
         XCTAssertEqual(StationItem.byId["linz/071"]?.name, "Wellington")
     }
 

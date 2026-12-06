@@ -86,7 +86,8 @@ final class PatchFieldTests: XCTestCase {
     }
 
     func testChsPatchUsesOnlyTheOnlineGatesCachedWindow() throws {
-        let id = "chs-dodd-narrows", now = appNow()
+        let legacyID = "chs-dodd-narrows", now = appNow()
+        let id = StationSuccessors.resolve(legacyID)
         let onlineURL = ChsModelStore.onlineUrl(id), modelURL = ChsModelStore.currentUrl(id)
         let savedOnline = try? Data(contentsOf: onlineURL), savedModel = try? Data(contentsOf: modelURL)
         defer {
@@ -100,7 +101,7 @@ final class PatchFieldTests: XCTestCase {
                              constituents: [.init(name: "M2", amplitude: 1, phase: 0)])
         try ChsModelStore.saveCurrent(stale)
         try? FileManager.default.removeItem(at: onlineURL)
-        let (bin, header) = fixture(provider: "chs", anchorId: id)
+        let (bin, header) = fixture(provider: "chs", anchorId: legacyID)
         let field = try XCTUnwrap(PatchField(bin: bin, headerJSON: header))
         XCTAssertTrue(field.cells(at: now).isEmpty)
         let t = now.timeIntervalSince1970

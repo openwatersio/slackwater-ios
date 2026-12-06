@@ -353,7 +353,7 @@ import SlackwaterKit
     /// half of the widget's Station-picker bug: a chosen station must resolve
     /// to itself and carry no location mark.
     func testChosenChsTidePortBuildsItsOwnWidgetCard() throws {
-        let id = "chs-narvaez-bay"
+        let id = StationSuccessors.resolve("chs-narvaez-bay")
         guard ChsModelStore.load(id) == nil else {
             throw XCTSkip("\(id) already has a fitted model on this device")
         }
