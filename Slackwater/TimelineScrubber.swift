@@ -179,7 +179,9 @@ struct TimelineScrubber: UIViewRepresentable {
         #if canImport(UIKit, _version: 9127.0.85)
         if #available(iOS 27.1, *), stationID != nil {
             sv.addInteraction(UIHingeInteraction { [weak coordinator = context.coordinator] _, update in
-                guard let hinge = update.hinge else { return }
+                guard let hinge = update.hinge,
+                      hinge.status == .closed || hinge.status == .partiallyOpen || hinge.status == .fullyOpen
+                else { return }
                 coordinator?.hingeDidChange(closed: hinge.status == .closed,
                                             fullyOpen: hinge.status == .fullyOpen,
                                             angle: Double(hinge.angle))
@@ -290,6 +292,7 @@ struct TimelineScrubber: UIViewRepresentable {
         var introStartedAt: CFTimeInterval?
         var introRange: (start: Date, destination: Date)?
         weak var introScrollView: UIScrollView?
+        private var lastHingeState: (closed: Bool, fullyOpen: Bool, angle: Double)?
         /// The Duo is opening under this strip: the moment it lands on, and
         /// how far the hinge has come.
         struct HingeFollow {
@@ -649,10 +652,12 @@ struct TimelineScrubber: UIViewRepresentable {
             nudging = false
         }
 
-        /// Every hinge update. A moving hinge leaves this strip's moment for the
-        /// strip the fold is about to rebuild, and an opening one drives the follow.
+        /// A hinge change on the outgoing strip saves its moment. The rebuilt strip follows the hinge.
         func hingeDidChange(closed: Bool, fullyOpen: Bool, angle: Double) {
             guard let id = parent.stationID else { return }
+            let state = (closed: closed, fullyOpen: fullyOpen, angle: angle)
+            let previous = lastHingeState
+            lastHingeState = state
             let t = CACurrentMediaTime()
             if var f = hingeFollow {
                 let start = f.startAngle ?? angle
@@ -664,7 +669,8 @@ struct TimelineScrubber: UIViewRepresentable {
                 f.lastUpdate = t
                 hingeFollow = f
             }
-            guard !fullyOpen else { return }
+            // UIKit sends an initial snapshot on attachment, before any hinge movement.
+            guard didInitialCenter, let previous, previous != state, !fullyOpen else { return }
             FoldHandoff.slot = .init(stationID: id,
                                      time: hingeFollow?.moment ?? parent.scrubTime,
                                      live: hingeFollow?.live ?? !scrubbedAway(parent.scrubTime, from: parent.now),

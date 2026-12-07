@@ -297,6 +297,35 @@ private struct FoldPageTestHarness: View {
         XCTAssertEqual(Timeline.rampT(forTideRateMHr: 6.1 / 3.28084), 1, accuracy: 1e-9)
     }
 
+    func testInitialHingeSnapshotDoesNotReplaceTheStationOpening() async throws {
+        let now = Date(timeIntervalSince1970: 1788868800)
+        let start = now.addingTimeInterval(-7200)
+        let data = TimelineData.build(tide: friday, current: nil, now: now, anchor: dayLocal(now, friday.tz))
+        let geo = TimelineGeo(data: data)
+        var selected = start
+        defer { FoldHandoff.slot = nil; FoldHandoff.pageSlot = nil }
+        let strip = TimelineScrubber(data: data, geo: geo, imperial: true, speedUnit: "kn", now: now,
+                                    scrubTime: Binding(get: { selected }, set: { selected = $0 }),
+                                    stationID: friday.id)
+        let co = TimelineScrubber.Coordinator(strip, isReduceMotionEnabled: { false })
+        defer { co.stopIntro() }
+        // UIKit delivers an initial snapshot when the interaction attaches, even without a fold.
+        co.hingeDidChange(closed: false, fullyOpen: false, angle: 0.5)
+
+        let sv = TimelineScrubber.ScrubScrollView(frame: CGRect(x: 0, y: 0, width: 1046, height: geo.height))
+        sv.contentSize = CGSize(width: data.totalWidth, height: geo.height)
+        sv.delegate = co
+        co.centerIfNeeded(sv)
+        let opening = data.time(atX: sv.contentOffset.x + sv.bounds.width / 2)
+        XCTAssertEqual(opening.timeIntervalSince(start), 0, accuracy: 60)
+        co.hingeDidChange(closed: false, fullyOpen: false, angle: 0.5)
+        XCTAssertNil(FoldHandoff.peek(friday.id))
+        try await settle(co)
+        XCTAssertEqual(selected, now)
+        let landing = data.time(atX: sv.contentOffset.x + sv.bounds.width / 2)
+        XCTAssertEqual(landing.timeIntervalSince(now), 0, accuracy: 60)
+    }
+
     func testScrubberIntroStartsTwoHoursBeforeNow() {
         let now = Date(timeIntervalSince1970: 1_000_000)
         XCTAssertEqual(Timeline.introStart(for: now), Date(timeIntervalSince1970: 992_800))
@@ -361,7 +390,7 @@ private struct FoldPageTestHarness: View {
     /// A fold rebuilds the detail. Closing lands the cover screen's strip on the
     /// folded moment; opening starts ahead of it and the hinge brings it back.
     @MainActor func testAFoldHandsTheMomentToTheRebuiltStrip() async {
-        defer { FoldHandoff.slot = nil }
+        defer { FoldHandoff.slot = nil; FoldHandoff.pageSlot = nil }
         let now = Date(timeIntervalSince1970: 1788868800)
         let data = TimelineData.build(tide: friday, current: nil, now: now, anchor: dayLocal(now, friday.tz))
         let geo = TimelineGeo(data: data)
@@ -376,21 +405,31 @@ private struct FoldPageTestHarness: View {
                                             if $0 == moment { landed.fulfill() }
                                         }), stationID: "fh",
                                         foldPage: .init(anchor: data.anchor, showingSchedule: true))
-            let co = TimelineScrubber.Coordinator(strip, isReduceMotionEnabled: { false })
-            defer { co.stopIntro() }
             let sv = TimelineScrubber.ScrubScrollView(frame: CGRect(x: 0, y: 0, width: 400, height: geo.height))
             sv.contentSize = CGSize(width: data.totalWidth, height: geo.height)
-            sv.delegate = co
             scrub = moment
-            co.hingeDidChange(closed: closing, fullyOpen: false, angle: 0.5)
+            let departing = TimelineScrubber.Coordinator(strip)
+            departing.hingeDidChange(closed: false, fullyOpen: true, angle: .pi)
+            departing.hingeDidChange(closed: !closing, fullyOpen: false, angle: closing ? 0.5 : 0)
+            XCTAssertNil(FoldHandoff.peek("fh"))
+            departing.centerIfNeeded(sv)
+            departing.hingeDidChange(closed: !closing, fullyOpen: false, angle: closing ? 0.5 : 0)
+            XCTAssertNil(FoldHandoff.peek("fh"))
+            departing.hingeDidChange(closed: closing, fullyOpen: false, angle: closing ? 0 : 0.5)
             XCTAssertEqual(FoldHandoff.peek("fh")?.page?.anchor, data.anchor)
             XCTAssertEqual(FoldHandoff.peek("fh")?.page?.showingSchedule, true)
+
             scrub = Timeline.introStart(for: now)
-            co.centerIfNeeded(sv, animated: true)
+            let co = TimelineScrubber.Coordinator(strip, isReduceMotionEnabled: { false })
+            defer { co.stopIntro() }
+            sv.delegate = co
+            co.hingeDidChange(closed: closing, fullyOpen: false, angle: closing ? 0 : 0.5)
+            co.centerIfNeeded(sv)
             let centered = data.time(atX: sv.contentOffset.x + sv.bounds.width / 2)
             XCTAssertEqual(centered.timeIntervalSince(moment), closing ? 0 : Timeline.hingeLead, accuracy: 300)
             if !closing {
                 co.hingeDidChange(closed: false, fullyOpen: false, angle: 0.5)
+                XCTAssertNil(FoldHandoff.peek("fh"))
                 co.hingeDidChange(closed: false, fullyOpen: true, angle: .pi)
             }
             await fulfillment(of: [landed], timeout: 3)
