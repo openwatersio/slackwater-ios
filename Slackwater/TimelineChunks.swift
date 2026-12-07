@@ -359,6 +359,11 @@ final class ScrollGate {
     private let animator = ScaleAnimator()
     #endif
     let gate = ScrollGate()
+    /// Live gauge levels drawn over the tide, which the scale must fit as well as the prediction.
+    var live: LiveDrawing? {
+        didSet { if let lastScaleFocus, live != oldValue { updateScale(around: lastScaleFocus) } }
+    }
+    private var lastScaleFocus: Date?
 
     /// Chunk 0's local midnight — the first anchor. Never moves; chunk
     /// indices are stable for the life of the store.
@@ -590,6 +595,7 @@ final class ScrollGate {
     // MARK: scale
 
     private func updateScale(around t: Date) {
+        lastScaleFocus = t
         guard let tl = timeline, let current = targetScale else { return }
         let half = viewportHours / 2 * 3600 + 3600
         let from = t.addingTimeInterval(-half), to = t.addingTimeInterval(half)
@@ -602,6 +608,10 @@ final class ScrollGate {
             for p in slice(tl.tidePoints, \.time, from, to) {
                 if p.height < mn { mn = p.height }
                 if p.height > mx { mx = p.height }
+            }
+            if let r = live?.range(from: from, to: to) {
+                mn = min(mn, r.lowerBound)
+                mx = max(mx, r.upperBound)
             }
             if mn <= mx { tideMin = mn; tideMax = mx }
         }

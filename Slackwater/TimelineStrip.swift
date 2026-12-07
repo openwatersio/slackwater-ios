@@ -908,6 +908,8 @@ struct TimelineCanvas: View {
     /// five-week merged span mounted whole would hold hundreds of MB of
     /// texture for pixels nobody is looking at.
     var tileRange: Range<Int>? = nil
+    /// Live gauge levels over the tide (docs/scrubber.md §13.1); nil draws the prediction alone.
+    var live: LiveDrawing? = nil
 
     var tileCount: Int { max(Int((data.totalWidth / Self.tileWidth).rounded(.up)), 1) }
 
@@ -1140,10 +1142,27 @@ struct TimelineCanvas: View {
         // Sliced with the line it colours — the gradient still spans the full
         // width, so every stop keeps its absolute x and the colour under the
         // curve is identical whichever tile drew it.
-        CurveDrawing.tideLine(ctx, line,
-                              rates: window(data.tideRates, { $0.time }, t0, t1)
-                                  .map { (x: data.x($0.time), rate: $0.rate) },
-                              nowX: nowX, width: data.totalWidth, height: geo.height)
+        let runs = live?.runs.filter { $0.to >= t0 && $0.from <= t1 } ?? []
+        let front = live?.front ?? false
+        if !front { for run in runs { drawLiveRun(ctx, run, front: false) } }
+        let rates = window(data.tideRates, { $0.time }, t0, t1).map { (x: data.x($0.time), rate: $0.rate) }
+        if front, !runs.isEmpty {
+            // In front, the prediction gives way wherever the gauge speaks, easing out as the live line eases in.
+            ctx.drawLayer { layer in
+                CurveDrawing.tideLine(layer, line, rates: rates, nowX: nowX, width: data.totalWidth, height: geo.height)
+                var cut = layer
+                cut.blendMode = .destinationOut
+                for run in runs { cut.fill(Path(liveBand(run)), with: liveEase(run, .black)) }
+            }
+        } else {
+            CurveDrawing.tideLine(ctx, line, rates: rates, nowX: nowX, width: data.totalWidth, height: geo.height)
+        }
+        if front {
+            for run in runs {
+                drawGhost(ctx, run)
+                drawLiveRun(ctx, run, front: true)
+            }
+        }
 
         // Turns: a dot on the curve, the reading hanging off it toward the
         // plot middle with the to-bar arrow nearest the dot — the same rule
@@ -1168,13 +1187,94 @@ struct TimelineCanvas: View {
         axisTimes(ctx, data.tideExtremes.map(\.time).filter(data.clearsLabelEdges), t0, t1,
                   tint: { highs.contains($0) ? SN.graphHigh : SN.graphLow })
 
+        if let newest = live?.runs.last, newest.to >= t0, newest.from <= t1 { drawLiveEnd(ctx, newest) }
         if now >= t0, now <= t1 {
-            drawNowDot(ctx, at: CGPoint(x: data.x(now), y: geo.tideY(data.heightAt(now))))
+            drawNowDot(ctx, at: CGPoint(x: data.x(now), y: geo.tideY(live?.level(at: now) ?? data.heightAt(now))))
         }
     }
 
     /// This station's set for one direction, nil on a derived gate.
     private func deg(_ flood: Bool) -> Double? { flood ? floodDeg : ebbDeg }
+
+    // MARK: Live readings
+
+    /// A stretch's full height, from its first moment to the last it speaks for.
+    private func liveBand(_ run: LiveDrawing.Run) -> CGRect {
+        let xa = data.x(run.from), xb = data.x(run.to)
+        return CGRect(x: xa, y: 0, width: xb - xa, height: geo.height)
+    }
+
+    /// `color` clear at the stretch's start, full over the rest, reached across its oldest part.
+    private func liveEase(_ run: LiveDrawing.Run, _ color: Color) -> GraphicsContext.Shading {
+        let xa = data.x(run.from), xb = data.x(run.to)
+        let ramp = max(xa + (xb - xa) * CurveStyle.liveFadeIn, xa + 1)
+        return .linearGradient(Gradient(colors: [color.opacity(0), color]),
+                               startPoint: CGPoint(x: xa, y: 0), endPoint: CGPoint(x: ramp, y: 0))
+    }
+
+    private func livePath(_ run: LiveDrawing.Run) -> Path {
+        var path = Path()
+        for (i, p) in run.points.enumerated() {
+            let pt = CGPoint(x: data.x(p.time), y: geo.tideY(p.level))
+            i == 0 ? path.move(to: pt) : path.addLine(to: pt)
+        }
+        return path
+    }
+
+    /// In front: the line and a soft fill beneath it. Behind: a thin, dim line under the prediction.
+    private func drawLiveRun(_ ctx: GraphicsContext, _ run: LiveDrawing.Run, front: Bool) {
+        let line = livePath(run)
+        ctx.drawLayer { layer in
+            if front {
+                var area = line
+                area.addLine(to: CGPoint(x: data.x(run.to), y: geo.tideBottom))
+                area.addLine(to: CGPoint(x: data.x(run.from), y: geo.tideBottom))
+                area.closeSubpath()
+                layer.fill(area, with: .linearGradient(
+                    Gradient(colors: [SN.paper.opacity(CurveStyle.liveFillTop), SN.paper.opacity(CurveStyle.liveFillBottom)]),
+                    startPoint: CGPoint(x: 0, y: geo.tideTop), endPoint: CGPoint(x: 0, y: geo.tideBottom)))
+            }
+            layer.stroke(line, with: .color(SN.paper.opacity(front ? 1 : CurveStyle.liveBehindOpacity)),
+                         style: StrokeStyle(lineWidth: front ? CurveStyle.liveLineWidth : CurveStyle.liveBehindWidth,
+                                            lineCap: .round, lineJoin: .round))
+            // The oldest part eases in, as the prediction it replaces eases out.
+            var ease = layer
+            ease.blendMode = .destinationIn
+            ease.fill(Path(liveBand(run)), with: liveEase(run, .black))
+        }
+    }
+
+    /// Where the gauge speaks, the prediction stays as a faint dashed trace to compare against.
+    private func drawGhost(_ ctx: GraphicsContext, _ run: LiveDrawing.Run) {
+        var path = Path()
+        for (i, p) in window(data.tidePoints, { $0.time }, run.from, run.to).enumerated() {
+            let pt = CGPoint(x: data.x(p.time), y: geo.tideY(p.height))
+            i == 0 ? path.move(to: pt) : path.addLine(to: pt)
+        }
+        var ghost = ctx
+        ghost.clip(to: Path(liveBand(run)))
+        ghost.stroke(path, with: liveEase(run, SN.foam.opacity(CurveStyle.liveGhostOpacity)),
+                     style: StrokeStyle(lineWidth: CurveStyle.liveGhostWidth, lineCap: .round,
+                                        dash: CurveStyle.liveGhostDash))
+    }
+
+    /// The newest stretch's end: a dotted drop back to the prediction at now, or a ring where the gauge went quiet.
+    private func drawLiveEnd(_ ctx: GraphicsContext, _ run: LiveDrawing.Run) {
+        guard let last = run.points.last else { return }
+        let x = data.x(last.time), y = geo.tideY(last.level)
+        if last.time >= now, let predicted = live?.predictedAtEnd {
+            var drop = Path()
+            drop.move(to: CGPoint(x: x, y: y))
+            drop.addLine(to: CGPoint(x: x, y: geo.tideY(predicted)))
+            ctx.stroke(drop, with: .color(SN.paper.opacity(CurveStyle.liveDropOpacity)),
+                       style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: CurveStyle.liveDropDash))
+        } else {
+            let r = CurveStyle.liveEndRadius
+            let ring = Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
+            ctx.fill(ring, with: .color(SN.canvas))
+            ctx.stroke(ring, with: .color(SN.paper), lineWidth: 2)
+        }
+    }
 
     /// The water: opaque page colour from the curve down to the plot's floor.
     /// The sky backdrop runs on behind the plot so a body's glow can reach

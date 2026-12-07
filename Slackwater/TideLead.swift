@@ -8,7 +8,7 @@ import SlackwaterKit
 struct TideLead: View {
     let timeline: TimelineData
     let scrubTime: Date
-    /// Engine-exact height at `scrubTime` in metres (a preview's linear interpolation).
+    /// Engine-exact height at `scrubTime` in metres (a preview's linear interpolation), or the live level there.
     let height: Double
     /// Metres per hour under the centerline, signed, clamped to the series (`TimelineData.rateAt`).
     let rate: Double
@@ -17,6 +17,8 @@ struct TideLead: View {
     var ink: Color = .white
     /// The sky's ground the rate warning is lifted against.
     var chromeGround: UInt32 = 0
+    /// `height` is a live gauge level. Only VoiceOver says so; the blue riding dot and the legend show it.
+    var live = false
 
     private var unit: String { heightUnit(imperial: imperial) }
 
@@ -57,11 +59,17 @@ struct TideLead: View {
             rising: rising,
             atTurn: turn,
             value: value,
-            spoken: leadRate == nil ? words : spokenTideRate(after: words, rate: rate, imperial: imperial))
+            spoken: liveSpoken(leadRate == nil ? words : spokenTideRate(after: words, rate: rate, imperial: imperial)))
     }
 
     /// The lead in words, for the strip's spoken value.
     var spoken: String { reading.spoken }
+
+    private func liveSpoken(_ words: String) -> String {
+        guard live else { return words }
+        return String(localized: "\(words), live reading",
+                      comment: "VoiceOver tide reading when the height is a live gauge level rather than a prediction. The value is the spoken reading, such as 'Rising 4.1 feet'.")
+    }
 
     var body: some View {
         let reading = reading

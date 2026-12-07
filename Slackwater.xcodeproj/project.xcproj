@@ -334,6 +334,14 @@
         },
         { "path": "LinkedInstant.swift", "target-membership": [ "Slackwater/compile-sources" ] },
         {
+          "path": "LiveLevels.swift",
+          "target-membership": [
+            "Slackwater/compile-sources",
+            "SlackwaterWatch/compile-sources",
+          ],
+        },
+        { "path": "LiveReadings.swift", "target-membership": [ "Slackwater/compile-sources" ] },
+        {
           "path": "Localizable.xcstrings",
           "target-membership": [
             "Slackwater/resources",
@@ -763,6 +771,8 @@
         { "path": "FreeDayTests.swift", "target-membership": [ "SlackwaterTests/compile-sources" ] },
         { "path": "HeroChromeTests.swift", "target-membership": [ "SlackwaterTests/compile-sources" ] },
         { "path": "IwlsFixtureTests.swift", "target-membership": [ "SlackwaterTests/compile-sources" ] },
+        { "path": "LiveLevelsTests.swift", "target-membership": [ "SlackwaterTests/compile-sources" ] },
+        { "path": "LiveReadingsTests.swift", "target-membership": [ "SlackwaterTests/compile-sources" ] },
         { "path": "MapSettingsTests.swift", "target-membership": [ "SlackwaterTests/compile-sources" ] },
         { "path": "MoonMarksTests.swift", "target-membership": [ "SlackwaterTests/compile-sources" ] },
         { "path": "NationalScaleTests.swift", "target-membership": [ "SlackwaterTests/compile-sources" ] },

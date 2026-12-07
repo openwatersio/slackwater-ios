@@ -818,6 +818,30 @@ final class DetailAndScrubTests: ScreenshotTestCase {
         save(app, "history-after-now.png")
     }
 
+    /// Live readings (scrubber §13.1.1) on a Premium detail: now reads a live level, and still does after a
+    /// trip into history and back. The live line is cut at the detail's clock, which Now moves, so the
+    /// readings in hand have to be read again against the new now.
+    func testNowStillReadsALiveLevelAfterATripIntoHistory() throws {
+        let app = launch("-seedPremium", "-liveFixture")
+        openFridayHarbor(app)
+        let strip = app.otherElements["timeline-strip"].firstMatch
+        XCTAssert(strip.appears(within: 5))
+        let legend = app.descendants(matching: .any)["detail-live-legend"].firstMatch
+        XCTAssert(legend.appears(within: 15), "no legend: the fixture's readings were not drawn")
+        // The strip's scroll view speaks the lead's reading as its value.
+        let spoken = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "value CONTAINS ', live reading'")).firstMatch
+        XCTAssert(spoken.appears(within: 10), "now does not read a live level")
+        save(app, "live-now.png")
+
+        strip.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: strip.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+        returnToNow(app)
+        XCTAssert(spoken.appears(within: 10), "back at now, the reading is no longer a live level")
+        XCTAssert(legend.exists, "back at now, the live line is gone")
+        save(app, "live-after-now.png")
+    }
+
     /// Scrubbed into the FUTURE, now is behind you: the Now pill takes the
     /// left edge of the strip's chrome row with its arrow pointing back there,
     /// and appearing costs the header chrome nothing — the pill lives on the

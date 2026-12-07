@@ -52,6 +52,15 @@ import SlackwaterKit
         XCTAssertEqual(r.spoken, spokenReading("Rising", r.value, unit: "ft"))
     }
 
+    func testALiveLevelSaysSoAndOnlyInWords() throws {
+        let tl = try tide()
+        let t = at.addingTimeInterval(3 * 3600)
+        var shown = lead(t, in: tl)
+        shown.live = true
+        XCTAssertEqual(shown.reading.spoken, lead(t, in: tl).reading.spoken + ", live reading")
+        XCTAssertEqual(shown.reading.state, lead(t, in: tl).reading.state)
+    }
+
     func testMidFallReadsFalling() throws {
         let tl = try tide()
         let pair = try XCTUnwrap(zip(tl.tideExtremes, tl.tideExtremes.dropFirst())
