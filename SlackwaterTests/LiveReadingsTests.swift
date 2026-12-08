@@ -208,6 +208,27 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         minutesAgo.map { LiveReading(time: (base ?? now).addingTimeInterval(-$0 * 60), level: level) }
     }
 
+    func testCardAsksForRecentReadingsAndUsesTheLatestFreshHeight() async {
+        let source = ScriptedSource([.readings(run([8], level: 2) + run([2], level: 3) + run([-1], level: 4),
+                                                attribution: ["A"])])
+        let store = LiveReadingsStore(source: source, recentOnly: true)
+        let wait = await store.step(now: now)
+        _ = await store.step(now: now.addingTimeInterval(60))
+        XCTAssertEqual(source.asked, [LiveAsk(from: now.addingTimeInterval(-2 * hour), to: now)])
+        XCTAssertEqual(wait, LivePlan.refresh)
+        XCTAssertEqual(store.freshHeight(at: now), 3)
+        XCTAssertNil(store.freshHeight(at: now.addingTimeInterval(hour)))
+    }
+
+    func testRestartingACardDoesNotRetryAFailedRequestEarly() async {
+        let source = ScriptedSource([.failed])
+        let store = LiveReadingsStore(source: source, recentOnly: true)
+        _ = await store.step(now: now)
+        let delay = await store.step(now: now.addingTimeInterval(60))
+        XCTAssertEqual(source.asked.count, 1)
+        XCTAssertEqual(delay, LivePlan.refresh - 60)
+    }
+
     func testTheFirstAnswerIsShownBeforeTheBackfillIsAsked() async {
         let source = ScriptedSource([.readings(run([10, 5]), attribution: ["A"]),
                                      .readings(run([800, 795]), attribution: ["B", "A"])])

@@ -1,4 +1,4 @@
-// Slackwater — GPL v3. Live gauge readings from Stillwell, Open Waters' water levels service, for Premium tide details.
+// Slackwater — GPL v3. Live gauge readings from Stillwell, Open Waters' water levels service, for Premium tide details and list cards.
 // The rules follow slackwater.xyz (src/lib/stillwell.ts, live-plan.ts, use-live-readings.ts) so both say the same.
 import Foundation
 import Observation
@@ -13,7 +13,7 @@ struct StillwellGauge: Equatable, Sendable {
     let chartDatum: String
 }
 
-/// The gauge a tide detail asks for live readings, or nil when it asks nothing. The database links a gauge only on
+/// The gauge a tide station asks for live readings, or nil when it asks nothing. The database links a gauge only on
 /// the record's own chart datum; a subordinate's water is predicted from another station's, so it never asks.
 func liveGauge(for record: TideStationRecord, premium: Bool, preview: Bool) -> StillwellGauge? {
     guard premium, !preview, !record.isSubordinate, !record.isChs, !record.chartDatum.isEmpty,
@@ -194,10 +194,22 @@ extension URLSession {
 /// `-liveFixture`: readings a little above the prediction, so the strip can be seen with no network.
 struct FixtureLiveSource: LiveSource {
     let station: any TidePredicting
+    var delay: Duration = .zero
 
     static var enabled: Bool { CommandLine.arguments.contains("-liveFixture") }
 
     func ask(_ ask: LiveAsk) async -> LiveAnswer {
+        if delay > .zero {
+            do {
+                if let token = UserDefaults.standard.string(forKey: "liveFixtureToken") {
+                    try await IwlsFetcher.waitForFixtureRelease("live-card", token: token)
+                } else {
+                    try await Task.sleep(for: delay)
+                }
+            } catch {
+                return .failed
+            }
+        }
         let newest = min(ask.to, appNow().addingTimeInterval(-12 * 60))
         guard newest > ask.from else { return .readings([], attribution: ["Fixture gauge"]) }
         let start = Date(timeIntervalSince1970: (ask.from.timeIntervalSince1970 / 360).rounded(.up) * 360)
@@ -244,7 +256,7 @@ struct LiveLegend: View {
 
 // MARK: - Carrying the plan out
 
-/// One tide detail's live readings. `step` makes one request and says how long to wait before the next.
+/// One tide station's live readings. `step` makes one request and says how long to wait before the next.
 @MainActor @Observable final class LiveReadingsStore {
     /// The pause between one answer and the next request.
     nonisolated static let spacing: TimeInterval = 2
@@ -253,6 +265,8 @@ struct LiveLegend: View {
 
     private let source: any LiveSource
     private let overlap: TimeInterval
+    private let recentOnly: Bool
+    private(set) var fetching = false
     /// Oldest first, one per instant, none older than `LivePlan.maxHours`.
     private(set) var readings: [LiveReading] = []
     /// Every credit line the answers in hand carried, each once, in the order they came.
@@ -263,35 +277,47 @@ struct LiveLegend: View {
     private(set) var asked = 0
     private var ended = false
     private var have: LiveHave?
+    private var lastRecentAttempt: Date?
     private var failures = 0
 
-    init(source: any LiveSource, overlap: TimeInterval = 0) {
+    init(source: any LiveSource, overlap: TimeInterval = 0, recentOnly: Bool = false) {
         self.source = source
         self.overlap = overlap
+        self.recentOnly = recentOnly
+    }
+
+    func freshHeight(at now: Date) -> Double? {
+        readings.last { (0...stillwellReach).contains(now.timeIntervalSince($0.time)) }?.level
     }
 
     /// One request, if one is due. Returns the wait before the next step, or nil once there is nothing more to ask this visit.
     func step(now: Date) async -> TimeInterval? {
         guard !ended else { return nil }
-        guard let ask = nextLiveAsk(now: now, have: have, overlap: overlap) else {
-            let due = (have?.fetchedAt.addingTimeInterval(LivePlan.refresh).timeIntervalSince(now)) ?? 0
-            return due > 0 ? max(due, Self.spacing) : LivePlan.refresh
-        }
+        guard !fetching else { return Self.spacing }
+        let lastRefresh = recentOnly ? lastRecentAttempt : have?.fetchedAt
+        let due = lastRefresh?.addingTimeInterval(LivePlan.refresh).timeIntervalSince(now) ?? 0
+        let ask = recentOnly
+            ? (due <= 0 ? LiveAsk(from: now.addingTimeInterval(-2 * 3600), to: now) : nil)
+            : nextLiveAsk(now: now, have: have, overlap: overlap)
+        guard let ask else { return due > 0 ? max(due, Self.spacing) : LivePlan.refresh }
+        fetching = true
+        defer { fetching = false }
         let got = await source.ask(ask)
         // A request cut short by leaving says nothing about the gauge; the next visit asks afresh.
         guard !Task.isCancelled else { return nil }
+        if recentOnly { lastRecentAttempt = now }
         asked += 1
         switch got {
         case .none:
-            ended = true
+            ended = !recentOnly
             readings = []
             attribution = []
             revision += 1
-            return nil
+            return recentOnly ? LivePlan.refresh : nil
         case .failed:
             // Unanswered hours stay unanswered, so the same ask goes out again.
             failures += 1
-            return failures <= LivePlan.retries ? LivePlan.retry : LivePlan.refresh
+            return !recentOnly && failures <= LivePlan.retries ? LivePlan.retry : LivePlan.refresh
         case .readings(let got, let lines):
             failures = 0
             let newest = ask.to == now
@@ -299,14 +325,14 @@ struct LiveLegend: View {
                             to: newest || have == nil ? ask.to : have!.to,
                             fetchedAt: newest || have == nil ? now : have!.fetchedAt)
             // The answer stands for its whole span, so a reading the source no longer returns there is let go.
-            let oldest = now.addingTimeInterval(-LivePlan.maxHours * 3600)
+            let oldest = recentOnly ? ask.from : now.addingTimeInterval(-LivePlan.maxHours * 3600)
             let outside = readings.filter { $0.time >= oldest && ($0.time < ask.from || $0.time > ask.to) }
             var byTime: [Date: LiveReading] = [:]
             for r in outside + got where r.time >= oldest { byTime[r.time] = r }
             readings = byTime.values.sorted { $0.time < $1.time }
             for line in lines where !attribution.contains(line) { attribution.append(line) }
             revision += 1
-            return Self.spacing
+            return recentOnly ? LivePlan.refresh : Self.spacing
         }
     }
 

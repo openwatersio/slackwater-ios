@@ -7,6 +7,31 @@ import UIKit
 import XCTest
 
 final class ListAndFavoritesTests: ScreenshotTestCase {
+    func testFavoriteUpdatesToAFreshLiveLevel() {
+        let token = UUID().uuidString
+        let app = launch("-locDenied", "-resetRecents", "-seedFavorites", "noaa/9449880",
+                         "-seedPremium", "-liveFixture", "-liveFixtureToken", token)
+        let locationPrompt = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons
+            .matching(NSPredicate(format: "label MATCHES %@", "Don.t Allow")).firstMatch
+        if locationPrompt.appears(within: 2) { locationPrompt.tap() }
+        let reading = app.descendants(matching: .any)["card-tide-reading"].firstMatch
+        guard reading.appears(within: 10) else {
+            return XCTFail("The Favorite did not show a loading or live reading")
+        }
+        let prediction = reading.label
+        XCTAssertFalse(prediction.contains("live reading"))
+        releaseFixture(token, "live-card")
+
+        let live = app.descendants(matching: .any).matching(identifier: "card-tide-reading")
+            .matching(NSPredicate(format: "label ENDSWITH ', live reading'")).firstMatch
+        guard live.appears(within: 15) else {
+            return XCTFail("The Favorite did not announce a live reading")
+        }
+        XCTAssertNotEqual(live.label.replacingOccurrences(of: ", live reading", with: ""), prediction)
+        XCTAssert(app.staticTexts["Fixture gauge"].firstMatch.exists)
+        save(app, "list-live-favorite.png")
+    }
+
     func testEmptySearchShowsAnAnswerAndKeepsFiltersAvailable() {
         let app = launch("-locDenied")
         openSearch(app, "zzzzzzzz")
