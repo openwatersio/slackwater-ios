@@ -42,7 +42,7 @@ jobs:
             scripts
             docs/release-notes
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: mise.toml
 
