@@ -67,10 +67,11 @@ struct StationItemCard: View {
     let imperial: Bool
     var km: Double? = nil
     var eager = false
+    var liveEnabled = false
 
     var body: some View {
         switch item {
-        case .tide(let info): StationCardView(info: info, imperial: imperial, km: km, eager: eager)
+        case .tide(let info): StationCardView(info: info, imperial: imperial, km: km, eager: eager, liveEnabled: liveEnabled)
         case .current(let info): CurrentCardView(info: info, km: km, eager: eager)
         case .chs(let info): ChsCardView(info: info, imperial: imperial, km: km, eager: eager)
         case .chsGate(let gate): ChsGateCardView(gate: gate, km: km)
@@ -88,6 +89,7 @@ struct StationCardView: View {
     /// through `init(info:)` and its record is decoded on demand (#317); a
     /// CHS-fitted port already has one and hands it over directly.
     private let resolve: @Sendable () async -> TideStationRecord?
+    private let liveEnabled: Bool
     private let preview: ChsTidePreview?
     private let status: CardStatus?
     private let statusDetail: String?
@@ -96,7 +98,9 @@ struct StationCardView: View {
     @State private var graph: StationCardGraph?
     @State private var calculatedAt: Date?
     @State private var appliedInputKey: String?
+    @State private var liveReadings: LiveReadingsStore?
     @Environment(\.cardRefreshTime) private var refreshTime
+    @Environment(\.scenePhase) private var scenePhase
 
     private var inputKey: String { "\(imperial)-\(preview?.fetchedAt.timeIntervalSince1970 ?? 0)" }
     private var refreshKey: String { "\(inputKey)-\(refreshTime?.timeIntervalSince1970 ?? 0)" }
@@ -108,6 +112,7 @@ struct StationCardView: View {
         self.imperial = imperial
         self.km = km
         resolve = { record }
+        liveEnabled = false
         self.preview = preview
         self.status = status
         self.statusDetail = statusDetail
@@ -115,9 +120,10 @@ struct StationCardView: View {
         if eager { seed(record) }
     }
 
-    init(info: StationIndexInfo, imperial: Bool, km: Double? = nil, eager: Bool = false) {
+    init(info: StationIndexInfo, imperial: Bool, km: Double? = nil, eager: Bool = false, liveEnabled: Bool = false) {
         name = info.name
         region = info.region
+        self.liveEnabled = liveEnabled
         self.imperial = imperial
         self.km = km
         resolve = { await info.resolveTideRecord() }
@@ -153,10 +159,25 @@ struct StationCardView: View {
     }
 
     var body: some View {
-        StationCard(name: name, region: region, km: km, status: status, usableWhileDownloading: preview != nil, statusDetail: statusDetail, downloadProgress: downloadProgress, graph: graph) {
-            if let state {
-                ConditionsItem(reading: .tide(state, imperial: imperial))
+        let liveHeight = liveEnabled ? liveReadings?.freshHeight(at: cardCalculationTime(refreshTime)) : nil
+        let fetching = liveEnabled && scenePhase == .active && liveReadings?.fetching == true
+        VStack(spacing: 4) {
+            StationCard(name: name, region: region, km: km, status: status, usableWhileDownloading: preview != nil, statusDetail: statusDetail, downloadProgress: downloadProgress, graph: graph) {
+                if let state {
+                    ConditionsItem(reading: .tide(state, imperial: imperial), liveHeight: liveHeight,
+                                   showLiveDot: fetching || liveHeight != nil, pulseLiveDot: fetching && !uiTestQuiet)
+                }
             }
+            if liveHeight != nil, let liveReadings {
+                Text(liveReadings.attribution.joined(separator: " · "))
+                    .font(.caption2)
+                    .foregroundStyle(SN.foam.opacity(0.7))
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .task(id: liveEnabled && scenePhase == .active && state != nil) {
+            guard liveEnabled, scenePhase == .active, state != nil else { return }
+            await followGauge()
         }
         .task(id: refreshKey) {
             let now = cardCalculationTime(refreshTime)
@@ -178,6 +199,23 @@ struct StationCardView: View {
             calculatedAt = now
             appliedInputKey = inputKey
         }
+    }
+
+    private func followGauge() async {
+        if liveReadings == nil {
+            guard let record = await resolve(), !Task.isCancelled,
+                  let link = liveGauge(for: record, premium: liveEnabled, preview: preview != nil) else { return }
+            #if DEBUG
+            if FixtureLiveSource.enabled {
+                liveReadings = LiveReadingsStore(source: FixtureLiveSource(station: record.engineStation, delay: .seconds(6)),
+                                                recentOnly: true)
+            }
+            #endif
+            if liveReadings == nil, !networkKillSwitch {
+                liveReadings = LiveReadingsStore(source: StillwellSource(gauge: link), recentOnly: true)
+            }
+        }
+        await liveReadings?.run()
     }
 }
 

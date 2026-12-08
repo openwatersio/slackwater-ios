@@ -854,7 +854,7 @@ struct StationListView: View {
             if let fix, !heroItems.isEmpty {
                 MyLocationTile(items: heroItems, fix: fix, imperial: imperial,
                                approximate: loc.accuracyAuthorization == .reducedAccuracy) { item in
-                    itemCard(item, km: item.km(fromLat: fix.lat, lon: fix.lon))
+                    itemCard(item, km: item.km(fromLat: fix.lat, lon: fix.lon), live: true)
                 }
                     .transition(.opacity)
             } else if loc.authorized || loc.locating {
@@ -891,7 +891,7 @@ struct StationListView: View {
             sectionLabel(String(localized: "Favorites", comment: "Favorite-stations section heading."))
             ForEach(groups.favorites, id: \.self) { id in
                 if let item = StationItem.byId[id] {
-                    itemCard(item)
+                    itemCard(item, live: true)
                         .padding(.horizontal, 16)
                         .padding(.bottom, 12)
                         // Remove re-files to Recents — neutral tint, no
@@ -987,8 +987,17 @@ struct StationListView: View {
             .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder private func itemCard(_ item: StationItem, km: Double? = nil) -> some View {
-        activatable(StationItemCard(item: item, imperial: imperial, km: km), item)
+    private var liveListVisible: Bool {
+        #if PREMIUM_ENABLED
+        premium.isPremium && (regular || (path.isEmpty && !showMap)) && !searching &&
+            !showSettings && !showDownloads && !showPremium && chooser == nil
+        #else
+        false
+        #endif
+    }
+
+    @ViewBuilder private func itemCard(_ item: StationItem, km: Double? = nil, live: Bool = false) -> some View {
+        activatable(StationItemCard(item: item, imperial: imperial, km: km, liveEnabled: live && liveListVisible), item)
     }
 
     /// Explains a tombstoned station and offers alternatives near its last location.

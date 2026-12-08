@@ -257,7 +257,25 @@ struct ConditionsItem: View {
     /// Slack, then the arrow before its cardinal. The phase word is spoken,
     /// not shown: the arrow's colour is the phase.
     var compact = false
+    var liveHeight: Double? = nil
+    var showLiveDot = false
+    var pulseLiveDot = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(setFormatKey, store: AppGroup.defaults) private var setFormat = "compass"
+
+    private var liveDot: some View {
+        let dot = Text(verbatim: "●").font(.caption2).foregroundStyle(SN.graphLine)
+        return Group {
+            if pulseLiveDot && !reduceMotion {
+                dot.phaseAnimator([1.0, 0.35]) { content, opacity in
+                    content.opacity(opacity)
+                } animation: { _ in .easeInOut(duration: 0.65) }
+            } else {
+                dot
+            }
+        }
+        .accessibilityHidden(true)
+    }
 
     var body: some View {
         switch reading {
@@ -269,9 +287,11 @@ struct ConditionsItem: View {
             let arrow = Text(Image(systemName: state.rising ? "arrow.up.right" : "arrow.down.right"))
                 .font(.caption).foregroundStyle(tint)
             let spoken = "\(formatHeight(state.height, imperial: imperial)) \(heightUnit(imperial: imperial)), \(state.rising ? "rising" : "falling")"
-            let value = Text(formatHeight(state.height, imperial: imperial))
+            let height = formatHeight(liveHeight ?? state.height, imperial: imperial)
+            let unit = heightUnit(imperial: imperial)
+            let value = Text(height)
                 .font(.title3.monospacedDigit()).fontWeight(.bold)
-             + Text(" \(heightUnit(imperial: imperial))")
+             + Text(" \(unit)")
                 .font(.body)
             if compact {
                 (value + Text(verbatim: " ") + arrow)
@@ -279,7 +299,19 @@ struct ConditionsItem: View {
                     .lineLimit(1)
                     .accessibilityLabel(spoken)
             } else {
-                value.foregroundStyle(.white)
+                if showLiveDot {
+                    let words = "\(height) \(spokenUnit(unit))"
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        value.foregroundStyle(.white)
+                        liveDot
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(liveHeight == nil ? words : String(localized: "\(words), live reading",
+                        comment: "VoiceOver tide reading when the height is a live gauge level rather than a prediction. The value is the spoken reading, such as 'Rising 4.1 feet'."))
+                    .accessibilityIdentifier("card-tide-reading")
+                } else {
+                    value.foregroundStyle(.white)
+                }
                 HStack(spacing: 4) {
                     Text(state.rising ? "Rising" : "Falling").font(.caption)
                         .foregroundStyle(SN.foam.opacity(0.6))
