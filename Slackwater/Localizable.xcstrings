@@ -33121,6 +33121,12 @@
             "state" : "translated",
             "value" : "Ström"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "潮流"
+          }
         }
       }
     },
@@ -68191,6 +68197,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tidvatten"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "潮汐"
           }
         }
       }
