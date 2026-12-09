@@ -677,13 +677,75 @@ final class RenderedStripTests: XCTestCase {
         }
     }
 
+    /// With the slack window on, a measured current draws the dotted pair at ± the threshold and
+    /// no zero line, on the strip and on the card (scrubber §12.3, current-charts §7.4). Off, at a
+    /// rotary station, and on a derived gate, the drawing is the zero line's alone.
+    @MainActor
+    func testTheThresholdPairReplacesTheZeroLine() throws {
+        let tz = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let start = Date(timeIntervalSince1970: 1_780_000_000)
+        let end = start.addingTimeInterval(24 * 3600)
+        let before = start.addingTimeInterval(-86_400)
+        var on = flatCurrent(start: start, end: end, tz: tz, slack: nil, schematic: false)
+        on.slackThreshold = 0.5
+        var off = on
+        off.slackThreshold = 0
+        var rotary = on
+        rotary.currentIsRotary = true
+        XCTAssertEqual(on.thresholdPairKn, 0.5)
+        XCTAssertNil(off.thresholdPairKn, "the window off draws the zero line")
+        XCTAssertNil(rotary.thresholdPairKn, "a rotary station draws the zero line")
+
+        // The flat +1 kn curve sits above every line, and both fits are the same.
+        let geo = TimelineGeo(data: on)
+        func band(_ y: CGFloat) -> ClosedRange<Int> { Int(y.rounded(.down))...Int(y.rounded(.up)) }
+        let a = try XCTUnwrap(stripImage(on, now: before)), b = try XCTUnwrap(stripImage(off, now: before))
+        let lineWidth = Int(on.totalWidth) / 8
+        XCTAssertGreaterThan(try differing(a, b, rows: band(geo.zeroY)), lineWidth, "the zero line still draws beside the pair")
+        XCTAssertGreaterThan(try differing(a, b, rows: band(geo.curY(0.5))), lineWidth, "no line at the flood threshold")
+        XCTAssertGreaterThan(try differing(a, b, rows: band(geo.curY(-0.5))), lineWidth, "no line at the ebb threshold")
+        let c = try XCTUnwrap(stripImage(rotary, now: before))
+        XCTAssertEqual(try differing(b, c, rows: 0...Int(geo.height) - 1), 0, "a rotary strip drew something besides the zero line")
+
+        // The opening fit keeps the pair inside the plot on a day that never reaches it.
+        var quiet = flatCurrent(start: start, end: end, tz: tz, slack: nil, schematic: false, speed: 0.2)
+        quiet.slackThreshold = 0.5
+        XCTAssertEqual(TimelineScale.fitting(quiet).maxAbsCur, 0.5 * 1.05, accuracy: 1e-9)
+
+        // A card whose curve already spans ±1 kn, so the pair leaves its fit alone: the domain
+        // pads to ±1.5 over a 90-unit plot, putting zero at 45 and the pair at 30 and 60.
+        let now = start.addingTimeInterval(6 * 3600)
+        let span = StationCardGraph.window
+        let points = stride(from: 0, through: span, by: 600).map {
+            StationCardGraph.Point(time: now.addingTimeInterval($0 - StationCardGraph.backWindow),
+                                   value: sin($0 / span * 4 * .pi))
+        }
+        func card(_ pair: Double?, schematic: Bool = false, known: Bool = true) throws -> UIImage {
+            let graph = StationCardGraph(points: points.map { .init(time: $0.time, value: $0.value, axisKnown: known) },
+                                         extremes: [], now: now, includesZero: true, tz: tz,
+                                         speedsAreSchematic: schematic, thresholdPairKn: pair,
+                                         showsReadings: false, showsTimes: false, showsNow: false)
+            return try XCTUnwrap(ImageRenderer(content: graph.frame(width: 350, height: 96)
+                .background(SN.canvas)).uiImage)
+        }
+        let paired = try card(0.5), plain = try card(nil)
+        XCTAssertGreaterThan(try differing(paired, plain, rows: 44...46), 50, "the card kept its zero line beside the pair")
+        XCTAssertGreaterThan(try differing(paired, plain, rows: 29...31), 50, "no card line at the flood threshold")
+        XCTAssertGreaterThan(try differing(paired, plain, rows: 59...61), 50, "no card line at the ebb threshold")
+        XCTAssertEqual(try differing(card(0.5, schematic: true), card(nil, schematic: true), rows: 0...95), 0,
+                       "a derived gate's card drew a pair")
+        XCTAssertEqual(try differing(card(0.5, known: false), card(nil, known: false), rows: 0...95), 0,
+                       "a card with no signed curve drew a pair")
+    }
+
     private func flatCurrent(start: Date, end: Date, tz: TimeZone, slack: Date?, schematic: Bool,
-                             windows: [(slack: Date, start: Date, end: Date)] = []) -> TimelineData {
+                             windows: [(slack: Date, start: Date, end: Date)] = [],
+                             speed: Double = 1) -> TimelineData {
         let count = Int(end.timeIntervalSince(start) / 600)
         let times = (0...count).map { start.addingTimeInterval(Double($0) * 600) }
         return TimelineData(tz: tz, anchor: start, today: start, start: start, end: end, days: [],
                             tidePoints: [], tideRates: [], tideExtremes: [],
-                            currentPoints: times.map { CurrentPoint(time: $0, speed: 1) },
+                            currentPoints: times.map { CurrentPoint(time: $0, speed: speed) },
                             currentEvents: slack.map { [CurrentEvent(time: $0, speed: 0, kind: .slack)] } ?? [],
                             snapTimes: [], slackWindows: windows, speedsAreSchematic: schematic)
     }
