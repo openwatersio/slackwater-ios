@@ -1022,9 +1022,9 @@ struct TimelineCanvas: View {
     }
 
     /// The card's white now dot, riding the curve. Only when now is on the strip.
-    private func drawNowDot(_ ctx: GraphicsContext, at p: CGPoint) {
+    private func drawNowDot(_ ctx: GraphicsContext, at p: CGPoint, live: Bool = false) {
         guard data.contains(now) else { return }
-        CurveDrawing.nowDot(ctx, at: p)
+        CurveDrawing.nowDot(ctx, at: p, color: live ? SN.graphLine : SN.paper)
     }
 
     /// The axis times on the bottom row, faded when passed.
@@ -1189,7 +1189,8 @@ struct TimelineCanvas: View {
 
         if let newest = live?.runs.last, newest.to >= t0, newest.from <= t1 { drawLiveEnd(ctx, newest) }
         if now >= t0, now <= t1 {
-            drawNowDot(ctx, at: CGPoint(x: data.x(now), y: geo.tideY(live?.level(at: now) ?? data.heightAt(now))))
+            let liveNow = live?.level(at: now)
+            drawNowDot(ctx, at: CGPoint(x: data.x(now), y: geo.tideY(liveNow ?? data.heightAt(now))), live: liveNow != nil)
         }
     }
 
@@ -1272,7 +1273,8 @@ struct TimelineCanvas: View {
             let r = CurveStyle.liveEndRadius
             let ring = Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
             ctx.fill(ring, with: .color(SN.canvas))
-            ctx.stroke(ring, with: .color(SN.paper), lineWidth: 2)
+            // Blue like the riding dot on a live level, so it stays put when the selection moves onto the prediction.
+            ctx.stroke(ring, with: .color(SN.graphLine), lineWidth: 2)
         }
     }
 

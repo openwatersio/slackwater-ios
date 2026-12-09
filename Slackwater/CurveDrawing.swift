@@ -63,12 +63,12 @@ enum CurveDrawing {
                  with: .color(color))
     }
 
-    /// The paper now dot, riding the curve.
-    static func nowDot(_ ctx: GraphicsContext, at p: CGPoint) {
+    /// The now dot, riding the curve: paper, or blue where it sits on a live level.
+    static func nowDot(_ ctx: GraphicsContext, at p: CGPoint, color: Color = SN.paper) {
         let r = CurveStyle.nowDotDiameter / 2
         punchHalo(ctx, at: p, dotRadius: r)
         ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
-                 with: .color(SN.paper))
+                 with: .color(color))
     }
 
     /// The dotted datum/zero reference line, full width.
