@@ -238,6 +238,9 @@ final class MapSearchAndNavigationTests: ScreenshotTestCase {
         XCTAssert(labels.contains { $0.hasPrefix("Santander") },
                   "Nearby does not offer the nearest shippable station, got "
                   + labels.joined(separator: " | "))
+        // The caption names the series alone; the provider is the chooser's (#1006).
+        XCTAssertFalse(labels.contains { $0.contains("Tide · ") || $0.contains("Current · ") },
+                       "a Nearby caption names the provider: " + labels.joined(separator: " | "))
         // Starring an unavailable station would persist an id nothing resolves.
         XCTAssertFalse(app.buttons["Add favorite"].firstMatch.exists,
                        "an unavailable station must not be favoritable")
