@@ -239,6 +239,8 @@ final class MapSearchAndNavigationTests: ScreenshotTestCase {
                   "Nearby does not offer the nearest shippable station, got "
                   + labels.joined(separator: " | "))
         // The caption names the series alone; the provider is the chooser's (#1006).
+        XCTAssert(labels.contains { $0.hasPrefix("Santander") && $0.contains("Tide") },
+                  "the Santander card has no Tide caption: " + labels.joined(separator: " | "))
         XCTAssertFalse(labels.contains { $0.contains("Tide · ") || $0.contains("Current · ") },
                        "a Nearby caption names the provider: " + labels.joined(separator: " | "))
         // Starring an unavailable station would persist an id nothing resolves.
