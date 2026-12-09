@@ -67,6 +67,10 @@ enum TimelineSource: Sendable {
         if case .gate = self { return true }
         return false
     }
+    var isRotary: Bool {
+        if case .current(let r, _, _) = self { return r.isRotary }
+        return false
+    }
 }
 
 // MARK: - One week of strip data
@@ -245,6 +249,7 @@ extension TimelineData {
                             slackCores: cores,
                             slackThreshold: source.threshold,
                             speedsAreSchematic: source.isSchematic,
+                            currentIsRotary: source.isRotary,
                             sunOnlyStops: Set(sunTimes).subtracting(others))
     }
 }
@@ -286,7 +291,8 @@ struct TimelineScale: Equatable {
     static func fitting(_ data: TimelineData) -> TimelineScale {
         let heights = data.tidePoints.map(\.height)
         return fitting(tideMin: heights.min() ?? 0, tideMax: heights.max() ?? 1,
-                       maxSpeed: data.currentPoints.map { abs($0.speed) }.max() ?? 1)
+                       maxSpeed: max(data.currentPoints.map { abs($0.speed) }.max() ?? 1,
+                                     data.thresholdPairKn ?? 0))
     }
 }
 
@@ -621,7 +627,8 @@ final class ScrollGate {
             for p in slice(tl.currentPoints, \.time, from, to) where abs(p.speed) > mx {
                 mx = abs(p.speed)
             }
-            if mx >= 0 { maxSpeed = mx }
+            // The fit holds the threshold pair, so a quiet day reads as inside the limit (scrubber §13.2).
+            if mx >= 0 { maxSpeed = max(mx, tl.thresholdPairKn ?? 0) }
         }
         let next = ScaleGovernor.update(current, tideMin: tideMin, tideMax: tideMax, maxSpeed: maxSpeed)
         if next != current { adopt(next) }

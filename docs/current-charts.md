@@ -378,7 +378,7 @@ inside a dark fill just as a violent one puts one inside a bright fill.
 
 **No contrast floor is applied to the fill itself.** WCAG 1.4.11 governs
 graphics *required* to understand the content: the shape is carried by the curve
-stroke and the zero line, and the magnitude redundantly by the printed numbers.
+stroke and the threshold or zero lines, and the magnitude redundantly by the printed numbers.
 The fill is the enhancement, not the requirement — a near-invisible low end
 correctly reads as "almost nothing is happening."
 
@@ -653,10 +653,9 @@ every mark that only earns its place at scale. The card and the widget are
 - **The window is the only window mark.** The run is drawn on the line in
   blue, with the slack inside it in the go colour and the line outside every
   window in the ramp's yellow floor (§5.2), from
-  the SHARED window predicate (§6.1). The
-  threshold lines are not drawn here: their job — letting the reader see the margin
-  and overrule the chart (§4.3) — belongs to the detail, one tap away (and is not drawn there
-  yet either, §16).
+  the SHARED window predicate (§6.1). The threshold lines draw as on the detail
+  (scrubber §12.3): the dotted pair in the zero line's ink, in place of the zero line, and
+  inside the card's fit, so the card and the page it opens into mark the reader's limit the same way.
 - **No dots on a measured current.** The window is marked by the run on the line and the
   slack by its short green stroke (#821); the window's edges get no dots. Only a derived gate's
   slacks draw as dots.
@@ -679,7 +678,9 @@ every mark that only earns its place at scale. The card and the widget are
   nothing coloured by direction on the line or the marks. The card's fill is
   the detail's: blue beneath the curve in each flood lobe, fading to clear at
   zero, and none in an ebb lobe, where the curve-to-zero area would sit above
-  the curve.
+  the curve. The yellow is the line's and never the area's, so beside tide cards a current
+  card reads as blue water with a yellow line: the line, not the card, says the water is over
+  the reader's limit. Filling the area in the line's yellow turns the whole card yellow.
 
 ### 15.2 The reading
 
@@ -732,7 +733,7 @@ derived gate, which has no curve, keeps a *Slack · time* line.
 ### 15.6 Lock-screen widgets
 
 The circular and rectangular lock-screen widgets draw `StationCardGraph`,
-with its now dot, dimmed past, and slack-window strokes. The circular
+with its now dot, dimmed past, slack-window strokes and threshold pair (§15.1). The circular
 widget shows three hours on either side of now above the next-event time,
 without curve labels. The rectangle shows the place and current height or speed
 above the small widget's curve span, keeping axis times but omitting
@@ -757,12 +758,9 @@ scrubber §18 holds the detail strip's own list. Fixing one should remove it her
   peak or compares it with the make-way anchor. The maximum-time row draws at every measured
   current with maxima, online gates included (`TimelineGeo.hasPeakTimes`), and the §14
   invariant on it has no test.
-- **Threshold lines are not drawn** (§3, §5.2, §7.1–§7.4, scrubber §13.2). The zero
-  reference line draws unconditionally on every measured current; the "zero line only without
-  threshold lines" rule has nothing to act on.
 - **The ramp's floor is a constant, not the reader's threshold** (§3, §6.3 rule 4).
-  `currentSpeedRampAnchorsKn` is `[0.5, 3, 8, 12]`; the threshold moves the window and nothing
-  else. The floor is flat yellow to 3 kn, so this does not show, but "one number" is not yet
+  `currentSpeedRampAnchorsKn` is `[0.5, 3, 8, 12]`; the threshold moves the window and the
+  threshold lines, not the ramp. The floor is flat yellow to 3 kn, so this does not show, but "one number" is not yet
   true of the fill.
 - **The threshold is printed nowhere on the detail** (§3): there is no `for 41m @ 0.5 kn`, and
   the unbounded-window wording of §4.1 (*under 0.5 kn all day*) is target wording. The shipped
@@ -770,7 +768,8 @@ scrubber §18 holds the detail strip's own list. Fixing one should remove it her
   §10), which §4.2 keeps.
 - **No hodograph** (§10). A rotary station has only the major-axis strip, and the detail offers
   no view switch. The bundle carries slackwater-database's class as `rotary` and
-  `CurrentStationRecord.isRotary` reads it, but nothing draws from it yet (#971).
+  `CurrentStationRecord.isRotary` reads it only to keep the zero line in place of the threshold
+  lines; no view draws the hodograph yet (#971).
 - **"Set" still reaches people** (§10, detail §8.6 and §10.1, list §6.2). The printed current
   table's column, the Station details rows and provenance footers, and the spoken card reading
   still say set; the documents say direction.

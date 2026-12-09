@@ -495,4 +495,40 @@ import SlackwaterKit
         store.jump(to: afterMidnight, anchor: tomorrow)
         XCTAssertEqual(store.timeline?.today, tomorrow)
     }
+
+    // MARK: - Threshold pair
+
+    /// The builders carry the station's class into the pair: a rotary station keeps the zero
+    /// line, a reversing one draws the pair at the reader's threshold, and Off draws none.
+    @MainActor func testTheBuildersCarryTheThresholdPairRule() throws {
+        let anchor = vancouverMidnight(2026, 8, 11)
+        let now = anchor.addingTimeInterval(15 * 3600)
+        let rotary = try XCTUnwrap(CurrentStationRecord.record(id: "noaa/BOS1130"))
+        let narrows = try XCTUnwrap(CurrentStationRecord.record(id: "noaa/PUG1527"))
+        XCTAssertNil(TimelineData.build(tide: nil, current: rotary, now: now, anchor: anchor, threshold: 0.5).thresholdPairKn)
+        XCTAssertEqual(TimelineData.build(tide: nil, current: narrows, now: now, anchor: anchor, threshold: 0.5).thresholdPairKn, 0.5)
+        XCTAssertNil(TimelineData.build(tide: nil, current: narrows, now: now, anchor: anchor, threshold: 0).thresholdPairKn)
+
+        let chunked = TimelineWindowStore(source: .current(rotary, threshold: 0.5))
+        chunked.start(anchor: anchor, now: now)
+        XCTAssertEqual(chunked.timeline?.currentIsRotary, true, "the chunked strip lost the rotary class")
+        XCTAssertNil(chunked.timeline?.thresholdPairKn)
+
+        XCTAssertNil(rotary.cardGraph(at: now, unit: "kn", threshold: 0.5).thresholdPairKn)
+        XCTAssertEqual(narrows.cardGraph(at: now, unit: "kn", threshold: 0.5).thresholdPairKn, 0.5)
+    }
+
+    /// The fit holds the pair while scrubbing, not only at opening: a threshold above the day's
+    /// peak would otherwise contract away on the first frame and pin the pair to the plot edges.
+    @MainActor func testScrubbingKeepsTheThresholdPairInsideTheFit() throws {
+        let anchor = vancouverMidnight(2026, 8, 11)
+        let now = anchor.addingTimeInterval(15 * 3600)
+        let narrows = try XCTUnwrap(CurrentStationRecord.record(id: "noaa/PUG1527"))
+        let store = TimelineWindowStore(source: .current(narrows, threshold: 10))
+        store.start(anchor: anchor, now: now)
+        store.focus(now, viewportPts: 400)
+        // A rescale glides in over display-link frames; give one time to land.
+        RunLoop.main.run(until: Date().addingTimeInterval(1.5))
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(store.scale).maxAbsCur, 10 * 1.05 - 1e-9)
+    }
 }

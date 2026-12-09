@@ -287,6 +287,8 @@ struct TimelineData {
 
     /// True when `currentPoints` is a normalized phase shape, not measured speed.
     var speedsAreSchematic = false
+    /// A rotary station keeps the zero line in place of the threshold pair.
+    var currentIsRotary = false
 
     /// The `snapTimes` that are a sunrise or sunset and nothing else, so hiding the sun marks keeps
     /// a turn, slack or eclipse that falls on the same instant.
@@ -294,6 +296,12 @@ struct TimelineData {
 
     var hasTide: Bool { !tidePoints.isEmpty }
     var hasCurrent: Bool { !currentPoints.isEmpty }
+    /// The speed the threshold pair draws at (current-charts §7.2): a measured
+    /// current with the slack window on. A schematic shape has no speed, and
+    /// with the window off the zero line draws instead.
+    var thresholdPairKn: Double? {
+        hasCurrent && !speedsAreSchematic ? slackThresholdPairKn(slackThreshold, rotary: currentIsRotary) : nil
+    }
     var totalWidth: CGFloat { x(end) }
 
     /// The list's window: the anchor's own midnight → +7d. Deliberately
@@ -710,6 +718,7 @@ struct TimelineData {
                             slackCores: cores,
                             slackThreshold: threshold,
                             speedsAreSchematic: gate != nil,
+                            currentIsRotary: current?.isRotary == true,
                             sunOnlyStops: Set(sunTimes).subtracting(others))
     }
 }
@@ -1419,7 +1428,8 @@ struct TimelineCanvas: View {
         }
 
         if !data.speedsAreSchematic {
-            CurveDrawing.referenceLine(ctx, at: geo.zeroY, width: data.totalWidth)
+            CurveDrawing.slackLines(ctx, pair: data.thresholdPairKn.map { (geo.curY($0), geo.curY(-$0)) },
+                                    zeroY: geo.zeroY, width: data.totalWidth)
         }
 
         // The card's line: blue with the speed thread (#97). A schematic
