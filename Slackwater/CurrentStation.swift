@@ -430,6 +430,13 @@ enum StationItem: Identifiable, Hashable {
         case .chsGate, .chsCurrent: return String(localized: "Current · CHS", comment: "Station type and provider. Keep CHS exact.")
         }
     }
+    /// "Tide" or "Current" alone: Nearby's caption, where the provider adds nothing (#1006).
+    var kindName: String {
+        switch self {
+        case .tide, .chs: String(localized: "Tide", comment: "Caption under a nearby station's card: it predicts tide heights.")
+        case .current, .chsGate, .chsCurrent: String(localized: "Current", comment: "Caption under a nearby station's card: it predicts tidal currents (water movement), not the present moment.")
+        }
+    }
     /// "1.1 nm ENE of Sierra Point": NOAA regions are often a bare offset from
     /// the named landmark. Any other region (a state, "east end") follows the name.
     var placeLabel: String {

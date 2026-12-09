@@ -231,6 +231,8 @@ struct StationChoiceCard: View {
     /// A leaf mark after the caption, such as the chooser's "Shown".
     var note: String? = nil
     var selected = false
+    /// The chooser names the provider, which tells same-named stations apart; Nearby leaves it off (#1006).
+    var showsProvider = true
     @AppStorage(unitsKey, store: AppGroup.defaults) private var units = heightUnits()
 
     var body: some View {
@@ -240,13 +242,13 @@ struct StationChoiceCard: View {
                     .strokeBorder(selected ? SN.leaf : .clear, lineWidth: 1.5))
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    MonoLabel(text: item.kindLabel, color: SN.foam.opacity(0.55), tracking: 1.1)
+                    MonoLabel(text: kind, color: SN.foam.opacity(0.55), tracking: 1.1)
                     if let note { MonoLabel(text: note, tracking: 1.1) }
                     Spacer(minLength: 8)
                     distanceLabel
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    MonoLabel(text: item.kindLabel, color: SN.foam.opacity(0.55), tracking: 1.1)
+                    MonoLabel(text: kind, color: SN.foam.opacity(0.55), tracking: 1.1)
                     if let note { MonoLabel(text: note, tracking: 1.1) }
                     distanceLabel
                 }
@@ -256,6 +258,8 @@ struct StationChoiceCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
     }
+
+    private var kind: String { showsProvider ? item.kindLabel : item.kindName }
 
     @ViewBuilder private var distanceLabel: some View {
         if !distance.isEmpty {

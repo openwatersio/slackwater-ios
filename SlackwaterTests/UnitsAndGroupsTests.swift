@@ -299,6 +299,16 @@ import XCTest
         XCTAssertEqual(byId[StationSuccessors.resolve("chs-active-pass")]?.kindLabel, "Current · CHS")
     }
 
+    /// Nearby's caption names only the series (#1006).
+    func testKindNamesLeaveOutTheProvider() {
+        let byId = Dictionary(StationItem.all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        XCTAssertEqual(byId[TideStationRecord.fridayHarborID]?.kindName, "Tide")
+        XCTAssertEqual(byId["jma/MZ"]?.kindName, "Tide")
+        XCTAssertEqual(byId["current:noaa/PUG1744"]?.kindName, "Current")
+        XCTAssertEqual(byId[StationSuccessors.resolve("chs-victoria")]?.kindName, "Tide")
+        XCTAssertEqual(byId[StationSuccessors.resolve("chs-active-pass")]?.kindName, "Current")
+    }
+
     // MARK: - Distance ranking (#317)
 
     private func stationFixture(_ id: String, _ name: String,

@@ -152,11 +152,11 @@ func differingFraction(_ a: UIImage, _ b: UIImage) -> Double {
 /// span the app draws, not just the viewport a phone opens on.
 @MainActor
 func stripImage(_ data: TimelineData, imperial: Bool = true, now: Date = appNow(),
-                showsSunMarks: Bool = true) -> UIImage? {
+                showsSunMarks: Bool = true, live: LiveDrawing? = nil) -> UIImage? {
     let geo = TimelineGeo(data: data)
     let renderer = ImageRenderer(content:
         TimelineCanvas(data: data, geo: geo, imperial: imperial, speedUnit: "kn", now: now,
-                       showsSunMarks: showsSunMarks)
+                       showsSunMarks: showsSunMarks, live: live)
             .frame(width: data.totalWidth, height: geo.height)
             .background(SN.canvas))
     return renderer.uiImage

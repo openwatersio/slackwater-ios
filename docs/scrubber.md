@@ -496,7 +496,7 @@ At rest, a one-unit white line at 18% opacity runs from `topPad`, 6 units below 
 Do not confuse the riding dot with the graph's absolute-now dot:
 
 - the riding dot is fixed to the viewport and marks `selectedTime`;
-- the absolute-now dot is drawn into the moving graph and marks `now`: a 7-unit paper dot with a halo gap, drawn only when now lies inside the loaded window; and
+- the absolute-now dot is drawn into the moving graph and marks `now`: a 7-unit paper dot with a halo gap, graph blue while it sits on a live level (§13.1.1), drawn only when now lies inside the loaded window; and
 - the two coincide when the scrubber is home.
 
 ## 12. Shared graph rules
@@ -519,7 +519,7 @@ Split every curve stroke and overlaid run at the absolute-now x-coordinate:
 
 If now is before the window, all content is future. If now is after it, all content is past.
 
-Draw a seven-unit paper (`#FCFCFC`) absolute-now dot on the curve only when now lies inside the loaded window. Punch a 2.5-unit clear halo beyond its edge so it remains legible over fills and day/night shading. Turn-dot, derived-gate slack-dot, and now-dot halos erase everything already drawn on the strip beneath them (fills, shading, and curve), so the sky behind the strip shows through the ring and the curve is broken around each dot.
+Draw a seven-unit paper (`#FCFCFC`) absolute-now dot on the curve only when now lies inside the loaded window, graph blue while it sits on a live level (§13.1.1). Punch a 2.5-unit clear halo beyond its edge so it remains legible over fills and day/night shading. Turn-dot, derived-gate slack-dot, and now-dot halos erase everything already drawn on the strip beneath them (fills, shading, and curve), so the sky behind the strip shows through the ring and the curve is broken around each dot.
 
 ### 12.3 Reference marks and labels
 
@@ -542,7 +542,7 @@ These sRGB values are the portable reference palette:
 | Deep ink | `#00183C` | Text on schedule pills; the sky's chrome ink is always white (§14) |
 | Canvas | `#05122A` | Water/page ground |
 | Foam | `#E4F0E4` | Primary light ink |
-| Graph line | `#38BDF8` | Base water curve, a measured current's slack window, and the threshold lines at 75% |
+| Graph line | `#38BDF8` | Base water curve, a measured current's slack window, the threshold lines at 75%, and the live line's end ring and now dot (§13.1.1) |
 | High | `#2DD4BF` | Tide high |
 | Low | `#FBBF24` | Tide low, and the tide fill below chart datum |
 | Flood | `#4A9FD8` | Flood direction glyph and derived flood glyph in the lead, and the schedule's flood pill |
@@ -554,7 +554,7 @@ These sRGB values are the portable reference palette:
 | Sunrise label | `#F0D890` | Every sunrise and sunset time, on the strip, in schedule day headers, and in the sun sheet, which also uses it for dawn and dusk; the symbol, not the colour, tells sunrise from sunset |
 | Night | `#00101F` | Night shading beneath the curve (70%) |
 | Daylight tint | `#A8CAE0` | Daylight shading beneath the curve (22%) |
-| Paper | `#FCFCFC` | Absolute-now dot |
+| Paper | `#FCFCFC` | Absolute-now dot on the prediction |
 | Attention | `#EF6F4A` | Provisional or exceptional state, not alarm |
 | Eclipse umbra | `#6B2A18` | Eclipse-only copper, drawn at 94% |
 
@@ -623,7 +623,7 @@ Requests (`Slackwater/LiveReadings.swift`): the detail asks for the gauge's own 
 
 Levels (`Slackwater/LiveLevels.swift`): each reading becomes its gap from the engine-exact prediction. A hole longer than 20 minutes between readings splits a stretch, and each stretch's gap is smoothed with a 45-minute triangular window. A stretch speaks for 20 minutes past its newest reading, except the newest stretch of all, which speaks for 45 minutes since Stillwell's readings arrive late, and never past now. A stretch needs two readings.
 
-Drawing: while the selection is on a live stretch the live line leads. The prediction's curve gives way inside each stretch, easing out over the stretch's oldest 30% as the live line eases in, and stays as a 1.25-unit foam dashed trace at 30% (`[2, 5]`). The live line is paper, 2.5 units, over a paper fill from 22% at the plot's top to 2% at its floor. Where the newest stretch reaches now, a dotted paper drop at 70% (`[1, 4]`) joins it to the prediction at now; where the gauge has gone quiet, a 4-unit ring, canvas filled with a 2-unit paper stroke, ends it. Away from every stretch the prediction comes forward and the live line draws behind it, 1.5 units at 55% with no fill. The now dot sits on the live level while there is one. The fit (§16) includes the live levels in view.
+Drawing: while the selection is on a live stretch the live line leads. The prediction's curve gives way inside each stretch, easing out over the stretch's oldest 30% as the live line eases in, and stays as a 1.25-unit foam dashed trace at 30% (`[2, 5]`). The live line is paper, 2.5 units, over a paper fill from 22% at the plot's top to 2% at its floor. Where the newest stretch reaches now, a dotted paper drop at 70% (`[1, 4]`) joins it to the prediction at now; where the gauge has gone quiet, a 4-unit ring, canvas filled with a 2-unit graph-blue stroke, ends it. Away from every stretch the prediction comes forward and the live line draws behind it, 1.5 units at 55% with no fill. The now dot sits on the live level while there is one, in graph blue. The ring and that now dot are graph blue, as the legend names live readings, wherever the selection is. The fit (§16) includes the live levels in view.
 
 A request that comes back, answered or not, while the selection rests at now with the strip still carries now and the selection forward, so a gauge that has gone quiet stops speaking for now even with no connection. Whenever now moves, by this or by a return to now, the live line is read again from the readings in hand, off the main actor. A legend under the strip names the two lines, `Live readings` with a graph-blue dot and `Predictions` with a paper dot, and the footer's provenance note (detail §10.1) carries the live-readings credit and every credit line Stillwell sent.
 
