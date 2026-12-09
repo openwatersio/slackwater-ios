@@ -124,6 +124,12 @@
             "state" : "translated",
             "value" : "Slackwater ger varje station du aktiverar en egen kalender med stationens namn och håller dess tidvatten- eller strömhändelser uppdaterade. Om du stänger av stationen raderar Slackwater kalendern och dess händelser. Appen läser bara kalendrar med stationsnamn för att hitta sina egna och ändrar aldrig dina andra kalendrar."
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater 会为每个您开启的站点创建独立的日历，并以该站点命名，同时保持其潮汐或潮流事件的最新状态。关闭站点后，Slackwater 将删除该日历及其事件。Slackwater 仅读取以站点命名的日历以查找自己的日历，且不会更改您的其他日历。"
+          }
         }
       }
     },
@@ -224,6 +230,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Din plats hjälper till att hitta tidvatten- och strömprognoser i närheten. Den stannar på den här enheten."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "您的位置有助于查找附近的潮汐和潮流预测。位置信息仅保存在本机。"
           }
         }
       }

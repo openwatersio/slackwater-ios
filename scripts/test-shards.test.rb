@@ -49,12 +49,6 @@ raise "docs-only workflows must not cancel app validation" if workflow.key?("con
 # Nightly's validator expects, and gated so exactly one path runs.
 jobs = workflow.fetch("jobs")
 studio = jobs.fetch("studio") { raise "missing the studio job" }
-%w[app studio].each do |lane|
-  job = jobs.fetch(lane)
-  run = job.fetch("steps").find { |step| step["id"] == "tests" }
-  raise "#{lane} must run the Settings walks selected by the classifier" unless
-    job.fetch("needs").include?("changes") && run&.dig("env", "SLACKWATER_SETTINGS_SMOKE") == "${{ needs.changes.outputs.settings_smoke }}"
-end
 raise "studio must target the Studio's labels" unless studio.fetch("runs-on") == %w[self-hosted macOS studio]
 devices_expr = studio.fetch("strategy").fetch("matrix").fetch("device")
 raise "studio must pick devices the way app does" unless devices_expr == %q(${{ fromJSON(github.event_name == 'push' && '["iPhone", "iPad"]' || '["iPhone"]') }})

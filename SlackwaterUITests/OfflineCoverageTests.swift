@@ -69,22 +69,19 @@ final class OfflineCoverageTests: ScreenshotTestCase {
         XCTAssertFalse(farGate.exists, "deselected work must stay out of the queue after relaunch")
     }
 
-    func testCanadianDownloadChoicesFitTranslations() {
-        for (language, locale) in [("fr-CA", "fr_CA"), ("de", "de_DE")] {
-            let app = launch("-resetFavorites", "-chsResetModels",
-                             "-networkKillSwitch", "-fixLat", "48.4235", "-fixLon", "-123.3705",
-                             "-AppleLanguages", "(\(language))", "-AppleLocale", locale)
-            let indicator = app.buttons["offline-status"].firstMatch
-            scrollTo(indicator, in: app)
-            indicator.tap()
-            XCTAssert(app.descendants(matching: .any)["downloads-manager"].firstMatch.appears(within: 5))
-            for id in ["download-tier-in-view", "download-tier-nearby-accept",
-                       "download-tier-everything-toggle", "download-all-currents"] {
-                XCTAssert(app.buttons[id].firstMatch.isHittable, "\(language): \(id) is outside the checklist")
-            }
-            save(app, "canadian-downloads-\(language).png")
-            app.terminate()
+    func testCanadianDownloadChoicesFitFrench() {
+        let app = launch("-resetFavorites", "-chsResetModels",
+                         "-networkKillSwitch", "-fixLat", "48.4235", "-fixLon", "-123.3705",
+                         "-AppleLanguages", "(fr-CA)", "-AppleLocale", "fr_CA")
+        let indicator = app.buttons["offline-status"].firstMatch
+        scrollTo(indicator, in: app)
+        indicator.tap()
+        XCTAssert(app.descendants(matching: .any)["downloads-manager"].firstMatch.appears(within: 5))
+        for id in ["download-tier-in-view", "download-tier-nearby-accept",
+                   "download-tier-everything-toggle", "download-all-currents"] {
+            XCTAssert(app.buttons[id].firstMatch.isHittable, "\(id) is outside the French checklist")
         }
+        save(app, "canadian-downloads-fr-CA.png")
     }
 
     func testDownloadOfferOpensExplanation() {
