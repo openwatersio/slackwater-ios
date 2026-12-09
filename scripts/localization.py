@@ -10,7 +10,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 
-# CLDR's integer plural categories; ja and ko have only "other" and need no variants.
+# CLDR's integer plural categories; ja, ko, and zh have only "other" and need no variants.
 PLURAL_CATEGORIES = {
     **{language: {"one", "other"} for language in ("da", "de", "es", "fi", "fr", "it", "nb", "nl", "pt", "sv")},
     "ga": {"one", "two", "few", "many", "other"},

@@ -3,16 +3,10 @@ require "open3"
 require "yaml"
 
 module CIChanges
-  FULL = { app: "true", data: "full", watch: "true", settings_smoke: "0" }.freeze
+  FULL = { app: "true", data: "full", watch: "true" }.freeze
   ROOT_DOCS = %w[.cla.json AGENTS.md CLA.md CLAUDE.md CODE_OF_CONDUCT.md CONTRIBUTING.md LICENSE.md README.md SECURITY.md].freeze
   REPORT = %w[tools/rotary-ratio.mjs tools/rotary-ratio.test.mjs].freeze
   WATCH_TARGETS = %w[SlackwaterWatch/ SlackwaterWatchWidgets/ SlackwaterWatchUITests/].freeze
-  # checkSettings opens the station list gear, reads the Premium rows and preview, then visits About.
-  SETTINGS_WALK = %w[
-    Slackwater/StationListView.swift Slackwater/SettingsView.swift Slackwater/SettingsPlatform.swift
-    Slackwater/PremiumFeature.swift Slackwater/SlackWindowPreview.swift Slackwater/AboutView.swift
-    Slackwater/Palette.swift SlackwaterUITests/SettingsLayoutTests.swift SlackwaterUITests/ScreenshotTestCase.swift
-  ].freeze
   PROJECT = File.expand_path("../Slackwater.xcodeproj/project.xcproj", __dir__)
 
   def self.changed_paths(event, before)
@@ -71,9 +65,6 @@ module CIChanges
     watch = routing || !(inputs & %w[scripts/watch-retry.py scripts/test-failures.sh]).empty? || inputs.any? do |p|
       p.start_with?(*WATCH_TARGETS) || members.each_key.any? { |m| p == m || p.start_with?(m + "/") }
     end
-    settings = routing || !(paths & SETTINGS_WALK).empty? || paths.any? do |p|
-      p.end_with?(".xcstrings") || p.start_with?("scripts/localization", "TestPlans/") || p == "scripts/test.sh"
-    end
     data = if inputs.empty?
              "docs"
            elsif report_only
@@ -82,7 +73,7 @@ module CIChanges
              "full"
            end
     { app: (!inputs.empty? && !report_only && !watch_tests_only).to_s,
-      data: data, watch: watch.to_s, settings_smoke: pr && !settings ? "1" : "0" }
+      data: data, watch: watch.to_s }
   end
 end
 

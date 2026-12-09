@@ -43,11 +43,6 @@ if [[ -n ${SLACKWATER_ONLY:-} ]]; then
 elif [[ -n $scope ]]; then
   only=("$scope")
 fi
-if [[ $MODE == fast && ${SLACKWATER_SETTINGS_SMOKE:-} == 1 ]]; then
-  for lang in French Spanish Japanese German Portuguese Dutch Norwegian Danish Finnish Italian EuropeanPortuguese Swedish; do
-    skip+=("SlackwaterUITests/SettingsLayoutTests/testSettingsIn$lang")
-  done
-fi
 if (( ${#only} )); then
   # xcodebuild gives an explicit only selector precedence over an identical skip.
   only=("${(@)only:|skip}")

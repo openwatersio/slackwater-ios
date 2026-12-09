@@ -34,7 +34,7 @@ console.log("countries and territories", ticonCountries.size);
 
 Round down in copy. "More than 4,700" survives a catalog change; "4,793" needs an App Store review to correct.
 
-Every feature the copy names must be in the build attached to the version. Release builds have sold Premium since `nightly-1.14.0-57`, and the watch app, alerts, station calendars, ship alongside it. The current app supports 16 languages; verify the count against the selected build before publishing it.
+Every feature the copy names must be in the build attached to the version. Release builds have sold Premium since `nightly-1.14.0-57`, and the watch app, alerts, station calendars, ship alongside it. Verify the language count against the selected build before publishing it.
 
 ## Name & subtitle
 
@@ -165,7 +165,7 @@ Two products, entered by hand in App Store Connect; `asc.mjs` does not push them
 
 ### Localizations
 
-Each display name is at most 30 characters and each description at most 45, and a change to either goes through review. The purchase sheet shows the display name beside the price in the device's language, so every app language has a row; a language without one shows the English name. The descriptions name what Premium adds in the app's own terms ("Alerts", "Favourites calendars", "Lock screen"), so the store and the sheet agree. Chart controls are left out to fit; the sheet and the listing description name them. Spanish and Dutch leave out the Watch to fit.
+Each display name is at most 30 characters and each description at most 45, and a change to either goes through review. The purchase sheet shows the display name beside the price in the device's language, using the available product localization. Other languages show the English name. The descriptions name what Premium adds in the app's own terms ("Alerts", "Favourites calendars", "Lock screen"), so the store and the sheet agree. Chart controls are left out to fit; the sheet and the listing description name them. Spanish and Dutch leave out the Watch to fit.
 
 | App Store Connect locale | Premium Yearly        | Premium Lifetime       | Description (both products)                   |
 | ------------------------ | --------------------- | ---------------------- | --------------------------------------------- |
@@ -183,6 +183,8 @@ Each display name is at most 30 characters and each description at most 45, and 
 | `pt-BR`                  | Premium anual         | Premium vitalício      | Alertas, calendários, Tela Bloqueada e Watch  |
 | `pt-PT`                  | Premium anual         | Premium vitalício      | Alertas, calendários, ecrã bloqueado e Watch  |
 | `sv`                     | Premium årsabonnemang | Premium livstid        | Aviseringar, kalendrar, låsskärm och Watch    |
+
+Before releasing Simplified Chinese, add the product names **Premium 年度订阅** and **Premium 终身版** in App Store Connect. Both use **提醒、日历、锁定屏幕和 Apple Watch** as their description.
 
 The subscription group needs one localization, `en-US`, with the display name "Slackwater Premium"; without any, App Store Connect holds its subscriptions at Missing Metadata. Other languages fall back to it, and a brand name needs no translation, so the group has no other localizations. Apple refuses special characters in the name. The group shows the app's own name above it on the Manage Subscriptions page.
 
