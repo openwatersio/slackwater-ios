@@ -98,6 +98,18 @@
             ]
           }
         },
+        "id" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Kapan pasang berikutnya di ${applicationName}",
+              "Jam berapa pasang berikutnya di ${applicationName}",
+              "Kapan pasang di ${applicationName}",
+              "Di ${applicationName}, kapan pasang di ${place}",
+              "Cari waktu pasang di ${place} dengan ${applicationName}"
+            ]
+          }
+        },
         "it" : {
           "stringSet" : {
             "state" : "translated",
@@ -302,6 +314,18 @@
             ]
           }
         },
+        "id" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Kapan surut berikutnya di ${applicationName}",
+              "Jam berapa surut berikutnya di ${applicationName}",
+              "Kapan surut di ${applicationName}",
+              "Di ${applicationName}, kapan surut di ${place}",
+              "Cari waktu surut di ${place} dengan ${applicationName}"
+            ]
+          }
+        },
         "it" : {
           "stringSet" : {
             "state" : "translated",
@@ -487,6 +511,16 @@
               "Cuin a bhios an ath thràth marbh-shruth ann an ${applicationName}",
               "Cuin a bhios an ath thràth marbh-shruth aig ${place} ann an ${applicationName}",
               "Cuin a bhios an ath thràth marbh-shruth ann an ${place} ann an ${applicationName}"
+            ]
+          }
+        },
+        "id" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Kapan periode arus lemah berikutnya di ${applicationName}",
+              "Di ${applicationName}, kapan periode arus lemah berikutnya di ${place}",
+              "Cari periode arus lemah berikutnya di ${place} dengan ${applicationName}"
             ]
           }
         },
