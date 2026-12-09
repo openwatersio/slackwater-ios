@@ -77,6 +77,12 @@
             "value" : "Bheir Slackwater mìosachan fa leth do gach stèisean a chuireas tu air, air ainmeachadh air an stèisean sin, agus cumaidh e na tachartasan seòl-mara no srutha aige ùraichte. Cuir an stèisean dheth agus sguabaidh Slackwater às am mìosachan sin is na tachartasan aige. Cha leugh e ach mìosachain air an ainmeachadh air stèisean, gus an fheadhainn aige fhèin a lorg, agus cha atharraich e na mìosachain eile agad idir."
           }
         },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater memberikan setiap stasiun yang Anda aktifkan kalender tersendiri, dinamai sesuai stasiun tersebut, dan menjaga agar peristiwa pasang atau arus tetap terkini. Matikan stasiun dan Slackwater akan menghapus kalender serta peristiwanya. Slackwater hanya membaca kalender yang dinamai stasiun untuk menemukan kalender miliknya, dan tidak pernah mengubah kalender Anda lainnya."
+          }
+        },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
@@ -182,6 +188,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cuidichidh d' ionad le bhith a' lorg ro-innsean seòl-mara is srutha faisg ort. Fanaidh e air an uidheam seo."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokasi Anda membantu menemukan prediksi pasang surut dan arus terdekat. Data tetap berada di perangkat ini."
           }
         },
         "it" : {
