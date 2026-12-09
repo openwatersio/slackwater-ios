@@ -213,6 +213,18 @@
               "在 ${applicationName} 查 ${place} 的高潮时间"
             ]
           }
+        },
+        "zh-Hant" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在 ${applicationName} 查看下一次高潮是什麼時候",
+              "用 ${applicationName} 查下一次高潮是幾點",
+              "用 ${applicationName} 查高潮時間",
+              "用 ${applicationName} 查 ${place} 什麼時候是高潮",
+              "在 ${applicationName} 查 ${place} 的高潮時間"
+            ]
+          }
         }
       },
       "comment" : "Siri invocation phrases. Preserve ${applicationName} in every phrase."
@@ -429,6 +441,18 @@
               "在 ${applicationName} 查 ${place} 的低潮时间"
             ]
           }
+        },
+        "zh-Hant" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在 ${applicationName} 查看下一次低潮是什麼時候",
+              "用 ${applicationName} 查下一次低潮是幾點",
+              "用 ${applicationName} 查低潮時間",
+              "用 ${applicationName} 查 ${place} 什麼時候是低潮",
+              "在 ${applicationName} 查 ${place} 的低潮時間"
+            ]
+          }
         }
       },
       "comment" : "Siri invocation phrases. Preserve ${applicationName} in every phrase."
@@ -607,6 +631,16 @@
               "用 ${applicationName} 查下一次缓流时段是什么时候",
               "用 ${applicationName} 查 ${place} 什么时候进入下一次缓流时段",
               "在 ${applicationName} 查 ${place} 的下一次缓流时段"
+            ]
+          }
+        },
+        "zh-Hant" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "用 ${applicationName} 查下一次緩流時段是什麼時候",
+              "用 ${applicationName} 查 ${place} 什麼時候進入下一次緩流時段",
+              "在 ${applicationName} 查 ${place} 的下一次緩流時段"
             ]
           }
         }
