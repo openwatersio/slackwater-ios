@@ -1021,8 +1021,8 @@ struct TimelineCanvas: View {
                                       width: data.totalWidth, height: geo.height, lineWidth: lineWidth)
     }
 
-    /// The card's white now dot, riding the curve. Only when now is on the strip.
-    private func drawNowDot(_ ctx: GraphicsContext, at p: CGPoint, live: Bool = false) {
+    /// The now dot, riding the curve: paper, or blue on a live level as the legend names it. Only when now is on the strip.
+    private func drawNowDot(_ ctx: GraphicsContext, at p: CGPoint, live: Bool) {
         guard data.contains(now) else { return }
         CurveDrawing.nowDot(ctx, at: p, color: live ? SN.graphLine : SN.paper)
     }
@@ -1273,7 +1273,7 @@ struct TimelineCanvas: View {
             let r = CurveStyle.liveEndRadius
             let ring = Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
             ctx.fill(ring, with: .color(SN.canvas))
-            // Blue like the riding dot on a live level, so it stays put when the selection moves onto the prediction.
+            // Blue, as the legend names live readings, whether or not the selection is on the live line.
             ctx.stroke(ring, with: .color(SN.graphLine), lineWidth: 2)
         }
     }
@@ -1476,7 +1476,7 @@ struct TimelineCanvas: View {
         }
 
         if now >= t0, now <= t1, groups.contains(where: { $0.first!.time <= now && now <= $0.last!.time }) {
-            drawNowDot(ctx, at: CGPoint(x: data.x(now), y: geo.curY(data.velocityAt(now))))
+            drawNowDot(ctx, at: CGPoint(x: data.x(now), y: geo.curY(data.velocityAt(now))), live: false)
         }
     }
 }

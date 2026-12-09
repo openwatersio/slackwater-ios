@@ -312,6 +312,51 @@ final class RenderedStripTests: XCTestCase {
                   "water that never reaches datum carries a fill: \(water) against the sea's \(bare)")
     }
 
+    /// The live line's end mark is blue, as the legend names live readings, wherever the selection is (#1014):
+    /// the ring where the gauge went quiet, and the now dot where the live line reaches now. A now dot on
+    /// the prediction stays paper.
+    @MainActor
+    func testTheLiveLineEndsInBlue() throws {
+        let tz = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let start = Date(timeIntervalSince1970: 1_780_000_000)
+        let end = start.addingTimeInterval(24 * 3600)
+        let now = start.addingTimeInterval(12 * 3600)
+        let times = (0...144).map { start.addingTimeInterval(Double($0) * 600) }
+        // A swinging tide, so the plot's scale holds the live level 0.3 m above it.
+        let height = { (t: Date) in 1 + sin(2 * .pi * t.timeIntervalSince(start) / (12.42 * 3600)) }
+        let data = TimelineData(tz: tz, anchor: start, today: start, start: start, end: end, days: [],
+                                tidePoints: times.map { TidePoint(time: $0, height: height($0)) },
+                                tideRates: times.map { TideRatePoint(time: $0, rate: 0) },
+                                tideExtremes: [], currentPoints: [], currentEvents: [],
+                                snapTimes: [], slackWindows: [])
+        let geo = TimelineGeo(data: data)
+        let predicted: (Date) -> Double? = { $0 >= start && $0 <= end ? height($0) : nil }
+        func live(untilHour last: Double) throws -> LiveDrawing {
+            let readings = stride(from: 2 * 3600.0, through: last * 3600, by: 300).map {
+                LiveReading(time: start.addingTimeInterval($0), level: height(start.addingTimeInterval($0)) + 0.3)
+            }
+            let levels = try XCTUnwrap(LiveLevels(readings: readings, predicted: predicted, now: now))
+            return LiveDrawing(levels: levels, predicted: predicted, samples: times, revision: 0)
+        }
+        func isBlue(_ c: [Int]) -> Bool { c[2] - c[0] > 100 }
+
+        // Quiet since 06:00: a ring at 06:20, where the run stops speaking, and the now dot on the prediction.
+        let quiet = try live(untilHour: 6)
+        let ringEnd = try XCTUnwrap(quiet.runs.last?.points.last)
+        let q = try pixels(XCTUnwrap(stripImage(data, now: now, live: quiet)))
+        let ring = rgb(q, x: data.x(ringEnd.time), y: geo.tideY(ringEnd.level) - CurveStyle.liveEndRadius)
+        XCTAssert(isBlue(ring), "the quiet gauge's ring is not blue: \(ring)")
+        let onPrediction = rgb(q, x: data.x(now), y: geo.tideY(data.heightAt(now)))
+        XCTAssert(onPrediction.allSatisfy { $0 > 200 }, "the now dot on the prediction is not paper: \(onPrediction)")
+
+        // Reading to 11:50: the live line reaches now, and the now dot rides it.
+        let reaching = try live(untilHour: 11 + 50.0 / 60)
+        XCTAssertEqual(reaching.runs.last?.to, now)
+        let r = try pixels(XCTUnwrap(stripImage(data, now: now, live: reaching)))
+        let onLive = rgb(r, x: data.x(now), y: geo.tideY(try XCTUnwrap(reaching.level(at: now))))
+        XCTAssert(isBlue(onLive), "the now dot on the live line is not blue: \(onLive)")
+    }
+
     private func rgb(_ p: (bytes: [UInt8], width: Int), x: CGFloat, y: CGFloat) -> [Int] {
         let i = (Int(y) * p.width + Int(x)) * 4
         return [Int(p.bytes[i]), Int(p.bytes[i + 1]), Int(p.bytes[i + 2])]
