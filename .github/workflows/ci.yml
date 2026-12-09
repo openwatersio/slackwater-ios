@@ -798,6 +798,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.watch == 'true'
     runs-on: xcode-27
+    env:
+      TEST_RUNNER_SLACKWATER_WATCH_REAL_CROWN: "1"
     timeout-minutes: 76
     concurrency:
       group: ci-watch-${{ github.event_name == 'push' && github.run_id || github.ref }}

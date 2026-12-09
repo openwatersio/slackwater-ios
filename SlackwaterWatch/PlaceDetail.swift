@@ -104,6 +104,12 @@ struct PlaceDetail: View {
         if source == nil {
             live = now
             scrubTime = now
+            #if DEBUG
+            if CommandLine.arguments.contains("-watchInitialScrubHours") {
+                let fixtureHours = UserDefaults.standard.integer(forKey: "watchInitialScrubHours")
+                scrubTime = now.addingTimeInterval(Double(fixtureHours) * 3600)
+            }
+            #endif
             anchor = dayLocal(now, s.tz)
         }
         let st = TimelineWindowStore(source: s)
