@@ -41,14 +41,9 @@ func slackWindowIsOff(_ threshold: Double) -> Bool { threshold <= 0 }
 
 /// The speed a measured current's threshold pair draws at (current-charts §7.2), or nil for the
 /// zero line: with the window off there is no pair, and a rotary station's curve is a projection
-/// that may never cross the axis the pair would bound. The watch's strip and complications keep
-/// the zero line (scrubber §12.3).
+/// that may never cross the axis the pair would bound (scrubber §12.3).
 func slackThresholdPairKn(_ threshold: Double, rotary: Bool) -> Double? {
-    #if os(watchOS)
-    return nil
-    #else
-    return slackWindowIsOff(threshold) || rotary ? nil : threshold
-    #endif
+    slackWindowIsOff(threshold) || rotary ? nil : threshold
 }
 
 var slackThresholdKn: Double {
