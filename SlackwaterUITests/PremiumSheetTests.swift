@@ -175,9 +175,7 @@ final class PremiumSheetTests: ScreenshotTestCase {
     func testAlertRemindMeOpensOnAlertsCard() {
         let app = launch("-resetAlerts")
         openFridayHarbor(app)
-        let line = element(app, "alert-line")
-        XCTAssert(line.appears(within: 5))
-        line.tap()
+        openAlertSheet(app)
         XCTAssert(app.buttons["alert-sheet-save"].appears(within: 5))
         app.buttons["alert-sheet-save"].tap()
         let card = element(app, "premium-card-alerts")

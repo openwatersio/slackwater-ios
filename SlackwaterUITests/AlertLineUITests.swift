@@ -18,20 +18,6 @@ final class AlertLineUITests: ScreenshotTestCase {
         app.descendants(matching: .any)["alert-sheet"].firstMatch
     }
 
-    private func openSheetForSetup(_ app: XCUIApplication) {
-        let alertLine = line(app)
-        let alertSheet = sheet(app)
-        XCTAssert(alertLine.appears(within: 5))
-        alertLine.tap()
-        if alertSheet.appears(within: 5) { return }
-
-        // The simulator's gesture gate can drop a tap before the app receives it.
-        if alertLine.isHittable {
-            XCTContext.runActivity(named: "Retry the alert-line tap") { _ in alertLine.tap() }
-        }
-        XCTAssert(alertSheet.appears(within: 5), "tapping the alert line did not open the sheet")
-    }
-
     /// The notification prompt is a system alert and only appears on the first save of a fresh sim.
     private func allowNotificationsIfAsked() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -55,6 +41,7 @@ final class AlertLineUITests: ScreenshotTestCase {
         XCTAssert(line(app).appears(within: 5))
         XCTAssertEqual(line(app).label, "Set an alert")
         save(app, "alert-line-rest.png")
+        // One tap, not `openAlertSheet`: this test is where a first tap the app ignores shows.
         line(app).tap()
 
         XCTAssert(sheet(app).appears(within: 5))
@@ -94,7 +81,7 @@ final class AlertLineUITests: ScreenshotTestCase {
         // Review Focus 5.
         let app = launch("-resetAlerts")
         openFridayHarbor(app)
-        openSheetForSetup(app)
+        openAlertSheet(app)
         XCTAssert(app.buttons["alert-sheet-save"].appears(within: 5))
         app.buttons["alert-sheet-save"].tap()
 
@@ -108,7 +95,7 @@ final class AlertLineUITests: ScreenshotTestCase {
         openFridayHarbor(app)
         XCTAssert(line(app).appears(within: 5))
         XCTAssertEqual(line(app).label, "Set an alert")
-        line(app).tap()
+        openAlertSheet(app)
         XCTAssert(app.buttons["alert-sheet-save"].appears(within: 5))
         app.buttons["alert-sheet-save"].tap()
 
@@ -120,6 +107,7 @@ final class AlertLineUITests: ScreenshotTestCase {
         save(app, "alert-line-set.png")
 
         // Found again from where it was made: the sheet opens on the rule, with Delete.
+        // One tap: a first tap swallowed after the sheet closes is a bug, as the swipe test below says.
         line(app).tap()
         XCTAssert(sheet(app).appears(within: 5))
         // A missing lazy row cannot identify its scroll container on an iPad split view.
@@ -137,7 +125,7 @@ final class AlertLineUITests: ScreenshotTestCase {
     func testTheSheetWorksWithoutTheField() {
         let app = launch("-resetAlerts", "-alertSentenceUnavailable")
         openFridayHarbor(app)
-        openSheetForSetup(app)
+        openAlertSheet(app)
         XCTAssertFalse(app.textFields["alert-sentence"].exists)
         XCTAssertTrue(app.staticTexts["alert-summary"].label.contains("Low tide"))
         XCTAssert(app.buttons["alert-sheet-save"].exists)
@@ -148,7 +136,7 @@ final class AlertLineUITests: ScreenshotTestCase {
     func testTheSunRowStartsOnAnyTime() {
         let app = launch("-resetAlerts")
         openFridayHarbor(app)
-        openSheetForSetup(app)
+        openAlertSheet(app)
         // On iPad the focused sentence field puts the keyboard over this row; a swipe
         // at the row's reported frame hits keyboard keys instead of scrolling the Form.
         let hideKeyboard = app.keyboards.buttons["Hide keyboard"].firstMatch
@@ -165,7 +153,7 @@ final class AlertLineUITests: ScreenshotTestCase {
     func testASentenceLandsOnTheSummary() throws {
         let app = launch("-resetAlerts")
         openFridayHarbor(app)
-        openSheetForSetup(app)
+        openAlertSheet(app)
         let field = app.textFields["alert-sentence"]
         try XCTSkipUnless(field.appears(within: 2), "no on-device model here")
         // Opened from Rest, the field is focused once the sheet has settled (§7.2).
@@ -199,7 +187,7 @@ final class AlertLineUITests: ScreenshotTestCase {
         let app = launch("-resetAlerts",
                          "-scrubTrace", "\(shotDir)/sheet-scrub-\(UUID().uuidString).log")
         openFridayHarbor(app)
-        openSheetForSetup(app)
+        openAlertSheet(app)
         XCTAssert(app.buttons["alert-sheet-cancel"].appears(within: 5))
         app.buttons["alert-sheet-cancel"].tap()
         XCTAssert(sheet(app).disappears(within: 5), "the sheet stayed open after Cancel")
