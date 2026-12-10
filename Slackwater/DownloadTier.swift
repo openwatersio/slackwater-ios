@@ -110,10 +110,16 @@ struct DownloadCohort {
 /// What the strip at the top of the station list is saying, if anything.
 enum DownloadStripState: Equatable {
     case absent
-    case working(done: Int, total: Int, progress: Double)
-    /// The same count while nothing downloads and something sits out a retry
+    /// `current` is the station being downloaded, counted from one
+    /// (`DownloadCount.current`), so a set of ten reads "Downloading 1 of 10"
+    /// for the first and "10 of 10" for the last. The ready count would never
+    /// reach the total while the strip is up, because the strip leaves as the
+    /// last station lands (#1009).
+    case working(current: Int, total: Int, progress: Double)
+    /// The ready count while nothing downloads and something sits out a retry
     /// backoff, which can last 15 minutes. A bare bar would read as a hang.
-    case waiting(done: Int, total: Int, progress: Double)
+    /// Ready and not a position: nothing is in flight to number.
+    case waiting(ready: Int, total: Int, progress: Double)
     /// `count` is the offer. A count and never a duration: locking the device
     /// stops the work, so any promise of a finish would be false in a pocket.
     case asking(count: Int)
@@ -141,14 +147,22 @@ struct OnlineDownloads: Equatable {
     /// A gate with nothing covering today is sitting out a retry backoff, and
     /// no caller holds it to fetch now.
     var deferred = false
+    /// Gates with nothing covering today whose last fetch failed for good, and
+    /// that no caller holds or has queued to fetch again.
+    var failed = 0
 }
 
-/// The one station count every iOS download surface shows. The list strip
+/// The one station count every iOS download surface reads. The list strip
 /// once counted the queue alone while the Live Activity added online gates,
 /// so the two disagreed on both numbers at once. The watch never fetches
-/// online gates, so its queue-only count is already this one.
+/// online gates, so its queue-only count is already this one. Surfaces that
+/// say "ready" show `ready`; the strip, which says "Downloading", shows
+/// `current`.
 struct DownloadCount: Equatable {
     let ready: Int
+    /// Stations that will not land without a retry: a permanent failure
+    /// stays in `total` until the user retries it.
+    let failed: Int
     let total: Int
     /// Request units, the same scale `BGContinuedProcessingTask.progress` uses.
     let completed: Double
@@ -167,10 +181,15 @@ struct DownloadCount: Equatable {
     /// with the job still downloading, so it never lands here.
     let waitingToRetry: Bool
     var complete: Bool { total > 0 && ready == total }
+    /// The station in flight, counted from one: the next after those
+    /// finished, ready or failed. Counting a failed station as passed keeps
+    /// the last download at "10 of 10" when one of the ten had no data.
+    var current: Int { downloadPosition(ready: ready, failed: failed, total: total) }
 
     init(queue: ChsQueue, online: OnlineDownloads) {
         let progress = queue.requestProgress
         ready = queue.ready + online.ready
+        failed = queue.failed + online.failed
         total = queue.total + online.total
         completed = progress.completed + online.requestsCompleted
         requests = progress.total + online.requestsCompleted + online.requestsRemaining
@@ -183,6 +202,12 @@ struct DownloadCount: Equatable {
     }
 }
 
+/// The station in flight, counted from one, after `ready` landed and
+/// `failed` gave up. The phone's strip and the watch's status share it.
+func downloadPosition(ready: Int, failed: Int, total: Int) -> Int {
+    min(ready + failed + 1, total)
+}
+
 /// Pure mapping from download state to what the list shows. Free function
 /// rather than a view model so it can be tested without a view or a service.
 func downloadStripState(cohort: DownloadCohort, queue: ChsQueue, online: OnlineDownloads = OnlineDownloads(),
@@ -191,8 +216,8 @@ func downloadStripState(cohort: DownloadCohort, queue: ChsQueue, online: OnlineD
     if queue.active || online.inFlight {
         let progress = count.requests > 0 ? count.completed / count.requests * 10 : 0
         return count.waitingToRetry
-            ? .waiting(done: count.ready, total: count.total, progress: progress)
-            : .working(done: count.ready, total: count.total, progress: progress)
+            ? .waiting(ready: count.ready, total: count.total, progress: progress)
+            : .working(current: count.current, total: count.total, progress: progress)
     }
     guard !cohort.ids.isEmpty else { return .absent }
     guard tier.next != nil, !declined, remaining > 0 else { return .absent }

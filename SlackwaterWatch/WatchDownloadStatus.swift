@@ -15,7 +15,9 @@ struct WatchDownloadStatus: View {
                 if job.status == .downloading {
                     StationDownloadProgress(value: job.downloadProgress)
                 }
-                Text("\(service.queue.ready) of \(service.queue.total)")
+                // The station in flight while one downloads, as on the phone's
+                // strip; otherwise the ready count (#1009).
+                Text("\(job.status == .downloading ? downloadPosition(ready: service.queue.ready, failed: service.queue.failed, total: service.queue.total) : service.queue.ready) of \(service.queue.total)")
                     .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                 if job.status == .failed {
                     Button("Try again") { service.retryNow() }

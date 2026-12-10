@@ -26674,7 +26674,7 @@
       }
     },
     "%lld of %lld" : {
-      "comment" : "Position out of a total: station downloads completed of total, or the Premium card shown of all cards.",
+      "comment" : "A count out of a total: the station downloading now, or the stations already downloaded, of all station downloads; or the Premium card shown of all cards.",
       "localizations" : {
         "da" : {
           "stringUnit" : {
