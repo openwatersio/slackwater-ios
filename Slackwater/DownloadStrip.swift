@@ -22,7 +22,9 @@ struct DownloadStrip: View {
             // capture that creates the cohort never fired and nothing ever
             // downloaded. A zero-height row is a view; EmptyView is a hole.
             Color.clear.frame(height: 0)
-        case let .working(done, total, progress), let .waiting(done, total, progress):
+        case let .working(shown, total, progress), let .waiting(shown, total, progress):
+            // `shown` is the station in flight while working and the ready
+            // count while waiting (`DownloadStripState`).
             Button(action: onOpen) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
@@ -35,7 +37,7 @@ struct DownloadStrip: View {
                             Text("Downloading")
                         }
                         Spacer()
-                        Text("\(done) of \(total)").monospacedDigit()
+                        Text("\(shown) of \(total)").monospacedDigit()
                     }
                     ProgressView(value: progress, total: 10)
                 }

@@ -136,13 +136,43 @@ final class DownloadTierTests: XCTestCase {
         queue.set("a", .ready)
         XCTAssertEqual(downloadStripState(cohort: cohort, queue: queue, tier: .inView,
                                           declined: false, remaining: 14),
-                       .working(done: 1, total: 2, progress: 5))
+                       .working(current: 2, total: 2, progress: 5))
 
         queue.set("b", .downloading)
         queue.setProgress("b", done: 5, total: 10)
         XCTAssertEqual(downloadStripState(cohort: cohort, queue: queue, tier: .inView,
                                           declined: false, remaining: 14),
-                       .working(done: 1, total: 2, progress: 7.5))
+                       .working(current: 2, total: 2, progress: 7.5))
+    }
+
+    func testStripCountsTheStationInFlightFromOne() {
+        let ids = (0..<10).map { "s\($0)" }
+        var cohort = DownloadCohort()
+        _ = cohort.capture(ids: ids, heroID: ids[0])
+        var queue = ChsQueue(ids.enumerated().map { job($1, 48.43 + Double($0) / 100, -123.37) })
+        queue.set(ids[0], .downloading)
+        guard case let .working(first, total, _) = downloadStripState(
+            cohort: cohort, queue: queue, tier: .inView, declined: false, remaining: 14)
+        else { return XCTFail("the first download is in flight") }
+        XCTAssertEqual(first, 1, "the first station downloading is 1 of 10, not 0 of 10")
+        XCTAssertEqual(total, 10)
+
+        for id in ids.dropLast() { queue.set(id, .ready) }
+        queue.set(ids[9], .downloading)
+        guard case let .working(last, _, _) = downloadStripState(
+            cohort: cohort, queue: queue, tier: .inView, declined: false, remaining: 14)
+        else { return XCTFail("the last download is in flight") }
+        XCTAssertEqual(last, 10, "the last station downloading is 10 of 10, not 9 of 10")
+
+        queue.set(ids[3], .failed)
+        guard case let .working(afterFailure, _, _) = downloadStripState(
+            cohort: cohort, queue: queue, tier: .inView, declined: false, remaining: 14)
+        else { return XCTFail("the last download is still in flight") }
+        XCTAssertEqual(afterFailure, 10, "a station that failed for good is passed, not still to come")
+
+        let failedGate = OnlineDownloads(total: 1, requestsRemaining: 2, failed: 1)
+        XCTAssertEqual(DownloadCount(queue: queue, online: failedGate).current, 11,
+                       "an online current that failed for good is passed the same way")
     }
 
     func testStripAsksOnceTheCohortIsSettled() {
@@ -161,7 +191,7 @@ final class DownloadTierTests: XCTestCase {
 
         XCTAssertEqual(downloadStripState(cohort: cohort, queue: queue, tier: .inView,
                                           declined: false, remaining: 14),
-                       .working(done: 1, total: 2, progress: 7.5))
+                       .working(current: 2, total: 2, progress: 7.5))
     }
 
     func testRestoredWiderTierShowsAnActiveQueueWithoutACohort() {
@@ -172,7 +202,7 @@ final class DownloadTierTests: XCTestCase {
 
         XCTAssertEqual(downloadStripState(cohort: cohort, queue: queue, tier: .nearby,
                                           declined: false, remaining: 14),
-                       .working(done: 0, total: 1, progress: 5))
+                       .working(current: 1, total: 1, progress: 5))
     }
 
     func testStripIsAbsentWhenDeclined() {
@@ -204,7 +234,7 @@ final class DownloadTierTests: XCTestCase {
         queue.setProgress("b", done: 5, total: 10)
         XCTAssertEqual(downloadStripState(cohort: cohort, queue: queue, tier: .nearby,
                                           declined: false, remaining: 14),
-                       .working(done: 1, total: 2, progress: 7.5))
+                       .working(current: 2, total: 2, progress: 7.5))
     }
 
     func testStripEndsAfterTheWidestTier() {
@@ -222,18 +252,18 @@ final class DownloadTierTests: XCTestCase {
         let requests = queue.requestProgress
         XCTAssertEqual(downloadStripState(cohort: cohort, queue: queue, online: online, tier: .nearby,
                                           declined: false, remaining: 14),
-                       .working(done: 7, total: 8, progress: (requests.completed + 6) / (requests.total + 6) * 10),
-                       "the strip and the Live Activity must show the same numbers")
+                       .working(current: 8, total: 8, progress: (requests.completed + 6) / (requests.total + 6) * 10),
+                       "the strip and the Live Activity share the total and the progress; the strip numbers the station in flight")
     }
 
     func testStripWorksForOnlineOnlyDownloads() {
         let (cohort, queue) = settledQueue()
         let online = OnlineDownloads(ready: 0, total: 2, requestsCompleted: 0, requestsRemaining: 4,
                                      active: true, inFlight: true)
-        guard case let .working(done, total, _) = downloadStripState(
+        guard case let .working(current, total, _) = downloadStripState(
             cohort: cohort, queue: queue, online: online, tier: .everything, declined: false, remaining: 0)
         else { return XCTFail("an online fetch in flight is a download, so the strip shows it") }
-        XCTAssertEqual(done, 1)
+        XCTAssertEqual(current, 2)
         XCTAssertEqual(total, 3)
     }
 
@@ -242,11 +272,14 @@ final class DownloadTierTests: XCTestCase {
         var queue = settled
         queue.add(job("b", 48.44, -123.38))
         queue.deferRetry("b", error: "HTTP 503")
-        guard case let .waiting(done, total, _) = downloadStripState(
+        guard case let .waiting(ready, total, _) = downloadStripState(
             cohort: cohort, queue: queue, tier: .nearby, declined: false, remaining: 14)
         else { return XCTFail("a backoff with nothing downloading is a stall, and the strip must say why") }
-        XCTAssertEqual(done, 1)
+        XCTAssertEqual(ready, 1, "nothing is in flight to number, so a stall shows what is ready")
         XCTAssertEqual(total, 2)
+        XCTAssertEqual(backgroundDownloadSubtitle(DownloadCount(queue: queue, online: OnlineDownloads())),
+                       String(localized: "Waiting to retry…", comment: "Background download activity while waiting to retry."),
+                       "the Live Activity opens on the same stall the strip shows")
 
         let deferredGate = OnlineDownloads(total: 1, requestsRemaining: 2, active: true, inFlight: true, deferred: true)
         guard case .waiting = downloadStripState(
@@ -292,7 +325,7 @@ final class DownloadTierTests: XCTestCase {
         let queue = ChsQueue([job("chs-a", 48.43, -123.37)])
         XCTAssertEqual(downloadStripState(cohort: cohort, queue: queue, tier: .inView,
                                           declined: false, remaining: 5),
-                       .working(done: 0, total: 1, progress: 0),
+                       .working(current: 1, total: 1, progress: 0),
                        "the NOAA station has no job, so it is outside the queue counter")
     }
 

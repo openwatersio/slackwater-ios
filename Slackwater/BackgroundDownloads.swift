@@ -94,7 +94,7 @@ enum BackgroundDownloads {
         let request = BGContinuedProcessingTaskRequest(
             identifier: id,
             title: String(localized: "Downloading", comment: "Compact download status."),
-            subtitle: String(localized: "\(count.ready) of \(count.total)", comment: "Completed and total station downloads."))
+            subtitle: backgroundDownloadSubtitle(count))
         request.strategy = .queue
         do {
             try BGTaskScheduler.shared.submit(request)
@@ -186,9 +186,7 @@ enum BackgroundDownloads {
                     // A stall with no explanation lasts up to 15 minutes, on an
                     // API that kills tasks showing no progress first.
                     task.updateTitle(String(localized: "Downloading", comment: "Compact download status."),
-                                     subtitle: count.waitingToRetry
-                                        ? String(localized: "Waiting to retry…", comment: "Background download activity while waiting to retry.")
-                                        : String(localized: "Stations ready: \(count.ready) of \(count.total)", comment: "Background download activity. Values are ready and total station counts."))
+                                     subtitle: backgroundDownloadSubtitle(count))
                     try? await Task.sleep(for: .seconds(2))
                 }
                 task.setTaskCompleted(success: !Task.isCancelled)
@@ -204,4 +202,13 @@ enum BackgroundDownloads {
             return
         }
     }
+}
+
+/// The Live Activity's subtitle, the same at submission and at every update,
+/// so it never opens on a bare "0 of 10" or on a count while the list already
+/// says "Waiting to retry…" (#1009).
+func backgroundDownloadSubtitle(_ count: DownloadCount) -> String {
+    count.waitingToRetry
+        ? String(localized: "Waiting to retry…", comment: "Background download activity while waiting to retry.")
+        : String(localized: "Stations ready: \(count.ready) of \(count.total)", comment: "Background download activity. Values are ready and total station counts.")
 }

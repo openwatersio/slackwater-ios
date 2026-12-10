@@ -684,7 +684,7 @@ final class ChsFitService: ObservableObject {
 
     private func onlineDownloadSummary(_ gates: [ChsCurrentGateInfo]) -> OnlineDownloads {
         var ready = 0, completed = 0.0, remaining = 0.0, active = false, inFlight = false
-        var moving = false, deferred = false
+        var moving = false, deferred = false, failed = 0
         for gate in gates {
             let requests = onlineRequestCount(gate)
             let state = onlineStates[gate.id] ?? .idle
@@ -711,13 +711,16 @@ final class ChsFitService: ObservableObject {
                 completed += requests
                 continue
             }
+            // Failed for good, and nobody is fetching it again yet: the strip
+            // counts it as passed, as it does a failed fitted job.
+            if case .failed = state, !held, !queued { failed += 1 }
             let progress = state == .fetching ? onlineProgress[gate.id] ?? 0 : 0
             completed += requests * progress / 10
             remaining += requests * (1 - progress / 10)
         }
         return OnlineDownloads(ready: ready, total: gates.count, requestsCompleted: completed,
                                requestsRemaining: remaining, active: active, inFlight: inFlight,
-                               moving: moving, deferred: deferred)
+                               moving: moving, deferred: deferred, failed: failed)
     }
 
     /// Re-assert the UI-test hooks over jobs added by a later location fix.
