@@ -465,4 +465,14 @@ import SlackwaterDatabase
         XCTAssertEqual(WidgetStationLoader.configured(friday).id, friday)
         XCTAssertNil(WidgetStationLoader.configured(friday).prefix)
     }
+
+    /// The widget fetches its own fix only for the three following choices;
+    /// a station picked by name stays pinned.
+    func testOnlyTheFollowingChoicesAskForAFix() {
+        XCTAssertTrue(WidgetStationLoader.followsLocation(nil))
+        XCTAssertTrue(WidgetStationLoader.followsLocation(AppGroup.currentLocationStationID))
+        XCTAssertTrue(WidgetStationLoader.followsLocation(AppGroup.nearestTideStationID))
+        XCTAssertTrue(WidgetStationLoader.followsLocation(AppGroup.nearestCurrentStationID))
+        XCTAssertFalse(WidgetStationLoader.followsLocation(TideStationRecord.fridayHarborID))
+    }
 }

@@ -113,8 +113,9 @@ let locationAskedKey = "slackwater.seenGate"
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         location = locations.last
-        if let coordinate = location?.coordinate,
-           cacheNearestWidgetStations(lat: coordinate.latitude, lon: coordinate.longitude) {
+        if let location,
+           cacheNearestWidgetStations(lat: location.coordinate.latitude, lon: location.coordinate.longitude,
+                                      fixedAt: location.timestamp) {
             WidgetCenter.shared.reloadAllTimelines()
         }
         locating = false
@@ -127,9 +128,7 @@ let locationAskedKey = "slackwater.seenGate"
 
 extension LocationService {
     nonisolated static func recentLocation(_ location: CLLocation?, now: Date = .now) -> CLLocation? {
-        guard let location, location.horizontalAccuracy >= 0,
-              abs(location.timestamp.timeIntervalSince(now)) <= 600 else { return nil }
-        return location
+        recentFix(location, now: now)
     }
 
     /// What Near Me ranks distances from: a real fix first, then the station

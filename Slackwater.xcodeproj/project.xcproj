@@ -384,6 +384,7 @@
           "path": "NearestWidgetStation.swift",
           "target-membership": [
             "Slackwater/compile-sources",
+            "SlackwaterWidgets/compile-sources",
             "SlackwaterWatch/compile-sources",
           ],
         }, {
@@ -681,6 +682,7 @@
               "path": "station-index.json",
               "target-membership": [
                 "Slackwater/resources",
+                "SlackwaterWidgets/resources",
                 "SlackwaterWatch/resources",
               ],
             }, {
@@ -916,6 +918,7 @@
         { "path": "PrivacyInfo.xcprivacy", "target-membership": [ "SlackwaterWidgets/resources" ] },
         { "path": "SlackwaterWidgets.entitlements" },
         { "path": "SlackwaterWidgetsBundle.swift", "target-membership": [ "SlackwaterWidgets/compile-sources" ] },
+        { "path": "WidgetLocation.swift", "target-membership": [ "SlackwaterWidgets/compile-sources" ] },
       ],
     }, {
       "kind": "group",

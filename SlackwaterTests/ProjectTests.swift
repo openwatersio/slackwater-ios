@@ -44,6 +44,9 @@ final class ProjectTests: XCTestCase {
             }
             XCTAssertTrue(missing.isEmpty, "Add resource membership for: \(missing.sorted())")
         }
+        // The phone widget ranks the nearest stations itself (#1020).
+        XCTAssertTrue(membership["SlackwaterWidgets/resources", default: []]
+            .contains("Slackwater/Resources/station-index.json"))
     }
 
     func testVersionsStaySharedAndPremiumBuildsInBothConfigurations() throws {

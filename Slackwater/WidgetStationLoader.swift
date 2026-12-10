@@ -147,10 +147,20 @@ enum WidgetStationLoader {
         return fallbackStationID(defaults: defaults, locator: locator)
     }
 
-    /// Current Location follows the app's latest fix and is the widget's
-    /// zero-configuration default.
+    /// Current Location follows the latest fix, the app's or the widget's
+    /// own, and is the widget's zero-configuration default.
     static func defaultStationID() -> String {
         AppGroup.currentLocationStationID
+    }
+
+    /// Whether a widget's chosen station follows the nearest one rather than
+    /// staying pinned: Current Location, Nearest Tide, or Nearest Current.
+    static func followsLocation(
+        _ selectedID: String?, successors: [String: String] = StationSuccessors.bundled
+    ) -> Bool {
+        let selected = StationSuccessors.resolve(selectedID ?? defaultStationID(), in: successors)
+        return [AppGroup.currentLocationStationID, AppGroup.nearestTideStationID,
+                AppGroup.nearestCurrentStationID].contains(selected)
     }
 
     /// The station a widget's chosen station resolves to now, and the prefix

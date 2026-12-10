@@ -72,6 +72,10 @@ enum AppGroup {
     static let nearestTideStationID = "slackwater:nearest-tide"
     static let nearestCurrentStationKey = "slackwater.nearestCurrentStation"
     static let nearestCurrentStationID = "slackwater:nearest-current"
+    /// When the fix the three nearest ids were ranked from was taken. The app
+    /// and the phone widget both write them, and a slower writer holding an
+    /// older fix must not overwrite a newer one.
+    static let nearestStationsFixTimeKey = "slackwater.nearestStationsFixTime"
     /// Series-and-name → the station picked for it in the matching-station
     /// chooser. The app folds it into the three nearest ids above.
     static let chosenStationsKey = "slackwater.chosenStations"

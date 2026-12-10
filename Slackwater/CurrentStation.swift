@@ -536,15 +536,21 @@ enum StationItem: Identifiable, Hashable {
     /// Index-backed, deliberately: nothing here may touch `TideStationRecord.all`
     /// or `CurrentStationRecord.all` (#317). The reference-only bins the index
     /// omits (#269) are the same ones the old filter dropped.
-    static let all: [StationItem] = {
-        var merged: [StationItem] = StationIndex.bundled.tides.map { StationItem.tide($0) }
-        merged += StationIndex.bundled.currents.map { StationItem.current($0) }
-        merged += ChsStationInfo.all.map { StationItem.chs($0) }
-        merged += ChsGateInfo.all.map { StationItem.chsGate($0) }
-        merged += ChsCurrentGateInfo.all.map { StationItem.chsCurrent($0) }
+    static let all: [StationItem] = merged(
+        index: StationIndex.bundled, chs: ChsStationInfo.all,
+        gates: ChsGateInfo.all, chsCurrents: ChsCurrentGateInfo.all)
+
+    /// `all`'s order, which ranking ties break on: name, then id.
+    static func merged(index: StationIndex, chs: [ChsStationInfo], gates: [ChsGateInfo],
+                       chsCurrents: [ChsCurrentGateInfo]) -> [StationItem] {
+        var merged: [StationItem] = index.tides.map { StationItem.tide($0) }
+        merged += index.currents.map { StationItem.current($0) }
+        merged += chs.map { StationItem.chs($0) }
+        merged += gates.map { StationItem.chsGate($0) }
+        merged += chsCurrents.map { StationItem.chsCurrent($0) }
         merged.sort { $0.name == $1.name ? $0.id < $1.id : $0.name < $1.name }
         return merged
-    }()
+    }
 
     /// Id → item, built once. Every row, every map-pin tap and every id→item
     /// lookup used to be `all.first(where:)`; with a few dozen stations that was free and
