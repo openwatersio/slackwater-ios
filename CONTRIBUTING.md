@@ -47,6 +47,8 @@ For quick iteration on the first launch itself, the `Slackwater First Run` schem
 
 Run the `SlackwaterWatch` scheme on a watch simulator; the phone schemes cannot deploy to a watch. Its UI tests run the same way, `xcodebuild test -scheme SlackwaterWatch -destination 'platform=watchOS Simulator,name=<watch>'`, under the [worktree test lock](#local-test-runs). `-locDenied` skips the location prompt, as on the phone.
 
+Local Watch UI tests seed the scrub position for the return-to-now checks because some simulators drop XCTest's Crown events. Hosted CI and its retry exercise the Crown gesture. Set `TEST_RUNNER_SLACKWATER_WATCH_REAL_CROWN=1` on the local `xcodebuild test` command to exercise the gesture there too.
+
 The watch targets do not extract strings (`SWIFT_EMIT_LOC_STRINGS: NO` in `Slackwater.xcodeproj/project.xcproj`), because extracting from the watch alone would drop the translator comments that only the phone's code supplies for shared keys. Building the watch scheme therefore leaves `Slackwater/Localizable.xcstrings` untouched, and a new watch string goes into the catalog by hand.
 
 ## Running on the iPhone Duo

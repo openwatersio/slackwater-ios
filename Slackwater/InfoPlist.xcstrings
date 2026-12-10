@@ -136,6 +136,12 @@
             "state" : "translated",
             "value" : "Slackwater 会为每个您开启的站点创建独立的日历，并以该站点命名，同时保持其潮汐或潮流事件的最新状态。关闭站点后，Slackwater 将删除该日历及其事件。Slackwater 仅读取以站点命名的日历以查找自己的日历，且不会更改您的其他日历。"
           }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater 會為每個啟用的測站建立以該測站命名的專屬行事曆，並持續更新潮汐或潮流事件。關閉測站後，Slackwater 會刪除該行事曆及其事件。Slackwater 只會讀取以測站命名的行事曆來尋找自己建立的行事曆，絕不會變更你的其他行事曆。"
+          }
         }
       }
     },
@@ -248,6 +254,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "您的位置有助于查找附近的潮汐和潮流预测。位置信息仅保存在本机。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的位置有助於尋找附近的潮汐與潮流預測。位置資料會保留在這部裝置上。"
           }
         }
       }

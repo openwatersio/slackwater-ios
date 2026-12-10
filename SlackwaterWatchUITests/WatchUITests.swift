@@ -55,27 +55,40 @@ import XCTest
         waitForExpectations(timeout: 5)
     }
 
-    private func openFirstPlace() {
+    private func openFirstPlace(scrubbed: Bool = false) {
         let row = app.buttons["place-row"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15))
-        tap(row, until: app.buttons["back-to-list"].firstMatch)
+        let toolbarButton = scrubbed ? "return-to-now" : "back-to-list"
+        tap(row, until: app.buttons[toolbarButton].firstMatch)
         XCTAssertTrue(app.buttons["reading-card"].waitForExistence(timeout: 10), app.debugDescription)
     }
 
-    func testCrownScrubShowsTheX() {
+    private func openScrubbedPlace(turns: CGFloat, fixtureHours: Int) -> XCUIElement {
+        let useCrown = ProcessInfo.processInfo.environment["SLACKWATER_WATCH_REAL_CROWN"] == "1"
+        if !useCrown {
+            app.launchArguments += ["-watchInitialScrubHours", String(fixtureHours)]
+        }
         app.launch()
-        openFirstPlace()
-        XCUIDevice.shared.rotateDigitalCrown(delta: 2.0)
-        XCTAssertTrue(app.buttons["return-to-now"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        openFirstPlace(scrubbed: !useCrown)
+        if useCrown {
+            print("Watch scrub input: XCTest Digital Crown")
+            XCUIDevice.shared.rotateDigitalCrown(delta: turns)
+        } else {
+            print("Watch scrub input: launch fixture")
+        }
+
+        // The toolbar repeats an item's identifier on its nested elements.
+        let x = app.buttons["return-to-now"].firstMatch
+        XCTAssertTrue(x.waitForExistence(timeout: 5), app.debugDescription)
+        return x
+    }
+
+    func testScrubbedPlaceShowsTheX() {
+        _ = openScrubbedPlace(turns: 2, fixtureHours: 1)
     }
 
     func testXReturnsToNowAndThenTheList() {
-        app.launch()
-        openFirstPlace()
-        XCUIDevice.shared.rotateDigitalCrown(delta: 8.0)   // far enough to leave the loaded day
-        // The toolbar repeats an item's identifier on its nested elements.
-        let x = app.buttons["return-to-now"].firstMatch
-        XCTAssertTrue(x.waitForExistence(timeout: 5))
+        let x = openScrubbedPlace(turns: 8, fixtureHours: 48)
         x.tap()
         let list = app.buttons["back-to-list"].firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: 5), app.debugDescription)

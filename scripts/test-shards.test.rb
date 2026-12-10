@@ -192,6 +192,10 @@ raise "leave time to upload watch diagnostics if setup or XCTest times out" unle
   before_evidence.sum { |step| step.fetch("timeout-minutes") } + 5 <= watch.fetch("timeout-minutes")
 watch_tests = before_evidence.find { |step| step["id"] == "tests" }
 watch_retry = before_evidence.last
+crown_env = "TEST_RUNNER_SLACKWATER_WATCH_REAL_CROWN"
+raise "hosted watch tests and retries must exercise the Digital Crown" unless
+  watch.dig("env", crown_env) == "1" &&
+    [watch_tests, watch_retry].all? { |step| step.fetch("env", {}).fetch(crown_env, "1") == "1" }
 retry_if = "steps.tests.outputs.failed == 'true'"
 raise "only a completed watch test failure can request recovery on the same device" unless
   watch_retry.fetch("if") == retry_if &&
