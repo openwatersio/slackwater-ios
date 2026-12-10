@@ -1,6 +1,7 @@
 // Slackwater — GPL v3. The nearest stations the "Any/Tide/Current Station"
-// widgets follow, cached into the App Group by whichever app has a fix: the
-// phone's LocationService, and the watch's list (#524).
+// widgets follow, cached into the App Group by whichever has a fix: the
+// phone's LocationService, the phone widget's own fix (#1020), and the
+// watch's list (#524).
 import Foundation
 
 /// Caches the nearest station of any series, of tide, and of current into the

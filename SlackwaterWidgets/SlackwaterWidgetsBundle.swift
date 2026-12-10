@@ -49,11 +49,25 @@ struct StationProvider: AppIntentTimelineProvider {
         entryBuilder(intent, for: context.family)(.now)
     }
     func timeline(for intent: StationConfigIntent, in context: Context) async -> Timeline<SlackwaterEntry> {
+        let follows = WidgetStationLoader.followsLocation(intent.station?.id)
+        // A fix of the widget's own re-ranks the nearest stations before the
+        // entries resolve them. Without one, the app's last cached pick stands.
+        if follows, let fix = await WidgetLocation.fix() {
+            _ = cacheNearestWidgetStations(lat: fix.coordinate.latitude, lon: fix.coordinate.longitude)
+        }
         let now = Date()
         let entry = entryBuilder(intent, for: context.family)
         let entries = widgetEntryDates(now: now, freeDayEnd: storedFreeDay(AppGroup.defaults)?.end).map(entry)
-        return Timeline(entries: entries, policy: .atEnd)
+        // Predictions last the whole timeline, but a widget that follows the
+        // nearest station asks back sooner, so a move shows on a later reload.
+        return Timeline(entries: entries,
+                        policy: follows ? .after(now.addingTimeInterval(Self.followReload)) : .atEnd)
     }
+
+    /// How soon a following widget asks for its next timeline. Within
+    /// WidgetKit's daily reload budget, and only reloads that land while the
+    /// widget was recently on screen get a fix.
+    static let followReload: TimeInterval = 3_600
 }
 
 @main
