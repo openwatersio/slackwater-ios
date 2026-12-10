@@ -1,4 +1,4 @@
-// Slackwater — GPL v3. The Printable tables row at the end of the schedule card, and its sheet (docs/detail.md §8.6).
+// Slackwater — GPL v3. The Print Table and Add to Calendar row at the end of the schedule card, and the sheets it opens (docs/detail.md §8.6).
 import XCTest
 
 final class PrintableTablesUITests: ScreenshotTestCase {
@@ -8,7 +8,7 @@ final class PrintableTablesUITests: ScreenshotTestCase {
 
     private func openSheet(_ app: XCUIApplication) {
         let row = row(app)
-        XCTAssert(row.appears(within: 10), "no Printable tables row on the detail")
+        XCTAssert(row.appears(within: 10), "no Print Table action on the detail")
         scrollTo(row, in: app)
         row.tap()
     }
@@ -27,6 +27,64 @@ final class PrintableTablesUITests: ScreenshotTestCase {
             NSPredicate(format: "label == %@ AND (elementType == %d OR elementType == %d)",
                         label, XCUIElement.ElementType.cell.rawValue,
                         XCUIElement.ElementType.button.rawValue)).firstMatch
+    }
+
+    private func calendarAction(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons["add-to-calendar-row"].firstMatch
+    }
+
+    /// One line, Print Table at the leading edge and Add to Calendar at the trailing.
+    func testPrintTableAndAddToCalendarShareTheLastLine() {
+        let app = launch("-locDenied")
+        openFridayHarbor(app)
+        let print = row(app), calendar = calendarAction(app)
+        XCTAssert(print.appears(within: 10), "no Print Table action on the detail")
+        scrollTo(calendar, in: app)
+        XCTAssert(calendar.exists, "no Add to Calendar action on the detail")
+        XCTAssertEqual(print.label, "Print Table")
+        XCTAssertEqual(print.value as? String, "Premium", "the sparkle must be spoken as Premium after the action")
+        XCTAssertEqual(print.frame.midY, calendar.frame.midY, accuracy: 1, "the two actions are not on one line")
+        XCTAssertLessThan(print.frame.maxX, calendar.frame.minX)
+        save(app, "schedule-actions.png")
+    }
+
+    /// German labels at the largest text size cannot share a line on a phone;
+    /// the row stacks them rather than truncating either.
+    func testTheActionsStackWhenTheyDoNotFit() {
+        let app = launch("-locDenied", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE",
+                         "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL")
+        // The link, not search: `openSearch` finds the button by its English label.
+        openDeepLink(URL(string: "slackwater://station/noaa%2F9449880")!)
+        XCTAssert(app.buttons["detail-back"].firstMatch.appears(within: 20), "the link did not open Friday Harbor")
+        let print = row(app), calendar = calendarAction(app)
+        XCTAssert(print.appears(within: 10), "no Print Table action on the detail")
+        scrollTo(calendar, in: app)
+        XCTAssert(calendar.exists, "no Add to Calendar action on the detail")
+        XCTAssertGreaterThanOrEqual(calendar.frame.minY, print.frame.maxY - 1, "the actions overlap or share a cramped line")
+        XCTAssertEqual(calendar.label, "Zum Kalender hinzufügen")
+        save(app, "schedule-actions-de-ax5.png")
+    }
+
+    /// The viewed place is listed first even when it is not a favourite.
+    func testAddToCalendarListsThePlaceBeingViewed() {
+        let seattle = "noaa/9447130"
+        let app = launch("-locDenied", "-resetCalendars", "-seedFavorites", seattle)
+        openFridayHarbor(app)
+        let calendar = calendarAction(app)
+        XCTAssert(calendar.appears(within: 10), "no Add to Calendar action on the detail")
+        scrollTo(calendar, in: app)
+        calendar.tap()
+        XCTAssert(app.navigationBars["Add to Calendar"].appears(within: 5), "the calendars sheet did not open")
+        let switches = app.switches.matching(NSPredicate(format: "identifier BEGINSWITH 'calendar-station-'"))
+        XCTAssert(switches.firstMatch.appears(within: 5), "the calendars list is empty")
+        XCTAssertEqual(switches.firstMatch.identifier, "calendar-station-noaa/9449880",
+                       "Friday Harbor, the place being viewed, is not first")
+        XCTAssertEqual(switches.count, 2, "the list should hold Friday Harbor and the Seattle favourite, once each")
+        XCTAssert(app.switches["calendar-station-\(seattle)"].exists, "the favourite left the list")
+        XCTAssertFalse(app.staticTexts["calendar-empty"].exists, "the no-favourites hint shows beside the place")
+        save(app, "add-to-calendar.png")
+        app.navigationBars["Add to Calendar"].buttons["Done"].tap()
+        XCTAssert(calendar.appears(within: 5), "Done did not return to the detail")
     }
 
     func testAFreeUserGetsThePremiumSheet() {
@@ -97,6 +155,9 @@ final class PrintableTablesUITests: ScreenshotTestCase {
         openSearch(app, "skookumchuck")
         pickSearchResult(app, app.staticTexts["Sechelt Rapids"].firstMatch)
         XCTAssert(app.otherElements["timeline-strip"].appears(within: 5))
+        XCTAssert(row(app).appears(within: 10), "no Print Table action on the online gate")
+        scrollTo(row(app), in: app)
+        XCTAssertFalse(app.buttons["add-to-calendar-row"].exists, "an online gate cannot publish a calendar")
         openSheet(app)
         _ = waitForPage(app)
         XCTAssertFalse(app.staticTexts["printable-coverage"].exists,

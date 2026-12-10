@@ -31,10 +31,23 @@ final class CalendarSettingsTests: ScreenshotTestCase {
     }
 
     func testAStationWithNoSavedStationsExplainsItself() {
-        let app = launch("-resetFavorites")
+        // Subscriptions too: the hint shows only when the whole list is empty.
+        let app = launch("-resetFavorites", "-resetCalendars")
         openCalendarSettings(app)
 
         XCTAssert(app.staticTexts["calendar-empty"].appears(within: 5))
+    }
+
+    /// A stored online block satisfies the widgets' loader, but a calendar
+    /// published from it would stop at the block's end (docs/alerts.md §8).
+    func testAnOnlineGateCannotBeTurnedOn() {
+        let gate = "chs/07845"  // Sechelt Rapids
+        let app = launch("-resetCalendars", "-seedFavorites", gate, "-networkKillSwitch",
+                         "-seedOnlineWindow", gate)
+        openCalendarSettings(app)
+        let toggle = app.switches["calendar-station-\(gate)"]
+        XCTAssert(toggle.appears(within: 5), "the favourite online gate is not listed")
+        XCTAssertFalse(toggle.isEnabled, "an online gate's calendar can be turned on")
     }
 
     func testAFreeUsersToggleOpensTheTierSheet() {

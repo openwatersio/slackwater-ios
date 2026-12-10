@@ -1406,6 +1406,113 @@
         }
       }
     },
+    "Add to Calendar" : {
+      "comment" : "Action at the end of a place's schedule that opens the station calendars list with this place in it. Premium feature.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Føj til kalender"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Kalender hinzufügen"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir al calendario"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisää kalenteriin"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter au calendrier"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuir leis an bhféilire"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuir ris a' mhìosachan"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tambahkan ke kalender"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiungi al calendario"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カレンダーに追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캘린더에 추가"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legg til i kalender"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aan agenda toevoegen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar ao calendário"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adicionar ao calendário"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lägg till i kalender"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加到日历"
+          }
+        }
+      }
+    },
     "Against this station's own ends" : {
       "comment" : "Range sheet section: where this turn sits between the station's floor and ceiling.",
       "localizations" : {
@@ -9540,6 +9647,113 @@
         }
       }
     },
+    "Needs a download before it can publish" : {
+      "comment" : "Calendar list row subtitle: this place's predictions are not on the device yet, so its calendar cannot be turned on.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skal downloades, før den kan udgives"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muss erst geladen werden, bevor er veröffentlicht werden kann"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita una descarga antes de poder publicarse"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaatii latauksen ennen julkaisua"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doit être téléchargé avant de pouvoir être publié"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caithfear é a íoslódáil sula bhféadfar é a fhoilsiú"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feumaidh e luchdadh a-nuas mus gabh fhoillseachadh"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perlu diunduh sebelum dapat diterbitkan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Va scaricato prima di poter essere pubblicato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公開するにはダウンロードが必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "게시하려면 먼저 다운로드해야 합니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Må lastes ned før den kan publiseres"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moet eerst worden gedownload voordat deze kan worden gepubliceerd"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precisa ser baixado antes de ser publicado"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tem de ser transferido antes de poder ser publicado"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Måste laddas ned innan den kan publiceras"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要先下载才能发布"
+          }
+        }
+      }
+    },
     "New Alert" : {
       "comment" : "Title of the sheet that makes a new alert.",
       "localizations" : {
@@ -11255,6 +11469,113 @@
         }
       }
     },
+    "Print Table" : {
+      "comment" : "Action at the end of a place's schedule that opens printable week and month tables. Premium feature.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Udskriv tabel"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabelle drucken"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprimir tabla"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tulosta taulukko"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprimer le tableau"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priontáil an tábla"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clò-bhuail an clàr"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cetak tabel"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stampa tabella"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表を印刷"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "표 인쇄"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skriv ut tabell"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabel afdrukken"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprimir tabela"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprimir tabela"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skriv ut tabell"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印表格"
+          }
+        }
+      }
+    },
     "Print and PDF" : {
       "comment" : "Premium sheet comparison table row: printing a week or month of predictions, or saving it as a PDF.",
       "localizations" : {
@@ -11470,7 +11791,7 @@
       }
     },
     "Printable tables" : {
-      "comment" : "Row at the end of a place's schedule that opens printable week and month tables. Premium feature.",
+      "comment" : "Title of the sheet that previews and prints a place's week and month tables. Premium feature.",
       "localizations" : {
         "da" : {
           "stringUnit" : {
@@ -19270,6 +19591,113 @@
         }
       }
     },
+    "Turning on a place creates a separate calendar in your Calendar app. It contains high and low tides or slack-water events, plus eclipses." : {
+      "comment" : "Explanation below calendar switches. Each place gets its own calendar; event types depend on whether it predicts tides or currents.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Når du slår et sted til, oprettes en separat kalender i appen Kalender. Den indeholder høj- og lavvande eller strømstille perioder samt formørkelser."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du einen Ort aktivierst, wird ein eigener Kalender in deiner Kalender-App erstellt. Er enthält Hoch- und Niedrigwasser oder Stauwasserzeiten sowie Finsternisse."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al activar un lugar, se crea un calendario independiente en tu app Calendario. Contiene pleamares y bajamares o eventos de estoa, además de eclipses."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paikan käyttöönotto luo erillisen kalenterin Kalenteri-sovellukseen. Se sisältää ylä- ja alavedet tai virran tyyntymishetket sekä pimennykset."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer un lieu crée un calendrier distinct dans votre app Calendrier. Il contient les marées hautes et basses ou les événements d’étale, ainsi que les éclipses."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuair a chuireann tú áit ar siúl, cruthaítear féilire ar leith i d'aip Féilire. Bíonn lán mara agus lag trá nó imeachtaí fáfaill ann, chomh maith le héiclipsí."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ma chuireas tu àite air, cruthaichidh seo mìosachan fa leth san aplacaid Mìosachan agad. Bidh muir-làn is muir-tràigh no tachartasan marbh-shruth ann, agus dùbhraidhean cuideachd."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menyalakan tempat akan membuat kalender terpisah di aplikasi Kalender Anda. Berisi pasang, surut, atau peristiwa saat arus tenang, serta gerhana."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attivando un luogo si crea un calendario separato nell’app Calendario. Contiene alte e basse maree o eventi di stanca, oltre alle eclissi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "場所をオンにすると、カレンダーアプリに専用のカレンダーが作成されます。満潮・干潮または潮止まりと、日食・月食が登録されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "장소를 켜면 캘린더 앱에 별도 캘린더가 생성됩니다. 만조와 간조 또는 정조 현상, 그리고 식이 포함됩니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Når du slår på et sted, opprettes en egen kalender i Kalender-appen. Den inneholder høyvann og lavvann eller strømstille, samt formørkelser."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als je een plaats aanzet, wordt een aparte kalender gemaakt in je Kalender-app. Deze bevat hoog- en laagwater of kenteringen, plus verduisteringen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ativar um lugar cria um calendário separado no app Calendário. Ele contém preamares e baixa-mares ou eventos de estofo da corrente, além de eclipses."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ativar um lugar cria um calendário separado na aplicação Calendário. Contém preia-mares e baixa-mares ou eventos de estofo da corrente, além de eclipses."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "När du aktiverar en plats skapas en separat kalender i Kalender-appen. Den innehåller hög- och lågvatten eller strömstilla perioder samt förmörkelser."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启用地点后，系统会在“日历” App 中创建独立日历，收录高潮和低潮或憩流事件，以及日食与月食。"
+          }
+        }
+      }
+    },
     "Update now" : {
       "comment" : "Fetch fresh predictions for a previously downloaded station. Available only while online.",
       "localizations" : {
@@ -21102,7 +21530,7 @@
       }
     },
     "printable.premium" : {
-      "comment" : "Spoken marker beside the Printable tables row: it is a Premium feature.",
+      "comment" : "Spoken marker after the Print Table action: it is a Premium feature.",
       "localizations" : {
         "da" : {
           "stringUnit" : {
@@ -74534,113 +74962,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请在设置中开启位置服务，以查找附近的潮汐和潮流。"
-          }
-        }
-      }
-    },
-    "Turning on a favourite creates a separate calendar in your Calendar app. It contains high and low tides or slack-water events, plus eclipses." : {
-      "comment" : "Explanation below calendar switches. Each place gets its own calendar; event types depend on whether it predicts tides or currents.",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Når du slår en favorit til, oprettes en separat kalender i appen Kalender. Den indeholder høj- og lavvande eller strømstille perioder samt formørkelser."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn du einen Favoriten aktivierst, wird ein eigener Kalender in deiner Kalender-App erstellt. Er enthält Hoch- und Niedrigwasser oder Stauwasserzeiten sowie Finsternisse."
-          }
-        },
-        "es-ES" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al activar un favorito, se crea un calendario independiente en tu app Calendario. Contiene pleamares y bajamares o eventos de estoa, además de eclipses."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suosikin käyttöönotto luo erillisen kalenterin Kalenteri-sovellukseen. Se sisältää ylä- ja alavedet tai virran tyyntymishetket sekä pimennykset."
-          }
-        },
-        "fr-CA" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Activer un favori crée un calendrier distinct dans votre app Calendrier. Il contient les marées hautes et basses ou les événements d’étale, ainsi que les éclipses."
-          }
-        },
-        "ga" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nuair a chuireann tú ceanán ar siúl, cruthaítear féilire ar leith i d'aip Féilire. Bíonn lán mara agus lag trá nó imeachtaí fáfaill ann, chomh maith le héiclipsí."
-          }
-        },
-        "gd" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ma chuireas tu annsachd air, cruthaichidh seo mìosachan fa leth san aplacaid Mìosachan agad. Bidh muir-làn is muir-tràigh no tachartasan marbh-shruth ann, agus dùbhraidhean cuideachd."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menyalakan favorit akan membuat kalender terpisah di aplikasi Kalender Anda. Berisi pasang, surut, atau peristiwa saat arus tenang, serta gerhana."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Attivando un preferito si crea un calendario separato nell’app Calendario. Contiene alte e basse maree o eventi di stanca, oltre alle eclissi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "お気に入りをオンにすると、カレンダーアプリに専用のカレンダーが作成されます。満潮・干潮または潮止まりと、日食・月食が登録されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "즐겨찾기를 켜면 캘린더 앱에 별도 캘린더가 생성됩니다. 만조와 간조 또는 정조 현상, 그리고 식이 포함됩니다."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Når du slår på en favoritt, opprettes en egen kalender i Kalender-appen. Den inneholder høyvann og lavvann eller strømstille, samt formørkelser."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Als je een favoriet aanzet, wordt een aparte kalender gemaakt in je Kalender-app. Deze bevat hoog- en laagwater of kenteringen, plus verduisteringen."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ativar um favorito cria um calendário separado no app Calendário. Ele contém preamares e baixa-mares ou eventos de estofo da corrente, além de eclipses."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ativar um favorito cria um calendário separado na aplicação Calendário. Contém preia-mares e baixa-mares ou eventos de estofo da corrente, além de eclipses."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "När du aktiverar en favorit skapas en separat kalender i Kalender-appen. Den innehåller hög- och lågvatten eller strömstilla perioder samt förmörkelser."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "启用收藏地点后，系统会在“日历” App 中创建独立日历，收录高潮和低潮或憩流事件，以及日食与月食。"
           }
         }
       }

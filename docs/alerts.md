@@ -590,14 +590,21 @@ such before Save.
 ### 7.4 Settings → Slackwater Premium → Calendars
 
 The row after Alerts in Settings' Premium card, `NavigationLink` to "Favourites calendars": a list of the
-user's favorite stations, plus any still-subscribed station that has since been un-favorited (the
-subscription outlives the favorite), with a toggle each — the same row idiom the Alerts row uses.
+user's favorite stations, plus any still-subscribed station that is not a favorite (turned on from a
+detail page, or un-favorited since: the subscription outlives the favorite), with a toggle each — the
+same row idiom the Alerts row uses. The hint to add a favorite shows only when the list is empty.
 The section's own line says what is on: "Friday Harbor", "3 stations", or a hint when none is.
 
-- Online gates are listed but unavailable and disabled, reading "Needs a download before it can
-  publish" (§8).
+- A station this device cannot predict offline, such as an online gate (§8) or a Canadian port
+  still on its online preview, reads "Needs a download before it can publish" and cannot be turned
+  on. One already on can still be turned off: removing its calendar needs no predictions.
 - Without Premium, turning a station on opens the Premium sheet and nothing changes; turning one off works at any tier (§5.1).
 - Denied calendar access leaves the toggles off and says so, with a link to Settings.
+
+A detail page's Add to Calendar (detail §8.6) opens the same list in a sheet titled "Add to
+Calendar", with the place being viewed first, whether or not it is a favorite. Its toggle, the
+Premium sheet, and the access and failure messages are the ones above. An online gate's detail
+does not offer it.
 
 ### 7.5 Alerts screen
 
