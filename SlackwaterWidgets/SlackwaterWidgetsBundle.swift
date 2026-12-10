@@ -12,6 +12,12 @@ struct StationProvider: AppIntentTimelineProvider {
     private static let accessoryFamilies: Set<WidgetFamily> =
         [.accessoryInline, .accessoryCircular, .accessoryRectangular]
 
+    /// Whether this family draws a station now: a locked accessory does not.
+    private static func drawsStation(_ family: WidgetFamily) -> Bool {
+        !accessoryFamilies.contains(family) || AppGroup.defaults.bool(forKey: AppGroup.premiumKey)
+            || freeDayRunning(storedFreeDay(AppGroup.defaults), at: .now)
+    }
+
     /// Build only what this family draws. A locked accessory needs no station
     /// record, and inline needs no graph. Circular and rectangular build
     /// event labels and readings alongside a full card-span graph.
@@ -21,8 +27,8 @@ struct StationProvider: AppIntentTimelineProvider {
         let freeDay = storedFreeDay(AppGroup.defaults)
         let accessory = Self.accessoryFamilies.contains(family)
         let (id, prefix) = WidgetStationLoader.configured(intent.station?.id)
-        let source: (Date) -> WidgetRecord? = accessory && !purchased && !freeDayRunning(freeDay, at: .now)
-            ? { _ in nil } : WidgetStationLoader.recordSource(id: id)
+        let source: (Date) -> WidgetRecord? = Self.drawsStation(family)
+            ? WidgetStationLoader.recordSource(id: id) : { _ in nil }
         let showsBodies = family == .systemMedium && showsSkyBodies()
         return { date in
             let premium = premiumActive(purchased: purchased, freeDay: freeDay, at: date)
@@ -50,16 +56,23 @@ struct StationProvider: AppIntentTimelineProvider {
     }
     func timeline(for intent: StationConfigIntent, in context: Context) async -> Timeline<SlackwaterEntry> {
         let follows = WidgetStationLoader.followsLocation(intent.station?.id)
+            && Self.drawsStation(context.family) && WidgetLocation.authorized
         // A fix of the widget's own re-ranks the nearest stations before the
-        // entries resolve them. Without one, the app's last cached pick stands.
-        if follows, let fix = await WidgetLocation.fix() {
-            _ = cacheNearestWidgetStations(lat: fix.coordinate.latitude, lon: fix.coordinate.longitude)
+        // entries resolve them. Without one, the last cached pick stands, and
+        // a nearest station with nothing to show here (a CHS model not yet
+        // downloaded) does not replace it. Other following widgets catch up.
+        if follows, let fix = await WidgetLocation.fix(), let items = await WidgetCatalog.shared.items(),
+           cacheNearestWidgetStations(
+               lat: fix.coordinate.latitude, lon: fix.coordinate.longitude, fixedAt: fix.timestamp,
+               items: items, accepts: { WidgetStationLoader.loadRecord(id: $0) != nil }) {
+            WidgetCenter.shared.reloadAllTimelines()
         }
         let now = Date()
         let entry = entryBuilder(intent, for: context.family)
         let entries = widgetEntryDates(now: now, freeDayEnd: storedFreeDay(AppGroup.defaults)?.end).map(entry)
         // Predictions last the whole timeline, but a widget that follows the
-        // nearest station asks back sooner, so a move shows on a later reload.
+        // nearest station, and may use location, asks back sooner, so a move
+        // shows on a later reload.
         return Timeline(entries: entries,
                         policy: follows ? .after(now.addingTimeInterval(Self.followReload)) : .atEnd)
     }

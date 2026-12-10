@@ -1174,8 +1174,9 @@ struct SeriesFilterChips: View {
         AppGroup.defaults.set(Array(ids).sorted(), forKey: AppGroup.chosenStationsKey)
         // Without a fix the widget ids catch up on the next one.
         let loc = LocationService.shared
-        if loc.authorized, let c = loc.location?.coordinate,
-           cacheNearestWidgetStations(lat: c.latitude, lon: c.longitude) {
+        if loc.authorized, let fix = loc.location,
+           cacheNearestWidgetStations(lat: fix.coordinate.latitude, lon: fix.coordinate.longitude,
+                                      fixedAt: fix.timestamp) {
             WidgetCenter.shared.reloadAllTimelines()
         }
     }

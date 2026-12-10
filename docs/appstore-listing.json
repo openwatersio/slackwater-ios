@@ -148,7 +148,7 @@
     "contactEmail": "slackwater@openwaters.io",
     "demoAccountRequired": false,
     "notes": [
-      "Bundled tide and current predictions are computed on-device from public harmonic data. Sixteen Canadian current passes use online predictions from CHS instead. The app is marked \"not for navigation\" on every station detail, the map, and Settings → About. Location permission is optional and used only to sort the station list; deny it and search/browse works identically.",
+      "Bundled tide and current predictions are computed on-device from public harmonic data. Sixteen Canadian current passes use online predictions from CHS instead. The app is marked \"not for navigation\" on every station detail, the map, and Settings → About. Location permission is optional and stays on the device. It sorts the station list and, if the user extends it to widgets, keeps a widget on the nearest station; deny it and search/browse works identically.",
       "",
       "No account is needed. Canadian tide stations and seven Canadian current passes download their data from the Canadian Hydrographic Service once and then work offline. The other sixteen current passes download a month of predictions at a time and show their offline availability.",
       "",

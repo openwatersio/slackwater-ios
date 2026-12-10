@@ -39,6 +39,9 @@ final class WorldDefaultsTests: XCTestCase {
         XCTAssertEqual(LocationService.recentLocation(recent, now: now), recent)
         XCTAssertNil(LocationService.recentLocation(stale, now: now))
         XCTAssertNil(LocationService.recentLocation(invalid, now: now))
+        // The widget's copy of the rule is the same function.
+        XCTAssertEqual(recentFix(recent, now: now), recent)
+        XCTAssertNil(recentFix(stale, now: now))
     }
 
     func testNearestWidgetStationCacheChangesOnlyWhenStationChanges() throws {
@@ -60,6 +63,116 @@ final class WorldDefaultsTests: XCTestCase {
         XCTAssertEqual(d.string(forKey: AppGroup.nearestTideStationKey), portsmouth.id)
         let nearestCurrent = try XCTUnwrap(d.string(forKey: AppGroup.nearestCurrentStationKey))
         XCTAssertEqual(StationItem.byId[nearestCurrent]?.series, .current)
+    }
+
+    /// The app and the phone widget both rank fixes; whichever finishes last
+    /// must not put back the harbour an older fix was taken at.
+    func testAnOlderFixLeavesANewerRankingStanding() throws {
+        let d = UserDefaults(suiteName: #function)!
+        defer { d.removePersistentDomain(forName: #function) }
+        let portsmouth = try XCTUnwrap(TideStationRecord.all.first {
+            $0.name == "Portsmouth" && $0.latitude > 50 && $0.longitude < 0
+        })
+        let friday = try XCTUnwrap(StationItem.byId[TideStationRecord.fridayHarborID])
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+        XCTAssertTrue(cacheNearestWidgetStations(
+            lat: portsmouth.latitude, lon: portsmouth.longitude, fixedAt: now, now: now, defaults: d))
+        XCTAssertFalse(cacheNearestWidgetStations(
+            lat: friday.latitude, lon: friday.longitude, fixedAt: now.addingTimeInterval(-60), now: now,
+            defaults: d))
+        XCTAssertEqual(d.string(forKey: AppGroup.nearestTideStationKey), portsmouth.id)
+
+        XCTAssertTrue(cacheNearestWidgetStations(
+            lat: friday.latitude, lon: friday.longitude, fixedAt: now.addingTimeInterval(60), now: now,
+            defaults: d))
+        XCTAssertEqual(d.string(forKey: AppGroup.nearestTideStationKey), friday.id)
+    }
+
+    /// A pick made in the app while it holds an older fix than a widget's
+    /// still replaces its place's station.
+    func testAPickAppliesFromAnOlderFix() throws {
+        let d = UserDefaults(suiteName: #function)!
+        defer { d.removePersistentDomain(forName: #function) }
+        let here = try XCTUnwrap(StationItem.byId["current:noaa/PCT3921"])
+        let far = try XCTUnwrap(StationItem.byId["current:noaa/SEA0803"])
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertTrue(cacheNearestWidgetStations(
+            lat: here.latitude, lon: here.longitude, fixedAt: now, now: now, defaults: d))
+        XCTAssertEqual(d.string(forKey: AppGroup.nearestCurrentStationKey), here.id)
+
+        d.set([far.id], forKey: AppGroup.chosenStationsKey)
+        XCTAssertTrue(cacheNearestWidgetStations(
+            lat: 0, lon: 0, fixedAt: now.addingTimeInterval(-600), now: now, defaults: d))
+        XCTAssertEqual(d.string(forKey: AppGroup.nearestCurrentStationKey), far.id)
+        XCTAssertEqual(d.object(forKey: AppGroup.nearestStationsFixTimeKey) as? Date, now)
+    }
+
+    /// A fix time stored under a clock since set back must not hold the cache.
+    func testAFixTimeFromAFastClockIsIgnored() throws {
+        let d = UserDefaults(suiteName: #function)!
+        defer { d.removePersistentDomain(forName: #function) }
+        let friday = try XCTUnwrap(StationItem.byId[TideStationRecord.fridayHarborID])
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        d.set(now.addingTimeInterval(86_400), forKey: AppGroup.nearestStationsFixTimeKey)
+
+        XCTAssertTrue(cacheNearestWidgetStations(
+            lat: friday.latitude, lon: friday.longitude, fixedAt: now, now: now, defaults: d))
+        XCTAssertEqual(d.string(forKey: AppGroup.nearestTideStationKey), friday.id)
+    }
+
+    /// The widget keeps a station it can draw over a nearer one it cannot.
+    func testARefusedNearestStationKeepsItsKey() throws {
+        let d = UserDefaults(suiteName: #function)!
+        defer { d.removePersistentDomain(forName: #function) }
+        let friday = try XCTUnwrap(StationItem.byId[TideStationRecord.fridayHarborID])
+        d.set("kept", forKey: AppGroup.nearestTideStationKey)
+
+        XCTAssertTrue(cacheNearestWidgetStations(
+            lat: friday.latitude, lon: friday.longitude,
+            accepts: { $0 != friday.id }, defaults: d))
+        XCTAssertEqual(d.string(forKey: AppGroup.nearestTideStationKey), "kept")
+        XCTAssertNotNil(d.string(forKey: AppGroup.nearestCurrentStationKey))
+    }
+
+    /// A fix whose stations were all turned down ranked nothing, so it must
+    /// not hold back an older fix the app is still waiting on.
+    func testAFixWithNothingTakenLeavesTheFixTime() throws {
+        let d = UserDefaults(suiteName: #function)!
+        defer { d.removePersistentDomain(forName: #function) }
+        let friday = try XCTUnwrap(StationItem.byId[TideStationRecord.fridayHarborID])
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+        XCTAssertFalse(cacheNearestWidgetStations(
+            lat: friday.latitude, lon: friday.longitude, fixedAt: now, now: now,
+            accepts: { _ in false }, defaults: d))
+        XCTAssertNil(d.object(forKey: AppGroup.nearestStationsFixTimeKey))
+    }
+
+    /// A newer fix stored by the other process while this call settled its
+    /// stations wins: this call's older ranking is not written.
+    func testANewerFixStoredMidCallWins() throws {
+        let d = UserDefaults(suiteName: #function)!
+        defer { d.removePersistentDomain(forName: #function) }
+        let friday = try XCTUnwrap(StationItem.byId[TideStationRecord.fridayHarborID])
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        d.set("theirs", forKey: AppGroup.nearestTideStationKey)
+
+        XCTAssertFalse(cacheNearestWidgetStations(
+            lat: friday.latitude, lon: friday.longitude, fixedAt: now.addingTimeInterval(-60), now: now,
+            accepts: { _ in
+                d.set(now, forKey: AppGroup.nearestStationsFixTimeKey)
+                return true
+            }, defaults: d))
+        XCTAssertEqual(d.string(forKey: AppGroup.nearestTideStationKey), "theirs")
+        XCTAssertEqual(d.object(forKey: AppGroup.nearestStationsFixTimeKey) as? Date, now)
+    }
+
+    /// The widget ranks a catalog it decodes and drops; it must be `all`, in
+    /// `all`'s order, which ranking ties break on.
+    func testTheWidgetsTransientCatalogIsAll() throws {
+        let items = try XCTUnwrap(StationItem.transientCatalog())
+        XCTAssertEqual(items.map(\.id), StationItem.all.map(\.id))
     }
 
     /// A namesake chosen in the app is what the nearest-station widgets show.
