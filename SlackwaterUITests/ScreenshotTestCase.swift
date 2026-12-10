@@ -447,6 +447,22 @@ import notify
         XCTAssert(app.staticTexts["Today"].appears(within: 5))
     }
 
+    /// Tap the line under the strip and wait for its sheet, for tests that use the sheet as setup.
+    /// On CI the first tap can synthesize and leave the screen unchanged, and a second tap opens
+    /// the sheet (main run 48321916408). Where the first tap is lost is not yet known, so the
+    /// tests of the tap itself make one: `AlertLineUITests` Rest and reopen-after-Save.
+    func openAlertSheet(_ app: XCUIApplication) {
+        let line = app.descendants(matching: .any)["alert-line"].firstMatch
+        let sheet = app.descendants(matching: .any)["alert-sheet"].firstMatch
+        XCTAssert(line.appears(within: 5))
+        line.tap()
+        if sheet.appears(within: 5) { return }
+        if line.isHittable {
+            XCTContext.runActivity(named: "Retry the alert-line tap") { _ in line.tap() }
+        }
+        XCTAssert(sheet.appears(within: 5), "tapping the alert line did not open the sheet")
+    }
+
     /// "Something is on this strip", for `inkFraction` of `timeline-strip`.
     /// Measured on iPhone 17:
     ///
