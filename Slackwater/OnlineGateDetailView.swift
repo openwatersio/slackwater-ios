@@ -134,6 +134,7 @@ struct OnlineGateDetailView: View {
                             topBackdrop: AnyView(SkyBackdrop(sky: sky)),
                             edgeDownloadNotice: displayedTimeline?.hasDownloadEdge == true ? AnyView(edgeDownloadRow) : nil,
                             printable: printable,
+                            offersCalendar: false,
                             above: { EmptyView() },
                             card: { tl in
                                 if let window {

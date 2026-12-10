@@ -3,7 +3,7 @@
 **Everyone gets correct readings and the default chart design. Premium gets planning features and advanced chart controls.**
 
 - **Free:** every prediction at every station and date, offline; the chart as designed; the unit and format choices and the comfort current in Settings; the watch app and home screen widgets.
-- **Premium planning features:** notification alerts and their Live Activities, favourites calendars (a calendar for each favorite station) and printable tables ([alerts](alerts.md) §2, [detail](detail.md) §8.6).
+- **Premium planning features:** notification alerts and their Live Activities, station calendars (a calendar for each favorite station or any place turned on from its detail page) and printable tables ([alerts](alerts.md) §2, [detail](detail.md) §8.6).
 - **Premium advanced chart controls** include Settings' "Sun, moon, stars and planets" switch ([scrubber](scrubber.md) §14) and the hodograph view of a rotary station ([current charts](current-charts.md) §10).
 - **Premium live readings:** a tide detail whose station has a Stillwell gauge draws its recent measured water over the prediction, and the lead reads it ([scrubber](scrubber.md) §13.1.1). The My Location and Favorites cards for those stations also show the latest fresh height beside a blue dot ([list](list.md) §6.5). Without Premium these views use predictions and make no gauge requests.
 - **Premium glance surfaces:** lock screen widgets and watch complications. Without Premium they draw a locked wave labelled "Premium", and a tap opens the Premium sheet (`slackwater://premium`).

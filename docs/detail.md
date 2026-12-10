@@ -216,7 +216,7 @@ A nearby-station link appears only within 20 km. A current's paired tide port co
 
 ## 8. Schedule
 
-The schedule card lists the station's events for seven calendar days, grouped by day. It heads with the week-range bar (§9) and ends with the Printable tables row (§8.6).
+The schedule card lists the station's events for seven calendar days, grouped by day. It heads with the week-range bar (§9) and ends with the Print Table and Add to Calendar row (§8.6).
 
 ### 8.1 Span
 
@@ -297,11 +297,13 @@ The row nearest the scrubber's selected instant is highlighted with go green at 
 
 Tapping a row moves the scrubber to that event, using the scrubber's programmatic movement (scrubber §8).
 
-### 8.6 Printable tables
+### 8.6 Print Table and Add to Calendar
 
-The last row of the schedule card, below the days and behind a divider like theirs, is "Printable tables": a printer symbol, the label, `sparkles` beside it, and a trailing chevron. It is one button with the identifier `printable-tables-row`. Every kind shows it whenever the schedule card is shown, and where the card is hidden the row is hidden with it. An online gate with nothing stored has no schedule card, so no row. One brief exception: when a Canadian preview port (§12.1.1) receives a preview with no predictions in it, the previous preview's schedule stays up until the page rebuilds its timeline, and the row is missing until then.
+The last row of the schedule card, below the days and behind a divider like theirs, holds two actions: "Print Table" at the leading edge, with `sparkles` before the label, and "Add to Calendar" at the trailing edge in leaf. When the two do not fit on one line, at a large text size or in a language with long labels, they stack, both at the leading edge. Print Table has the identifier `printable-tables-row`, and VoiceOver reads it as "Print Table" with the value "Premium"; Add to Calendar has `add-to-calendar-row`. An online gate has no calendar ([alerts](alerts.md) §8), so its row holds Print Table alone. Every kind shows the row whenever the schedule card is shown, and where the card is hidden the row is hidden with it. An online gate with nothing stored has no schedule card, so no row. One brief exception: when a Canadian preview port (§12.1.1) receives a preview with no predictions in it, the previous preview's schedule stays up until the page rebuilds its timeline, and the row is missing until then. Android draws the same row.
 
-Premium is checked on every tap. Without Premium, the tap opens the Premium sheet ([premium](premium.md)) and nothing else.
+Add to Calendar opens Settings' station calendars list in a sheet, with this place first ([alerts](alerts.md) §7.4).
+
+Premium is checked on every Print Table tap. Without Premium, the tap opens the Premium sheet ([premium](premium.md)) and nothing else.
 
 With Premium, the tap opens a sheet titled "Printable tables": a Week and Month switch at the top, then a preview of the page on white, with Done and a share button in the toolbar. The sheet opens on Week, and the switch keeps its position only while the sheet is open.
 
@@ -550,7 +552,7 @@ The Share button shares `https://slackwater.xyz/<tides|currents>/<slug>`. When t
 
 ### Printable tables
 
-31. **Free:** tapping Printable tables without Premium opens Support Slackwater and no table.
+31. **Free:** tapping Print Table without Premium opens Support Slackwater and no table.
 32. **Week and month:** with Premium the sheet opens on the schedule's week; Month shows the anchor's whole month, and share offers Print and Save to Files.
 33. **Stored only:** an online gate's month past its stored block says "Predictions available … only." with the download hint; a gate with nothing stored has no row.
 

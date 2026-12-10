@@ -13,6 +13,13 @@ struct CalendarStationsView: View {
     @State private var failedName = ""
     @State private var revoked = false
     @State private var revokedName = ""
+    /// The place a detail page opened this list from, listed first whether
+    /// or not it is a favourite. Nil from Settings.
+    let current: String?
+
+    init(current: String? = nil) {
+        self.current = current
+    }
 
     /// A calendar (and its events) about to go away when the user confirms the turn-off
     /// (global constraint: nothing synced vanishes without the user reading the cost first).
@@ -38,23 +45,20 @@ struct CalendarStationsView: View {
                 PremiumRequirement(feature: .calendars)
                     .padding(.bottom, 6)
 
-                if favorites.ids.isEmpty {
+                if stationIDs.isEmpty {
                     Text("Add a place to your favourites to create a calendar for its tides or slack-water events.")
                         .font(.footnote)
                         .foregroundStyle(SN.foam.opacity(0.62))
                         .accessibilityIdentifier("calendar-empty")
                 }
-                // Saved stations, then any station still publishing after it was unsaved: a
-                // subscription outlives the favorite, and the toggle is the only way to end it.
-                ForEach(favorites.ids + calendars.subscriptions.map(\.stationID)
-                            .filter { !favorites.ids.contains($0) }, id: \.self) { stationID in
+                ForEach(stationIDs, id: \.self) { stationID in
                     row(stationID)
                 }
                 Text("See tides and slack windows alongside your plans.")
                     .font(.headline)
                     .foregroundStyle(SN.foam)
                     .padding(.top, 16)
-                Text("Turning on a favourite creates a separate calendar in your Calendar app. It contains high and low tides or slack-water events, plus eclipses.")
+                Text("Turning on a place creates a separate calendar in your Calendar app. It contains high and low tides or slack-water events, plus eclipses.")
                     .font(.footnote)
                     .foregroundStyle(SN.foam.opacity(0.62))
                     .padding(.top, 6)
@@ -90,6 +94,15 @@ struct CalendarStationsView: View {
         }
     }
 
+    /// Saved stations, then any station still publishing after it was unsaved: a
+    /// subscription outlives the favorite, and the toggle is the only way to end it.
+    /// The current place, when there is one, goes first.
+    private var stationIDs: [String] {
+        var seen = Set<String>()
+        return ([current].compactMap { $0 } + favorites.ids + calendars.subscriptions.map(\.stationID))
+            .filter { seen.insert($0).inserted }
+    }
+
     private var pendingTitle: String {
         guard let pending else { return "" }
         return "Turn off \(pending.offName)?"
@@ -111,7 +124,11 @@ struct CalendarStationsView: View {
         // gate has no loader record, so it has nothing to write (spec §8). Resolved once — the
         // record is read again below for the calendar kind, and a second `loadRecord` call in
         // the same render pass would be a second catalog scan for a value already in hand.
-        let record = WidgetStationLoader.loadRecord(id: stationID)
+        // An online gate's stored block can satisfy the loader, which widgets
+        // rely on, but a calendar published from it would stop updating once
+        // the block ends, so the calendar never treats one as publishable.
+        let onlineGate = ChsCurrentGateInfo.all.first { $0.id == stationID }?.isOnline == true
+        let record = onlineGate ? nil : WidgetStationLoader.loadRecord(id: stationID)
         let subtitle: String = if let record {
             if on {
                 stationCalendarTitle(name: name(stationID), kind: record.calendarKind, stationID: stationID)
@@ -122,7 +139,8 @@ struct CalendarStationsView: View {
                 }
             }
         } else {
-            "Needs a download before it can publish"
+            String(localized: "Needs a download before it can publish",
+                   comment: "Calendar list row subtitle: this place's predictions are not on the device yet, so its calendar cannot be turned on.")
         }
         let stopped = calendars.subscriptions.contains {
             $0.stationID == stationID && calendarStopped($0, premium: premium.isPremium)
@@ -136,7 +154,9 @@ struct CalendarStationsView: View {
                         .foregroundStyle(SN.foam.opacity(0.62))
                 }
             }
-            .disabled(record == nil)
+            // Off is always reachable: removing a calendar needs only its saved
+            // EventKit identifiers, not the predictions that went missing.
+            .disabled(record == nil && !on)
             .accessibilityIdentifier("calendar-station-\(stationID)")
             if on && !stopped && scheduler.status.calendarNoSlack.contains(stationID) {
                 Text("No slack in available predictions")

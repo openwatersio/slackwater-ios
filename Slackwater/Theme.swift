@@ -58,9 +58,12 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
     var alertOffer: AlertTrigger? = nil
     var downloadNotice: AnyView? = nil
     var edgeDownloadNotice: AnyView? = nil
-    /// What the schedule card's Printable tables row prints (docs/detail.md §8.6).
-    /// Nil hides the row: an online gate with nothing stored has nothing to print.
+    /// What the schedule card's Print Table action prints (docs/detail.md §8.6).
+    /// Nil hides the actions row: an online gate with nothing stored has no schedule card.
     var printable: PrintableConfig? = nil
+    /// Whether the schedule's last row offers Add to Calendar. An online gate
+    /// predicts only from the network, so it has no calendar (docs/alerts.md §8).
+    var offersCalendar = true
     @State private var topHeight: CGFloat = 0
     @State private var settledScrubTime: Date?
 #if os(iOS)
@@ -513,7 +516,8 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
                              scrubTime: scrubTime, onTap: { moveRequests += 1; scrubTime = $0 })
             if let printable {
                 Divider().overlay(Color.white.opacity(0.08))
-                PrintableTablesRow(config: printable, anchor: tl.anchor, tz: tz)
+                ScheduleActionsRow(config: printable, calendarStationID: offersCalendar ? favoriteId : nil,
+                                   anchor: tl.anchor, tz: tz)
             }
         }
         .background(SN.cardFill)

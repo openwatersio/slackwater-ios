@@ -43,49 +43,113 @@ func printableUnitName(_ label: String) -> String {
     }
 }
 
-/// The schedule card's last row. Premium is checked on every tap.
-struct PrintableTablesRow: View {
+/// The schedule card's last row: Print Table at the leading edge, Add to
+/// Calendar at the trailing edge (docs/detail.md §8.6). Android draws the same
+/// line. Premium is checked on every Print Table tap; Add to Calendar opens the
+/// station calendars list, which does its own Premium and access checks.
+/// A nil `calendarStationID` leaves Print Table alone on the row: an online
+/// gate cannot publish a calendar (docs/alerts.md §8).
+struct ScheduleActionsRow: View {
     let config: PrintableConfig
+    let calendarStationID: String?
     let anchor: Date
     let tz: TimeZone
     @State private var showSheet = false
     @State private var showPremium = false
+    @State private var showCalendars = false
 
-    init(config: PrintableConfig, anchor: Date, tz: TimeZone) {
+    init(config: PrintableConfig, calendarStationID: String?, anchor: Date, tz: TimeZone) {
         self.config = config
+        self.calendarStationID = calendarStationID
         self.anchor = anchor
         self.tz = tz
     }
 
     var body: some View {
+        // Side by side while both labels fit on one line each; stacked, both
+        // at the leading edge, when a long translation or a large text size
+        // would otherwise wrap or truncate them. The card centres its rows,
+        // so the stack takes the full width to keep to the leading edge.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                printButton.fixedSize()
+                Spacer(minLength: 12)
+                if calendarStationID != nil { calendarButton.fixedSize() }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                printButton
+                if calendarStationID != nil { calendarButton }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .sheet(isPresented: $showSheet) { PrintableSheet(config: config, anchor: anchor, tz: tz) }
+        .sheet(isPresented: $showPremium) { PremiumView(opening: .print) }
+        .sheet(isPresented: $showCalendars) {
+            if let calendarStationID { StationCalendarsSheet(stationID: calendarStationID) }
+        }
+    }
+
+    private var printTitle: String {
+        String(localized: "Print Table", comment: "Action at the end of a place's schedule that opens printable week and month tables. Premium feature.")
+    }
+
+    private var printButton: some View {
         Button {
             if PremiumStore.shared.isPremium { showSheet = true } else { showPremium = true }
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "printer")
-                    .font(.footnote)
-                    .foregroundStyle(SN.foam.opacity(0.7))
-                Text("Printable tables", comment: "Row at the end of a place's schedule that opens printable week and month tables. Premium feature.")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
+            HStack(spacing: 6) {
                 Image(systemName: "sparkles")
                     .font(.footnote)
                     .foregroundStyle(SN.leaf)
-                    .accessibilityLabel(Text(String(localized: "printable.premium", defaultValue: "Premium",
-                                                    comment: "Spoken marker beside the Printable tables row: it is a Premium feature.")))
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(SN.foam.opacity(0.5))
+                Text(printTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // The sparkle is decoration; VoiceOver hears Premium as the value,
+        // after the label, with the language's own pause between them.
+        .accessibilityLabel(Text(printTitle))
+        .accessibilityValue(Text(String(localized: "printable.premium", defaultValue: "Premium",
+                                        comment: "Spoken marker after the Print Table action: it is a Premium feature.")))
         .accessibilityIdentifier("printable-tables-row")
-        .sheet(isPresented: $showSheet) { PrintableSheet(config: config, anchor: anchor, tz: tz) }
-        .sheet(isPresented: $showPremium) { PremiumView(opening: .print) }
+    }
+
+    private var calendarButton: some View {
+        Button { showCalendars = true } label: {
+            Text(String(localized: "Add to Calendar", comment: "Action at the end of a place's schedule that opens the station calendars list with this place in it. Premium feature."))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(SN.leaf)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("add-to-calendar-row")
+    }
+}
+
+/// Settings' station calendars list in a sheet, with the place being viewed at
+/// the top whether or not it is a favourite.
+private struct StationCalendarsSheet: View {
+    let stationID: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            CalendarStationsView(current: stationID)
+                .navigationTitle(Text(String(localized: "Add to Calendar", comment: "Action at the end of a place's schedule that opens the station calendars list with this place in it. Premium feature.")))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(SN.canvas, for: .navigationBar)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
+        }
     }
 }
 
@@ -123,7 +187,7 @@ struct PrintableSheet: View {
                     Text("Month", comment: "Printable tables switch: print the calendar month the schedule's week starts in.")
                         .tag(PrintSpan.month)
                 } label: {
-                    Text("Printable tables", comment: "Row at the end of a place's schedule that opens printable week and month tables. Premium feature.")
+                    Text("Printable tables", comment: "Title of the sheet that previews and prints a place's week and month tables. Premium feature.")
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("printable-span")
@@ -158,7 +222,7 @@ struct PrintableSheet: View {
                 .padding(.bottom, 16)
             }
             .padding(.top, 8)
-            .navigationTitle(Text("Printable tables", comment: "Row at the end of a place's schedule that opens printable week and month tables. Premium feature."))
+            .navigationTitle(Text("Printable tables", comment: "Title of the sheet that previews and prints a place's week and month tables. Premium feature."))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
