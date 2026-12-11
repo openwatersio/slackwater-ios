@@ -182,6 +182,55 @@ final class MapSearchAndNavigationTests: ScreenshotTestCase {
         }
     }
 
+    func testFrippsInletMapPinOpensEitherStation() {
+        let choices = [
+            ("noaa/8668498", "Fripps Inlet"),
+            ("current:noaa/ACT7171", "Fripps Inlet, Fripps Island"),
+        ]
+        for (id, name) in choices {
+            let app = launchFrippsInletPicker()
+            let choice = app.buttons["map-station:\(id)"].firstMatch
+            guard choice.exists else {
+                XCTFail("The Fripps Inlet pin did not offer \(id)")
+                return
+            }
+            for (otherID, _) in choices {
+                XCTAssert(app.buttons["map-station:\(otherID)"].exists)
+            }
+            choice.tap()
+            tapThroughPreview(app)
+            XCTAssert(app.staticTexts["Today"].appears(within: 5))
+            XCTAssert(app.staticTexts[name].firstMatch.appears(within: 5))
+            app.terminate()
+        }
+    }
+
+    func testStationDeepLinkClosesTheMapPicker() throws {
+        let app = launchFrippsInletPicker()
+        let choice = app.buttons["map-station:noaa/8668498"].firstMatch
+        XCTAssert(choice.exists)
+        openDeepLink(try XCTUnwrap(URL(string: "slackwater://station/noaa%2F9447130")))
+
+        XCTAssert(choice.disappears(within: 10), "The map picker stayed over the linked station")
+        XCTAssert(app.staticTexts["Seattle"].firstMatch.appears(within: 10))
+    }
+
+    private func launchFrippsInletPicker() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = testArguments(["-openMap", "-locDenied",
+                                             "-mapCenter", "32.34,-80.465", "-mapZoom", "14"])
+        app.launch()
+        let map = app.otherElements["map-canvas"].firstMatch
+        XCTAssert(map.appears(within: 15))
+        let center = map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let choice = app.buttons["map-station:noaa/8668498"].firstMatch
+        for _ in 0..<5 {
+            center.tap()
+            if choice.appears(within: 2) { break }
+        }
+        return app
+    }
+
     /// Issue #401: an unavailable station's ring explains itself instead of
     /// leaving the map blank. Gijon, because it is the issue's own example and
     /// because nothing Slackwater may ship is within 154 km of it — so at this

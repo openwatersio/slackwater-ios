@@ -302,7 +302,7 @@ Opening a Canadian station moves its download to the front of the queue. At regu
 
 An alert notification opens through the same path.
 
-A link to a station that is no longer published resets navigation, hides the map, closes search and every sheet (Settings, Downloads, Premium, the chooser), and shows the Station unavailable section at the top of the list. A link to an id the app has never known does nothing. On a first run, a link wins over the tour's station whichever arrives first, and the tour moves to the linked station (§11).
+A link to a station that is no longer published resets navigation, hides the map, closes search and every sheet (Settings, Downloads, Premium, the station chooser and the map station picker), and shows the Station unavailable section at the top of the list. A link to an id the app has never known does nothing. On a first run, a link wins over the tour's station whichever arrives first, and the tour moves to the linked station (§11).
 
 Neither the unavailable section nor the removed-station card says *why* the station is gone, and that is deliberate. The app cannot tell a decommissioned gauge from a renumbered one from a publisher's outage, and a guess printed as a reason is worse than no reason. Do not add an explanation back.
 
@@ -340,7 +340,7 @@ There are no tabs. Two floating 56-unit glass buttons sit at the bottom of the l
 
 The right button swaps the list and the map in place. At regular width, opening the map clears the detail pane, and returning to the list shows the placeholder. Tapping a detail header's title returns to the map focused on that station.
 
-The map's preview panel uses the station card (§6) without a distance; tapping it opens the detail. A legend sits at the bottom of the map pane, under the preview panel when one is up: a circle glyph with "Tides" and the height unit, an arrow glyph with "Currents" and the speed unit, then "Not for navigation." The whole glass pill, at least 44 units tall, is one button that opens Settings (accessibility identifier `map-disclaimer`). The map's pins, camera, and gestures are outside this document.
+When a pin appears on the main map, it represents the stations whose coordinates round to the same five decimal places. Tapping a shared pin opens a picker for those stations. Choosing a station opens its preview. The preview panel uses the station card (§6) without a distance. Tapping it opens the detail. A legend sits at the bottom of the map pane, under the preview panel when one is up: a circle glyph with "Tides" and the height unit, an arrow glyph with "Currents" and the speed unit, then "Not for navigation." The whole glass pill, at least 44 units tall, is one button that opens Settings (accessibility identifier `map-disclaimer`). Other pin, camera, and gesture behavior is outside this document.
 
 ## 11. First run
 
