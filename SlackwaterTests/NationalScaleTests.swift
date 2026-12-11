@@ -271,6 +271,38 @@ import SlackwaterKit
                              "detail zoom should thin almost nothing")
     }
 
+    func testFrippsInletPinOffersBothStationsAndHighlightsTheChosenOne() throws {
+        let ids: Set<String> = ["noaa/8668498", "current:noaa/ACT7171"]
+        let box = PinBox(south: 32.3399, west: -80.4651, north: 32.3401, east: -80.4649)
+        for zoom in [12.5, 22.0] {
+            let pins = visibleStations(in: box, zoom: zoom)
+            XCTAssertEqual(pins.count, 1)
+            let pin = try XCTUnwrap(pins.first)
+            XCTAssertEqual(Set(stationsAtMapPin(pin).map(\.id)), ids)
+            for id in ids {
+                XCTAssertEqual(visibleStations(in: box, zoom: zoom, pinned: id).map(\.id), [id])
+            }
+        }
+    }
+
+    func testCatalogRoundingDoesNotHideStationsAtTheSameSpot() throws {
+        let boxes: [(PinBox, Set<String>)] = [
+            (PinBox(south: 40.3649, west: -73.9751, north: 40.3651, east: -73.9749),
+             ["noaa/8531804", "current:noaa/ACT3886"]),
+            (PinBox(south: 57.4499, west: -135.0334, north: 57.4501, east: -135.0332),
+             ["noaa/TWC1785", "current:noaa/PCT4316"]),
+        ]
+        for (box, ids) in boxes {
+            let pins = visibleStations(in: box, zoom: 22)
+            XCTAssertEqual(pins.count, 1)
+            let pin = try XCTUnwrap(pins.first)
+            XCTAssertEqual(Set(stationsAtMapPin(pin).map(\.id)), ids)
+            for id in ids {
+                XCTAssertEqual(visibleStations(in: box, zoom: 22, pinned: id).map(\.id), [id])
+            }
+        }
+    }
+
     /// A CHS station takes its state from what the offline sync has already
     /// stored, and only for pins the camera is actually looking at.
     func testChsStatesResolveOnlyForTheVisibleSet() throws {
