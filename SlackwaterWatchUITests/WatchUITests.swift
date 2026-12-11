@@ -17,8 +17,7 @@ import XCTest
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["location-card"].waitForExistence(timeout: 15),
                       app.debugDescription)
-        XCTAssertTrue(app.buttons["place-row"].firstMatch.waitForExistence(timeout: 10),
-                      app.debugDescription)
+        _ = firstVisiblePlace()
     }
 
     func testTypedQueryShowsResults() {
@@ -37,14 +36,22 @@ import XCTest
 
     func testSwipesStarAndUnstarAPlace() {
         app.launch()
-        let first = app.buttons["place-row"].firstMatch
-        XCTAssertTrue(first.waitForExistence(timeout: 15))
-        let name = first.label.components(separatedBy: ",").first ?? first.label
+        let name = "Annapolis (US Naval Academy)"
+        let first = app.buttons.matching(NSPredicate(
+            format: "identifier == 'place-row' AND label CONTAINS %@", name)).firstMatch
+        scrollIntoView(first)
+        XCTAssertTrue(first.isHittable, app.debugDescription)
+        if first.frame.midY > app.frame.height * 0.65 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+                .press(forDuration: 0.05, thenDragTo:
+                    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)),
+                       withVelocity: .slow, thenHoldForDuration: 0.5)
+        }
 
         first.swipeRight()
         tapButton("Favorite")
         let starred = app.buttons.matching(NSPredicate(
-            format: "identifier == 'place-row' AND label BEGINSWITH %@ AND label CONTAINS 'Favorites'", name))
+            format: "identifier == 'place-row' AND label CONTAINS %@ AND label CONTAINS 'Favorites'", name))
         XCTAssertTrue(starred.firstMatch.waitForExistence(timeout: 5), app.debugDescription)
 
         starred.firstMatch.swipeLeft()
@@ -55,9 +62,15 @@ import XCTest
         waitForExpectations(timeout: 5)
     }
 
-    private func openFirstPlace(scrubbed: Bool = false) {
+    private func firstVisiblePlace() -> XCUIElement {
         let row = app.buttons["place-row"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        scrollIntoView(row)
+        XCTAssertTrue(row.isHittable, app.debugDescription)
+        return row
+    }
+
+    private func openFirstPlace(scrubbed: Bool = false) {
+        let row = firstVisiblePlace()
         let toolbarButton = scrubbed ? "return-to-now" : "back-to-list"
         tap(row, until: app.buttons[toolbarButton].firstMatch)
         XCTAssertTrue(app.buttons["reading-card"].waitForExistence(timeout: 10), app.debugDescription)
@@ -278,7 +291,7 @@ import XCTest
     private func search(_ query: String) {
         let field = app.textFields["place-search-field"]
         let addPlace = app.buttons["add-place-row"]
-        XCTAssertTrue(app.buttons["place-row"].firstMatch.waitForExistence(timeout: 15))
+        _ = firstVisiblePlace()
         // Add Place is the last row, below every card, and the list only
         // builds a row once it scrolls into view.
         for _ in 0..<10 where !(addPlace.exists && addPlace.isHittable) { app.swipeUp() }

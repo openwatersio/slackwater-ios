@@ -37,14 +37,6 @@ import XCTest
         open(app, rows.firstMatch)
         save("02-tide.png")
 
-        // The crown parks the strip hours off now; the title turns into the
-        // scrubbed time and the X appears.
-        XCUIDevice.shared.rotateDigitalCrown(delta: 0.4)
-        XCTAssertTrue(app.buttons["return-to-now"].firstMatch.waitForExistence(timeout: 5),
-                      app.debugDescription)
-        settle(app)
-        save("03-crown.png")
-        app.buttons["return-to-now"].firstMatch.tap()
         let list = app.buttons["back-to-list"].firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: 5))
         list.tap()
@@ -52,6 +44,15 @@ import XCTest
         // The second row is the current beside it, Point George.
         open(app, rows.element(boundBy: 1))
         save("04-current.png")
+
+        app.terminate()
+        app.launchArguments += ["-watchInitialScrubHours", "2"]
+        app.launch()
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 20), app.debugDescription)
+        open(app, rows.firstMatch)
+        XCTAssertTrue(app.buttons["return-to-now"].firstMatch.waitForExistence(timeout: 5),
+                      app.debugDescription)
+        save("03-crown.png")
     }
 
     /// Taps until the detail is up — a list tap right after launch is
