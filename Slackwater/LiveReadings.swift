@@ -1,7 +1,7 @@
-// Slackwater — GPL v3. Live gauge readings from Stillwell, Open Waters' water levels service, for Premium tide details, list cards, and Home Screen widgets.
-// The rules follow slackwater.xyz (src/lib/stillwell.ts, live-plan.ts, use-live-readings.ts) so both say the same.
+// Slackwater — GPL v3. Live gauge readings for Premium tide details, list cards, and Home Screen widgets.
 import Foundation
 import Observation
+import SlackwaterIWLS
 import SwiftUI
 
 // MARK: - Who asks
@@ -178,45 +178,79 @@ struct StillwellSource: LiveSource {
 extension URLSession {
     /// No cookies, no stored responses: beyond what every request carries (the address it comes from, the app's
     /// user agent and language), it names only the gauge and the hours.
-    static let tideObservations: URLSession = {
+    static let tideObservations = observationSession(timeout: LiveReadingsStore.timeout)
+    static let widgetTideObservations = observationSession(timeout: 4)
+
+    private static func observationSession(timeout: TimeInterval) -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
         // The request's own timeout only limits a silence; this limits the whole answer.
-        configuration.timeoutIntervalForResource = LiveReadingsStore.timeout
+        configuration.timeoutIntervalForResource = timeout
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never
         configuration.urlCache = nil
         configuration.waitsForConnectivity = false
         return URLSession(configuration: configuration)
-    }()
+    }
 }
 
 struct ChsObservationSource: LiveSource {
-    let stationID: String
-
-    func ask(_ ask: LiveAsk) async -> LiveAnswer {
-        var url = URLComponents()
-        url.scheme = "https"
-        url.host = "api-iwls.dfo-mpo.gc.ca"
-        url.path = "/api/v1/stations/\(stationID)/data"
-        url.queryItems = [
-            URLQueryItem(name: "time-series-code", value: "wlo"),
-            URLQueryItem(name: "from", value: ask.from.formatted(.iso8601)),
-            URLQueryItem(name: "to", value: ask.to.formatted(.iso8601)),
-        ]
-        guard let endpoint = url.url else { return .failed }
-        var request = URLRequest(url: endpoint)
-        request.timeoutInterval = LiveReadingsStore.timeout
-        guard let (body, response) = try? await URLSession.tideObservations.data(for: request),
-              let status = (response as? HTTPURLResponse)?.statusCode else { return .failed }
-        if status == 404 { return .none }
-        guard (200..<300).contains(status) else { return .failed }
-        return Self.parse(body, ask: ask)
+    private struct Station: Decodable {
+        struct Series: Decodable {
+            let code: String
+            let id: String
+        }
+        let id: String
+        let code: String
+        let timeSeries: [Series]
     }
 
-    static func parse(_ body: Data, ask: LiveAsk) -> LiveAnswer {
-        guard let rows = (try? JSONSerialization.jsonObject(with: body)) as? [[String: Any]] else { return .failed }
+    private static let pacer = IwlsPacer(interval: 0.5)
+    let gauge: ChsObservationGauge
+    var session: URLSession = .widgetTideObservations
+
+    func ask(_ ask: LiveAsk) async -> LiveAnswer {
+        var lookup = URLComponents(string: IwlsClient.base + "/stations")!
+        lookup.queryItems = [URLQueryItem(name: "code", value: gauge.stationCode)]
+        guard let lookupURL = lookup.url else { return .failed }
+        do {
+            let (catalog, status) = try await get(lookupURL)
+            if status == 404 { return .none }
+            guard status == 200 else { return .failed }
+            let stations = try JSONDecoder().decode([Station].self, from: catalog)
+                .filter { $0.code == gauge.stationCode && $0.timeSeries.contains { $0.code == "wlo" } }
+            // Older fits could use a nearby predictor. Its datum may differ from this gauge's.
+            guard stations.count == 1, let station = stations.first, station.id == gauge.fittedStationID,
+                  let series = station.timeSeries.first(where: { $0.code == "wlo" }) else { return .none }
+
+            var url = URLComponents(string: IwlsClient.base + "/stations")!
+            url.path += "/\(station.id)/data"
+            url.queryItems = [
+                URLQueryItem(name: "time-series-code", value: series.code),
+                URLQueryItem(name: "from", value: ask.from.formatted(.iso8601)),
+                URLQueryItem(name: "to", value: ask.to.formatted(.iso8601)),
+            ]
+            guard let endpoint = url.url else { return .failed }
+            let (body, dataStatus) = try await get(endpoint)
+            if dataStatus == 404 { return .none }
+            guard dataStatus == 200 else { return .failed }
+            return Self.parse(body, seriesID: series.id, ask: ask)
+        } catch {
+            return .failed
+        }
+    }
+
+    private func get(_ url: URL) async throws -> (Data, Int) {
+        try await Self.pacer.wait()
+        let (body, response) = try await session.data(from: url)
+        return (body, (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+
+    private static func parse(_ body: Data, seriesID: String, ask: LiveAsk) -> LiveAnswer {
+        guard let rows = (try? JSONSerialization.jsonObject(with: body)) as? [Any] else { return .failed }
         let readings: [LiveReading] = rows.compactMap { row in
-            guard let flag = row["qcFlagCode"] as? String, flag == "1" || flag == "2",
+            // IWLS quality flags 1 and 2 are good and unevaluated. Flag 3 is suspect.
+            guard let row = row as? [String: Any], row["timeSeriesId"] as? String == seriesID,
+                  let flag = row["qcFlagCode"] as? String, flag == "1" || flag == "2",
                   let value = row["value"] as? Double, value.isFinite,
                   let stamp = row["eventDate"] as? String, let time = readingTime(stamp),
                   (ask.from...ask.to).contains(time) else { return nil }
@@ -229,7 +263,7 @@ struct ChsObservationSource: LiveSource {
 struct WidgetLiveTide {
     enum Gauge: Equatable, LiveSource {
         case stillwell(StillwellGauge)
-        case chs(stationID: String)
+        case chs(ChsObservationGauge)
 
         var isCHS: Bool {
             if case .chs = self { return true }
@@ -238,8 +272,8 @@ struct WidgetLiveTide {
 
         func ask(_ ask: LiveAsk) async -> LiveAnswer {
             switch self {
-            case .stillwell(let gauge): await StillwellSource(gauge: gauge).ask(ask)
-            case .chs(let id): await ChsObservationSource(stationID: id).ask(ask)
+            case .stillwell(let gauge): await StillwellSource(gauge: gauge, session: .widgetTideObservations).ask(ask)
+            case .chs(let gauge): await ChsObservationSource(gauge: gauge).ask(ask)
             }
         }
     }
@@ -251,8 +285,8 @@ struct WidgetLiveTide {
 
     static func gauge(for record: WidgetRecord?, premium: Bool) -> Gauge? {
         guard premium, case .tide(let tide, _)? = record else { return nil }
-        if tide.isChs, let id = tide.chsObservationStationID, !id.isEmpty {
-            return .chs(stationID: id)
+        if tide.isChs, let gauge = tide.chsObservationGauge, !gauge.fittedStationID.isEmpty {
+            return .chs(gauge)
         }
         return liveGauge(for: tide, premium: premium, preview: false).map(Gauge.stillwell)
     }
@@ -282,8 +316,6 @@ extension WidgetCard {
         guard let live, now < live.expiresAt, case .tide(_, let station) = record,
               var graph = card.graph else { return card }
         if live.showsMeasuredLevels, let latest = live.readings.last {
-            graph.liveRun = [.init(time: latest.time, value: latest.level)]
-            card.graph = graph
             card.liveHeight = latest.level
             card.liveAttribution = live.attribution
             card.liveObservationTime = latest.time

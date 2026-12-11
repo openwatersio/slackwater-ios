@@ -1023,6 +1023,10 @@
           "product-name": "SlackwaterKit",
           "build-phase": { "build-phase": "frameworks" },
         }, {
+          "package": "slackwater",
+          "product-name": "SlackwaterIWLS",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
           "package": "slackwater-database",
           "product-name": "SlackwaterDatabase",
           "build-phase": { "build-phase": "frameworks" },

@@ -215,7 +215,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         let record = info.record(with: model)
         let widget = WidgetRecord.tide(record, station: record.harmonicStation)
         let gauge = try XCTUnwrap(WidgetLiveTide.gauge(for: widget, premium: true))
-        XCTAssertEqual(gauge, .chs(stationID: model.iwlsID))
+        XCTAssertEqual(gauge, .chs(ChsObservationGauge(stationCode: "07120", fittedStationID: model.iwlsID)))
         XCTAssertNil(WidgetLiveTide.gauge(for: widget, premium: false))
         var noGauge = info
         noGauge.live = ChsLiveAvailability(available: false, checked_at: "2026-12-06T16:22:07Z")
@@ -226,22 +226,46 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         XCTAssertNil(WidgetLiveTide.gauge(for: .tide(predictionsOnly, station: record.harmonicStation), premium: true))
 
         let now = iso("2026-12-11T05:20:00Z")
-        let ask = LiveAsk(from: now - 7200, to: now)
-        let data = Data("""
-        [{"eventDate":"2026-12-11T05:17:00Z","qcFlagCode":"1","value":0.641},
-         {"eventDate":"2026-12-11T05:18:00Z","qcFlagCode":"1","value":0.637},
-         {"eventDate":"2026-12-11T05:19:00Z","qcFlagCode":"3","value":9.0}]
-        """.utf8)
-        let answer = ChsObservationSource.parse(data, ask: ask)
-        let source = ScriptedSource([answer])
-        let loaded = await WidgetLiveTide.fetch(gauge, at: now, source: source)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [CannedProtocol.self]
+        let session = URLSession(configuration: config)
+        CannedProtocol.seen = []
+        CannedProtocol.answer = { url in
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            if url.path == "/api/v1/stations", items.contains(URLQueryItem(name: "code", value: "07120")) {
+                return (200, Data("""
+                [{"id":"5cebf1df3d0f4a073c4bbd1e","code":"07120","timeSeries":[{"code":"wlo","id":"victoria-wlo"}]}]
+                """.utf8))
+            }
+            if url.path == "/api/v1/stations/5cebf1df3d0f4a073c4bbd1e/data",
+               items.contains(URLQueryItem(name: "time-series-code", value: "wlo")) {
+                return (200, Data("""
+                [{"eventDate":"2026-12-11T05:17:00Z","qcFlagCode":"1","value":0.641,"timeSeriesId":"victoria-wlo"},
+                 {"eventDate":"2026-12-11T05:18:00Z","qcFlagCode":"2","value":0.637,"timeSeriesId":"victoria-wlo"},
+                 {"eventDate":"2026-12-11T05:19:00Z","qcFlagCode":"3","value":9.0,"timeSeriesId":"victoria-wlo"},
+                 {"eventDate":"2026-12-11T05:20:00Z","qcFlagCode":"1","value":8.0,"timeSeriesId":"other-wlo"}]
+                """.utf8))
+            }
+            return (404, Data())
+        }
+        defer { CannedProtocol.answer = nil }
+        guard case .chs(let chs) = gauge else { return XCTFail("Expected a CHS gauge") }
+        let loaded = await WidgetLiveTide.fetch(gauge, at: now, source: ChsObservationSource(gauge: chs, session: session))
         let live = try XCTUnwrap(loaded)
         let card = WidgetCard.build(widget, now: now, live: live)
         XCTAssertEqual(card.liveHeight, 0.637)
         XCTAssertEqual(card.liveObservationTime, iso("2026-12-11T05:18:00Z"))
-        XCTAssertEqual(card.graph?.liveRun.last?.time, card.liveObservationTime)
+        XCTAssertTrue(card.graph?.liveRun.isEmpty == true)
         XCTAssertEqual(card.liveAttribution, ["Canadian Hydrographic Service"])
         XCTAssertNil(WidgetCard.build(widget, now: live.expiresAt, live: live).liveHeight)
+
+        CannedProtocol.seen = []
+        let olderFit = ChsObservationGauge(stationCode: chs.stationCode, fittedStationID: "nearby-prediction-station")
+        let legacy = await WidgetLiveTide.fetch(
+            .chs(olderFit), at: now, source: ChsObservationSource(gauge: olderFit, session: session)
+        )
+        XCTAssertNil(legacy)
+        XCTAssertEqual(CannedProtocol.seen.map(\.path), ["/api/v1/stations"])
     }
 
     func testPremiumHomeWidgetUsesStillwellLevelsUntilTheyExpire() async throws {
@@ -415,13 +439,15 @@ private final class CannedProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var status = 200
     nonisolated(unsafe) static var body = Data()
     nonisolated(unsafe) static var seen: [URL] = []
+    nonisolated(unsafe) static var answer: ((URL) -> (Int, Data))?
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         Self.seen.append(request.url!)
-        let response = HTTPURLResponse(url: request.url!, statusCode: Self.status, httpVersion: nil, headerFields: nil)!
+        let (status, body) = Self.answer?(request.url!) ?? (Self.status, Self.body)
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Self.body)
+        client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}

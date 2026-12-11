@@ -22,7 +22,7 @@ struct StationProvider: AppIntentTimelineProvider {
     /// event labels and readings alongside a full card-span graph.
     private func entryBuilder(_ intent: StationConfigIntent, for family: WidgetFamily,
                               at now: Date, fetchLive: Bool = false) async
-        -> (entry: (Date) -> SlackwaterEntry, liveExpiry: Date?, refreshesLive: Bool) {
+        -> (entry: (Date) -> SlackwaterEntry, liveExpiry: Date?, liveReload: TimeInterval?) {
         let purchased = AppGroup.defaults.bool(forKey: AppGroup.premiumKey)
         let freeDay = storedFreeDay(AppGroup.defaults)
         let accessory = Self.accessoryFamilies.contains(family)
@@ -59,7 +59,7 @@ struct StationProvider: AppIntentTimelineProvider {
             return SlackwaterEntry(date: date, snapshot: snapshot, card: card,
                                    premium: premium, stationID: id, accessoryGraph: graph, sky: sky)
         }
-        return (entry, live?.expiresAt, gauge != nil)
+        return (entry, live?.expiresAt, gauge.map { _ in live == nil ? Self.quietGaugeReload : Self.liveReload })
     }
     func placeholder(in context: Context) -> SlackwaterEntry {
         SlackwaterEntry(date: .now, snapshot: nil, card: nil,
@@ -93,8 +93,8 @@ struct StationProvider: AppIntentTimelineProvider {
             dates.sort()
         }
         let policy: TimelineReloadPolicy
-        if built.refreshesLive {
-            policy = .after(now.addingTimeInterval(Self.liveReload))
+        if let interval = built.liveReload {
+            policy = .after(now.addingTimeInterval(interval))
         } else {
             policy = follows ? .after(now.addingTimeInterval(Self.followReload)) : .atEnd
         }
@@ -106,6 +106,7 @@ struct StationProvider: AppIntentTimelineProvider {
     /// widget was recently on screen get a fix.
     static let followReload: TimeInterval = 3_600
     static let liveReload: TimeInterval = 1_800
+    static let quietGaugeReload: TimeInterval = 3_600
 }
 
 @main
