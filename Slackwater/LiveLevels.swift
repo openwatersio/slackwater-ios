@@ -13,7 +13,7 @@ struct LiveReading: Equatable, Hashable, Sendable {
 let liveSmooth: TimeInterval = 45 * 60
 /// How long a stretch can speak for the water past its newest reading.
 let liveFresh: TimeInterval = 20 * 60
-/// Bridge brief gaps bounded by gauge readings to avoid a momentary jump to the prediction.
+/// Avoid a brief jump to the prediction during a bounded upstream gap like https://github.com/openwatersio/stillwell/issues/862.
 private let liveBridge: TimeInterval = 30 * 60
 /// Readings closer than this are thinned to one; the smoothing window makes a denser feed no smoother.
 private let liveThin: TimeInterval = 60

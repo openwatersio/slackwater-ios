@@ -75,14 +75,15 @@ final class LiveLevelsTests: XCTestCase {
         XCTAssertEqual(early.stretches.last?.newest, at(200))
     }
 
-    func testAHoleSplitsTheStretchAndIsNotSmoothedAcross() throws {
+    func testAThirtyOneMinuteHoleSplitsTheStretchAndIsNotSmoothedAcross() throws {
         let first = readings(from: 60, to: 180) { _ in 0.2 }
-        let second = readings(from: 220, to: 360) { _ in 0.6 }
+        let second = readings(from: 211, to: 360) { _ in 0.6 }
         let live = try XCTUnwrap(LiveLevels(readings: first + second, predicted: predicted, now: at(400)))
         XCTAssertEqual(live.stretches.count, 2)
+        XCTAssertEqual(live.stretches[0].to, at(200))
         XCTAssertNil(live.gap(at: at(205)))
         XCTAssertEqual(try XCTUnwrap(live.gap(at: at(180))), 0.2, accuracy: 0.01)
-        XCTAssertEqual(try XCTUnwrap(live.gap(at: at(220))), 0.6, accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(live.gap(at: at(211))), 0.6, accuracy: 0.01)
     }
 
     func testThirtyMinuteHoleKeepsTheDrawnLineContinuous() throws {
@@ -93,8 +94,14 @@ final class LiveLevelsTests: XCTestCase {
 
         XCTAssertEqual(drawing.runs.count, 1)
         XCTAssertEqual(try XCTUnwrap(levels.gap(at: at(135))), 0.4, accuracy: 1e-9)
-        XCTAssertEqual(try XCTUnwrap(drawing.level(at: at(142))),
-                       try XCTUnwrap(levels.level(at: at(142), predicted: predicted)), accuracy: 1e-9)
+        let left = try XCTUnwrap(levels.level(at: at(135), predicted: predicted))
+        let right = try XCTUnwrap(levels.level(at: at(142), predicted: predicted))
+        XCTAssertEqual(try XCTUnwrap(drawing.level(at: at(138.5))), (left + right) / 2, accuracy: 1e-9)
+
+        let leftGap = try XCTUnwrap(levels.gap(at: at(135)))
+        let rightGap = try XCTUnwrap(levels.gap(at: at(142)))
+        let exact = try XCTUnwrap(predicted(at(138.5))) + (leftGap + rightGap) / 2
+        XCTAssertEqual(try XCTUnwrap(levels.level(at: at(138.5), predicted: predicted)), exact, accuracy: 1e-9)
     }
 
     func testFifteenMinuteReadingsAreOneStretch() throws {
