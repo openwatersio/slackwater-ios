@@ -617,11 +617,11 @@ The arrow-to-bar means “arrives and stops.” A plain up arrow must not label 
 
 #### 13.1.1 Live readings
 
-A Premium reader's tide detail draws the station's gauge readings over its prediction where the station database links the station to a Stillwell gauge on its own chart datum (`stillwellGauge`). The rules are slackwater.xyz's, from `@slackwater/react`'s `liveLevels` and its tide graph, so both draw the same water from the same readings. The live curve is available on eligible tide details. My Location and Favorites can show a live height while their curves show the prediction ([list](list.md) §6.5).
+A Premium reader's tide detail draws the station's gauge readings over its prediction where the station database links the station to a Stillwell gauge on its own chart datum (`stillwellGauge`). The app shares slackwater.xyz’s smoothing model, from `@slackwater/react`’s `liveLevels` and its tide graph. The live curve is available on eligible tide details. My Location and Favorites can show a live height while their curves show the prediction ([list](list.md) §6.5).
 
 Requests (`Slackwater/LiveReadings.swift`): the detail asks for the gauge's own readings in metres at raw step, the last 12 hours first and then back to 96 hours, and after that the newest hour every 10 minutes, looking back an hour for readings that reached the source late. One request at a time, 2 seconds apart, each allowed 20 seconds. A failure is asked again after a minute, three times, then at the refresh pace. A 404, a 451, a gauge reported offline, or an answer for another station, another datum or a frame other than the gauge's own ends the visit's requests and draws nothing. Only rows flagged good or preliminary are kept, and readings that arrive without credit lines are not drawn. Requests run only while the detail is on screen with the app active, and name only the gauge and the hours; a request cut short by leaving changes nothing the detail holds. UI tests are offline (`networkKillSwitch`); in a Debug build `-liveFixture` draws readings a little above the prediction with no network.
 
-Levels (`Slackwater/LiveLevels.swift`): each reading becomes its gap from the engine-exact prediction. A hole longer than 20 minutes between readings splits a stretch, and each stretch's gap is smoothed with a 45-minute triangular window. A stretch speaks for 20 minutes past its newest reading, except the newest stretch of all, which speaks for 45 minutes since Stillwell's readings arrive late, and never past now. A stretch needs two readings.
+Levels (`Slackwater/LiveLevels.swift`): each reading becomes its gap from the engine-exact prediction. A hole wider than the [iOS bridge limit](../Slackwater/LiveLevels.swift#L16-L17) splits a stretch. Within a stretch, the app smooths the difference from the prediction with a [triangular window](../Slackwater/LiveLevels.swift#L12-L13) and interpolates it between readings. Across a short hole, the line and scrubbed value show an estimate. A stretch speaks for 20 minutes past its newest reading, except the newest stretch of all, which speaks for 45 minutes since Stillwell's readings arrive late, and never past now. A stretch needs two readings.
 
 Drawing: while the selection is on a live stretch the live line leads. The prediction's curve gives way inside each stretch, easing out over the stretch's oldest 30% as the live line eases in, and stays as a 1.25-unit foam dashed trace at 30% (`[2, 5]`). The live line is paper, 2.5 units, over a paper fill from 22% at the plot's top to 2% at its floor. Where the newest stretch reaches now, a dotted paper drop at 70% (`[1, 4]`) joins it to the prediction at now; where the gauge has gone quiet, a 4-unit ring, canvas filled with a 2-unit graph-blue stroke, ends it. Away from every stretch the prediction comes forward and the live line draws behind it, 1.5 units at 55% with no fill. The now dot sits on the live level while there is one, in graph blue. The ring and that now dot are graph blue, as the legend names live readings, wherever the selection is. The fit (§16) includes the live levels in view.
 
@@ -791,7 +791,7 @@ An adopted scale glides over 300 ms with smoothstep easing, carrying the drawn c
 
 ## 17. Conformance scenarios
 
-These scenarios define the minimum behavior shared by all platforms. Scenario 41 applies only where a posture change rebuilds the page.
+These scenarios define the minimum behavior shared by all platforms. Scenario 41 applies only where a posture change rebuilds the page. Scenario 43 covers the iOS exception in §18.
 
 ### Opening and manipulation
 
@@ -853,6 +853,8 @@ These scenarios define the minimum behavior shared by all platforms. Scenario 41
 41. **Fold:** Unfolding after scrubbing lands on the folded instant, including one weeks from now; folding while home lands on refreshed now. Both directions keep the chosen schedule week. A schedule in the upper half of the viewport returns to view after its data loads; a glimpse at the bottom leaves the chart in view. Scrolling while data loads cancels the pending schedule restoration.
 42. **Reach row:** A harmonic or fitted current whose model peak for its year stays under the make-way anchor draws the maximum-time row; one whose peak reaches it, and every online or derived gate, omits the row. Picking another week or scrolling across springs changes neither.
 
+43. **Live gauge gap on iOS:** With four missing six-minute readings and usable readings 30 minutes apart, the chart shows one continuous live line and the scrubber reads the same interpolated estimate. With readings 31 minutes apart, the chart shows separate stretches and the scrubber falls back to the prediction after the earlier stretch expires.
+
 ## 18. Known iOS deviations from the intended contract
 
 This section lists implementation gaps, not behavior to copy to another platform.
@@ -862,6 +864,8 @@ The iOS reference draws the maximum-time row at every current with maxima, rathe
 The iOS reference has no hodograph view (current-charts §10). Its printed current table, Station details and spoken card reading still say set where the documents say direction (current-charts §16).
 
 The watch place page does not relabel Today, Tomorrow and Yesterday when its `now` is refreshed (§4.1): `returnToNow` jumps the store without calling `setNow`, so the labels stay with the day the page opened while the now dot moves.
+
+The iOS tide detail bridges short gaps between live readings to avoid briefly switching to the prediction when the gauge resumes. This is an iOS display exception for [short upstream outages](https://github.com/openwatersio/stillwell/issues/862). The shared web implementation keeps its [20-minute split threshold](https://github.com/openwatersio/slackwater/blob/07ac39953d44d04995da15492b79d407b7422507/packages/react/src/utils/live.ts#L88-L94).
 
 A gap found later is listed here. Fixing one should update this section and add or amend a conformance scenario. Do not weaken the cross-platform contract to preserve an iOS gap.
 
