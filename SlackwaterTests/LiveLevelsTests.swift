@@ -1,4 +1,4 @@
-// Slackwater — GPL v3. Gauge readings as the prediction plus a smoothed gap, ported from @slackwater/react's `liveLevels`.
+// Slackwater — GPL v3. Gauge readings as the prediction plus a smoothed gap.
 import XCTest
 @testable import Slackwater
 
@@ -83,6 +83,18 @@ final class LiveLevelsTests: XCTestCase {
         XCTAssertNil(live.gap(at: at(205)))
         XCTAssertEqual(try XCTUnwrap(live.gap(at: at(180))), 0.2, accuracy: 0.01)
         XCTAssertEqual(try XCTUnwrap(live.gap(at: at(220))), 0.6, accuracy: 0.01)
+    }
+
+    func testThirtyMinuteHoleKeepsTheDrawnLineContinuous() throws {
+        let before = readings(from: 60, to: 120, step: 6) { _ in 0.2 }
+        let after = readings(from: 150, to: 210, step: 6) { _ in 0.6 }
+        let levels = try XCTUnwrap(LiveLevels(readings: before + after, predicted: predicted, now: at(240)))
+        let drawing = LiveDrawing(levels: levels, predicted: predicted, samples: [at(135), at(142)], revision: 1)
+
+        XCTAssertEqual(drawing.runs.count, 1)
+        XCTAssertEqual(try XCTUnwrap(levels.gap(at: at(135))), 0.4, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(drawing.level(at: at(142))),
+                       try XCTUnwrap(levels.level(at: at(142), predicted: predicted)), accuracy: 1e-9)
     }
 
     func testFifteenMinuteReadingsAreOneStretch() throws {

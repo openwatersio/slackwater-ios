@@ -1,6 +1,6 @@
 // Slackwater — GPL v3. Gauge readings as the prediction plus a smoothed gap, read at any moment they cover.
 // A port of `liveLevels` in @slackwater/react (packages/react/src/utils/live.ts), so the app and
-// slackwater.xyz draw the same water from the same readings.
+// slackwater.xyz share the same smoothing model. iOS bridges short holes between readings.
 import Foundation
 
 /// One gauge reading, in metres above the station's chart datum.
@@ -11,8 +11,10 @@ struct LiveReading: Equatable, Hashable, Sendable {
 
 /// Half-width of the triangular window the gap is smoothed over. A display choice, not fitted to gauge records.
 let liveSmooth: TimeInterval = 45 * 60
-/// How long past a reading a gauge still speaks for the water: past its newest, and across a hole between two.
+/// How long a stretch can speak for the water past its newest reading.
 let liveFresh: TimeInterval = 20 * 60
+/// Bridge brief gaps bounded by gauge readings to avoid a momentary jump to the prediction.
+private let liveBridge: TimeInterval = 30 * 60
 /// Readings closer than this are thinned to one; the smoothing window makes a denser feed no smoother.
 private let liveThin: TimeInterval = 60
 
@@ -46,7 +48,7 @@ struct LiveLevels: Sendable {
         // Holes are judged between the readings as they came, before thinning could widen one.
         var whole: [[Gap]] = []
         for (i, p) in sorted.enumerated() {
-            if i == 0 || p.t - sorted[i - 1].t > liveFresh { whole.append([]) }
+            if i == 0 || p.t - sorted[i - 1].t > liveBridge { whole.append([]) }
             whole[whole.count - 1].append(p)
         }
         let minute = { (p: Gap) in (p.t / liveThin).rounded(.down) }
