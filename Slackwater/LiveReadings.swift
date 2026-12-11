@@ -235,9 +235,9 @@ struct LiveLegend: View {
     var body: some View {
         HStack(spacing: 16) {
             item(String(localized: "Live readings", comment: "Legend under a tide station's chart: the line drawn from gauge measurements."),
-                 color: SN.graphLine)
-            item(String(localized: "Predictions", comment: "Legend under a tide station's chart: the predicted tide line."),
                  color: SN.paper)
+            item(String(localized: "Predictions", comment: "Legend under a tide station's chart: the predicted tide line."),
+                 color: SN.graphLine)
         }
         .font(.caption)
         .foregroundStyle(SN.foam.opacity(0.7))

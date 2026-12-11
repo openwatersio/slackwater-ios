@@ -1030,10 +1030,9 @@ struct TimelineCanvas: View {
                                       width: data.totalWidth, height: geo.height, lineWidth: lineWidth)
     }
 
-    /// The now dot, riding the curve: paper, or blue on a live level as the legend names it. Only when now is on the strip.
-    private func drawNowDot(_ ctx: GraphicsContext, at p: CGPoint, live: Bool) {
+    private func drawNowDot(_ ctx: GraphicsContext, at p: CGPoint, color: Color = SN.paper) {
         guard data.contains(now) else { return }
-        CurveDrawing.nowDot(ctx, at: p, color: live ? SN.graphLine : SN.paper)
+        CurveDrawing.nowDot(ctx, at: p, color: color)
     }
 
     /// The axis times on the bottom row, faded when passed.
@@ -1199,7 +1198,8 @@ struct TimelineCanvas: View {
         if let newest = live?.runs.last, newest.to >= t0, newest.from <= t1 { drawLiveEnd(ctx, newest) }
         if now >= t0, now <= t1 {
             let liveNow = live?.level(at: now)
-            drawNowDot(ctx, at: CGPoint(x: data.x(now), y: geo.tideY(liveNow ?? data.heightAt(now))), live: liveNow != nil)
+            drawNowDot(ctx, at: CGPoint(x: data.x(now), y: geo.tideY(liveNow ?? data.heightAt(now))),
+                       color: liveNow == nil ? SN.graphLine : SN.paper)
         }
     }
 
@@ -1263,7 +1263,7 @@ struct TimelineCanvas: View {
         }
         var ghost = ctx
         ghost.clip(to: Path(liveBand(run)))
-        ghost.stroke(path, with: liveEase(run, SN.foam.opacity(CurveStyle.liveGhostOpacity)),
+        ghost.stroke(path, with: liveEase(run, SN.graphLine.opacity(CurveStyle.liveGhostOpacity)),
                      style: StrokeStyle(lineWidth: CurveStyle.liveGhostWidth, lineCap: .round,
                                         dash: CurveStyle.liveGhostDash))
     }
@@ -1282,8 +1282,7 @@ struct TimelineCanvas: View {
             let r = CurveStyle.liveEndRadius
             let ring = Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
             ctx.fill(ring, with: .color(SN.canvas))
-            // Blue, as the legend names live readings, whether or not the selection is on the live line.
-            ctx.stroke(ring, with: .color(SN.graphLine), lineWidth: 2)
+            ctx.stroke(ring, with: .color(SN.paper), lineWidth: 2)
         }
     }
 
@@ -1486,7 +1485,7 @@ struct TimelineCanvas: View {
         }
 
         if now >= t0, now <= t1, groups.contains(where: { $0.first!.time <= now && now <= $0.last!.time }) {
-            drawNowDot(ctx, at: CGPoint(x: data.x(now), y: geo.curY(data.velocityAt(now))), live: false)
+            drawNowDot(ctx, at: CGPoint(x: data.x(now), y: geo.curY(data.velocityAt(now))))
         }
     }
 }

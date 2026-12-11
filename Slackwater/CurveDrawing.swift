@@ -63,7 +63,7 @@ enum CurveDrawing {
                  with: .color(color))
     }
 
-    /// The now dot, riding the curve: paper, or blue where it sits on a live level.
+    /// The now dot punches a halo through the curve so it stays legible.
     static func nowDot(_ ctx: GraphicsContext, at p: CGPoint, color: Color = SN.paper) {
         let r = CurveStyle.nowDotDiameter / 2
         punchHalo(ctx, at: p, dotRadius: r)

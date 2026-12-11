@@ -358,7 +358,7 @@ Falling 5.2 ft/hr
 
 The rate text takes the rate-ramp colour lifted toward white: at least a quarter of the way, then in 5% steps until it reaches 4.5:1 contrast against the sky's horizon colour composited over the canvas at the sky's opacity (§14), the brightest ground the lead can sit on. The ramp's red end is unreadable against a sunrise. Where no step reaches 4.5:1, the ink is white. VoiceOver reads the unit in words: the lead as `Rising, 2.3 feet per hour, 4.2 feet`, and the strip's value as `Rising 4.2 feet, 2.3 feet per hour`.
 
-While the selection is on a live stretch (§13.1.1), the value is the live level there instead: the engine-exact prediction plus the smoothed gap between the gauge and the prediction. The state word, glyph and rate still come from the prediction, and nothing printed says the value is live; the blue riding dot (§11) and the legend under the strip say it. VoiceOver adds `, live reading` to the strip's value, so `Rising 4.2 feet, live reading`.
+While the selection is on a live stretch (§13.1.1), the value is the live level there instead: the engine-exact prediction plus the smoothed gap between the gauge and the prediction. The state word, glyph and rate still come from the prediction, and nothing printed says the value is live; the paper riding dot (§11) and the legend under the strip say it. VoiceOver adds `, live reading` to the strip's value, so `Rising 4.2 feet, live reading`.
 
 Glyph colour:
 
@@ -489,14 +489,14 @@ x = viewportWidth / 2
 y = graphY(valueAt(selectedTime))
 ```
 
-Use a white 13-unit dot with a four-unit, 90%-white glow for tide, or graph blue with a glow of the same blue while the selection is on a live stretch, where it sits on the live level (§13.1.1), and a white 10-unit dot with a three-unit glow of the same colour for current and derived current. The larger tide dot keeps its presence against the rate-coloured tide line. The watch marks the selection with a 14-unit ring instead: a 3-unit white stroke over a canvas-colour fill, with no glow, for tide and current alike, and it draws no reading line.
+For tide, use a 13-unit dot with a four-unit glow in the same colour. Use graph blue on the prediction and paper on a live stretch (§13.1.1). For current and derived current, use a white 10-unit dot with a three-unit white glow. The larger tide dot keeps its presence against the rate-coloured tide line. The watch marks the selection with a 14-unit ring instead: a 3-unit white stroke over a canvas-colour fill, with no glow, for tide and current alike, and it draws no reading line.
 
 At rest, a one-unit white line at 18% opacity runs from `topPad`, 6 units below the pill capsules, to the plot floor. Show it only when commentary exists; the riding dot alone carries the selection when there is no commentary. It fades with the pills. After a press, or VoiceOver's "Set an alert" action, parks a moment (§6.5.1), the line also runs from the plot floor to the bottom of the strip, with or without commentary, until the selection moves to a different minute. A host with nothing to alert on has neither the press nor the action, so it never draws the extension. The line must not intercept input.
 
 Do not confuse the riding dot with the graph's absolute-now dot:
 
 - the riding dot is fixed to the viewport and marks `selectedTime`;
-- the absolute-now dot is drawn into the moving graph and marks `now`: a 7-unit paper dot with a halo gap, graph blue while it sits on a live level (§13.1.1), drawn only when now lies inside the loaded window; and
+- the absolute-now dot is drawn into the moving graph and marks `now`: a 7-unit dot with a halo gap, drawn only when now lies inside the loaded window; and
 - the two coincide when the scrubber is home.
 
 ## 12. Shared graph rules
@@ -519,7 +519,7 @@ Split every curve stroke and overlaid run at the absolute-now x-coordinate:
 
 If now is before the window, all content is future. If now is after it, all content is past.
 
-Draw a seven-unit paper (`#FCFCFC`) absolute-now dot on the curve only when now lies inside the loaded window, graph blue while it sits on a live level (§13.1.1). Punch a 2.5-unit clear halo beyond its edge so it remains legible over fills and day/night shading. Turn-dot, derived-gate slack-dot, and now-dot halos erase everything already drawn on the strip beneath them (fills, shading, and curve), so the sky behind the strip shows through the ring and the curve is broken around each dot.
+Draw a seven-unit absolute-now dot on the curve only when now lies inside the loaded window. For tide, use graph blue on the prediction and paper (`#FCFCFC`) on a live level (§13.1.1). Use paper for currents. Punch a 2.5-unit clear halo beyond its edge so it remains legible over fills and day/night shading. Turn-dot, derived-gate slack-dot, and now-dot halos erase everything already drawn on the strip beneath them (fills, shading, and curve), so the sky behind the strip shows through the ring and the curve is broken around each dot.
 
 ### 12.3 Reference marks and labels
 
@@ -623,9 +623,9 @@ Requests (`Slackwater/LiveReadings.swift`): the detail asks for the gauge's own 
 
 Levels (`Slackwater/LiveLevels.swift`): each reading becomes its gap from the engine-exact prediction. A hole wider than the [iOS bridge limit](../Slackwater/LiveLevels.swift#L16-L17) splits a stretch. Within a stretch, the app smooths the difference from the prediction with a [triangular window](../Slackwater/LiveLevels.swift#L12-L13) and interpolates it between readings. Across a short hole, the line and scrubbed value show an estimate. A stretch speaks for 20 minutes past its newest reading, except the newest stretch of all, which speaks for 45 minutes since Stillwell's readings arrive late, and never past now. A stretch needs two readings.
 
-Drawing: while the selection is on a live stretch the live line leads. The prediction's curve gives way inside each stretch, easing out over the stretch's oldest 30% as the live line eases in, and stays as a 1.25-unit foam dashed trace at 30% (`[2, 5]`). The live line is paper, 2.5 units, over a paper fill from 22% at the plot's top to 2% at its floor. Where the newest stretch reaches now, a dotted paper drop at 70% (`[1, 4]`) joins it to the prediction at now; where the gauge has gone quiet, a 4-unit ring, canvas filled with a 2-unit graph-blue stroke, ends it. Away from every stretch the prediction comes forward and the live line draws behind it, 1.5 units at 55% with no fill. The now dot sits on the live level while there is one, in graph blue. The ring and that now dot are graph blue, as the legend names live readings, wherever the selection is. The fit (§16) includes the live levels in view.
+Drawing: while the selection is on a live stretch the live line leads. The prediction's curve gives way inside each stretch, easing out over the stretch's oldest 30% as the live line eases in, and stays as a 1.25-unit graph-blue dashed trace at 30% (`[2, 5]`). The live line is paper, 2.5 units, over a paper fill from 22% at the plot's top to 2% at its floor. Where the newest stretch reaches now, a dotted paper drop at 70% (`[1, 4]`) joins it to the prediction at now; where the gauge has gone quiet, a 4-unit ring, canvas filled with a 2-unit paper stroke, ends it. Away from every stretch the prediction comes forward and the live line draws behind it, 1.5 units at 55% with no fill. The now dot uses paper where it sits on a live level, wherever the selection is. The fit (§16) includes the live levels in view.
 
-A request that comes back, answered or not, while the selection rests at now with the strip still carries now and the selection forward, so a gauge that has gone quiet stops speaking for now even with no connection. Whenever now moves, by this or by a return to now, the live line is read again from the readings in hand, off the main actor. A legend under the strip names the two lines, `Live readings` with a graph-blue dot and `Predictions` with a paper dot, and the footer's provenance note (detail §10.1) carries the live-readings credit and every credit line Stillwell sent.
+A request that comes back, answered or not, while the selection rests at now with the strip still carries now and the selection forward, so a gauge that has gone quiet stops speaking for now even with no connection. Whenever now moves, by this or by a return to now, the live line is read again from the readings in hand, off the main actor. A legend under the strip names the two lines, `Live readings` with a paper dot and `Predictions` with a graph-blue dot, and the footer's provenance note (detail §10.1) carries the live-readings credit and every credit line Stillwell sent.
 
 ### 13.2 Measured current
 
