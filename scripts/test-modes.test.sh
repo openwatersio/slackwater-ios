@@ -61,6 +61,7 @@ case "$1 $2" in
       jq -r '.devices[][] | "    \(.name) (\(.udid)) (Shutdown)"' <<< "$inventory"
     fi
     exit "${SIM_LIST_STATUS:-0}" ;;
+  "simctl erase") [[ ${FAIL_ERASE:-0} == 1 ]] && exit 1 ;;
   "simctl create") print "SIM-${3// /_}" ;;
   "xcresulttool get") [[ ${UNAVAILABLE_RESULTS:-0} == 1 ]] && exit 1; [[ ${UNAVAILABLE_RESULTS:-0} == 2 ]] && { print "partial JSON"; exit 0; }; print "{\"passedTests\": ${RAN_TESTS:-1}, \"failedTests\": 0}" ;;
 esac
@@ -133,8 +134,15 @@ owned_json=$(jq -c --arg name "$first_phone" --arg id "$owned" \
 SIM_INVENTORY=$owned_json run_mode
 assert_lacks "simctl create"
 assert_lacks "$backup"
+assert_has "simctl delete $owned"
 assert_has "simctl erase $owned"
 assert_has "id=$owned "
+
+if FAIL_ERASE=1 SIM_INVENTORY=$owned_json run_mode; then
+  print -u2 "ignored simulator erase failure"; exit 1
+fi
+assert_has "simctl delete $owned"
+assert_lacks "xcodebuild test"
 
 duplicate_json=$(jq -c --arg name "$first_phone" --arg id "$backup" \
   '.devices.older = [{name: $name, udid: $id}]' <<< "$owned_json")
@@ -173,6 +181,8 @@ assert_count '^xcodebuild ' 2
 assert_count '^xcrun simctl list devices available -j$' 1
 ipad_name="Slackwater iPad Pro 11-inch (M5) · ${first_phone#* · }"
 assert_has "xcrun simctl create $ipad_name iPad Pro 11-inch (M5)"
+assert_has "simctl delete SIM-${first_phone// /_}"
+assert_has "simctl delete SIM-${ipad_name// /_}"
 assert_has "id=SIM-${ipad_name// /_} "
 assert_has "-skip-testing:SlackwaterUITests/LiveFetchTests"
 assert_has "-collect-test-diagnostics never"
@@ -219,6 +229,7 @@ assert_lacks "full=1"
 
 # An explicit device is taken as given: addressed by name, never erased.
 SLACKWATER_SIMS='Mine' run_mode
+assert_lacks 'simctl delete'
 assert_has "name=Mine"
 assert_lacks "simctl list"
 assert_lacks "simctl erase"
