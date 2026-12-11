@@ -154,12 +154,26 @@ fi
 # configuration that runs the same experiment CI does.
 #
 # Its own devices, never yours, and one per WORKTREE: `Slackwater <type> ·
-# <worktree>-<path hash>` is created on first run. Your `iPhone 17` keeps the favourites
+# <worktree>-<path hash>` is deleted when the run exits. Your `iPhone 17` keeps the favourites
 # you put there, and another worktree's run must never erase or clone the base
 # device this one is cloning — two runs booting one device was the first
 # documented way to get "Test crashed with signal kill" (docs/testflight.md).
 # An explicit SLACKWATER_SIMS is taken as given and NOT erased for the same
 # reason — it may be the device you use by hand.
+owned_devices=()
+srcmark=''
+cleanup() {
+  local device
+  for device in "${owned_devices[@]}"; do
+    xcrun simctl delete "$device" || print -u2 -- "Could not delete test simulator $device"
+  done
+  [[ -z $srcmark ]] || rm -f "$srcmark"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 own_sim() {
   local type=$1 udid digest name
   # Codex checkouts of different branches can all be named slackwater-ios.
@@ -174,9 +188,10 @@ own_sim() {
   if [[ -z $udid ]]; then
     udid=$(xcrun simctl create "$name" "$type") || return 1
   fi
+  owned_devices+=("$udid")
   xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
   xcrun simctl erase "$udid" || return 1
-  printf '%s' "$udid"
+  dests+=("platform=iOS Simulator,id=$udid")
 }
 
 dests=()
@@ -191,8 +206,7 @@ for sim in "${sims[@]}"; do
     # though xcodebuild lists it. Both CI paths set it (.github/workflows/ci.yml).
     dests+=("platform=iOS Simulator,name=$sim${SLACKWATER_SIM_OS:+,OS=$SLACKWATER_SIM_OS}")
   else
-    udid=$(own_sim "$sim")
-    dests+=("platform=iOS Simulator,id=$udid")
+    own_sim "$sim" || exit $?
   fi
 done
 
@@ -217,7 +231,6 @@ diagnostics=never
 # a stale-simulator problem, and a passing suite credited to the wrong commit.
 # The lock stops two xcodebuild runs colliding; nothing stopped this.
 srcmark=$(mktemp)
-trap 'rm -f "$srcmark"' EXIT
 
 for i in {1..$#sims}; do
   sim=$sims[$i]
