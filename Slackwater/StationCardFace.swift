@@ -264,7 +264,7 @@ struct ConditionsItem: View {
     @AppStorage(setFormatKey, store: AppGroup.defaults) private var setFormat = "compass"
 
     private var liveDot: some View {
-        let dot = Text(verbatim: "●").font(.caption2).foregroundStyle(SN.graphLine)
+        let dot = Text(verbatim: "●").font(.caption2).foregroundStyle(SN.paper)
         return Group {
             if pulseLiveDot && !reduceMotion {
                 dot.phaseAnimator([1.0, 0.35]) { content, opacity in

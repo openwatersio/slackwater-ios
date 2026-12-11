@@ -398,7 +398,8 @@ nonisolated struct StationCardGraph: View {
 
             // The "now" dot rides the curve one swing in from the left edge.
             if showsNow && groups.contains(where: { $0.first!.time <= now && now <= $0.last!.time }) {
-                CurveDrawing.nowDot(context, at: CGPoint(x: nowX, y: y(valueAt(now))))
+                CurveDrawing.nowDot(context, at: CGPoint(x: nowX, y: y(valueAt(now))),
+                                    color: includesZero ? SN.paper : SN.graphLine)
             }
         }
         .accessibilityLabel("\(Int(((back + forward) / 3600).rounded()))-hour curve")

@@ -1030,7 +1030,7 @@ struct TimelineCanvas: View {
                                       width: data.totalWidth, height: geo.height, lineWidth: lineWidth)
     }
 
-    private func drawNowDot(_ ctx: GraphicsContext, at p: CGPoint, color: Color = SN.paper) {
+    private func drawNowDot(_ ctx: GraphicsContext, at p: CGPoint, color: Color) {
         guard data.contains(now) else { return }
         CurveDrawing.nowDot(ctx, at: p, color: color)
     }
@@ -1485,7 +1485,7 @@ struct TimelineCanvas: View {
         }
 
         if now >= t0, now <= t1, groups.contains(where: { $0.first!.time <= now && now <= $0.last!.time }) {
-            drawNowDot(ctx, at: CGPoint(x: data.x(now), y: geo.curY(data.velocityAt(now))))
+            drawNowDot(ctx, at: CGPoint(x: data.x(now), y: geo.curY(data.velocityAt(now))), color: SN.paper)
         }
     }
 }

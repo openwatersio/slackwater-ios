@@ -542,7 +542,7 @@ These sRGB values are the portable reference palette:
 | Deep ink | `#00183C` | Text on schedule pills; the sky's chrome ink is always white (§14) |
 | Canvas | `#05122A` | Water/page ground |
 | Foam | `#E4F0E4` | Primary light ink |
-| Graph line | `#38BDF8` | Base water curve, a measured current's slack window, and the live line's end ring and now dot (§13.1.1) |
+| Graph line | `#38BDF8` | Base water curve, a measured current's slack window, and tide prediction markers (§11 and §12.2) |
 | High | `#2DD4BF` | Tide high |
 | Low | `#FBBF24` | Tide low, and the tide fill below chart datum |
 | Flood | `#4A9FD8` | Flood direction glyph and derived flood glyph in the lead, and the schedule's flood pill |
@@ -554,7 +554,7 @@ These sRGB values are the portable reference palette:
 | Sunrise label | `#F0D890` | Every sunrise and sunset time, on the strip, in schedule day headers, and in the sun sheet, which also uses it for dawn and dusk; the symbol, not the colour, tells sunrise from sunset |
 | Night | `#00101F` | Night shading beneath the curve (70%) |
 | Daylight tint | `#A8CAE0` | Daylight shading beneath the curve (22%) |
-| Paper | `#FCFCFC` | Absolute-now dot on the prediction |
+| Paper | `#FCFCFC` | Live tide line and markers (§13.1.1), and absolute-now dot on currents (§12.2) |
 | Attention | `#EF6F4A` | Provisional or exceptional state, not alarm |
 | Eclipse umbra | `#6B2A18` | Eclipse-only copper, drawn at 94% |
 

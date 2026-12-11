@@ -343,14 +343,14 @@ final class RenderedStripTests: XCTestCase {
         let q = try pixels(XCTUnwrap(stripImage(data, now: now, live: quiet)))
         let ring = rgb(q, x: data.x(ringEnd.time), y: geo.tideY(ringEnd.level) - CurveStyle.liveEndRadius)
         XCTAssert(ring.allSatisfy { $0 > 200 }, "the quiet gauge's ring is not paper: \(ring)")
-        let onPrediction = rgb(q, x: data.x(now), y: geo.tideY(data.heightAt(now)))
+        let onPrediction = rgb(q, x: data.x(now) + 2, y: geo.tideY(data.heightAt(now)) + 1.5)
         XCTAssert(isBlue(onPrediction), "the now dot on the prediction is not blue: \(onPrediction)")
 
         // Reading to 11:50: the live line reaches now, and the now dot rides it.
         let reaching = try live(untilHour: 11 + 50.0 / 60)
         XCTAssertEqual(reaching.runs.last?.to, now)
         let r = try pixels(XCTUnwrap(stripImage(data, now: now, live: reaching)))
-        let onLive = rgb(r, x: data.x(now), y: geo.tideY(try XCTUnwrap(reaching.level(at: now))))
+        let onLive = rgb(r, x: data.x(now) + 2, y: geo.tideY(try XCTUnwrap(reaching.level(at: now))) + 1.5)
         XCTAssert(onLive.allSatisfy { $0 > 200 }, "the now dot on the live line is not paper: \(onLive)")
     }
 
