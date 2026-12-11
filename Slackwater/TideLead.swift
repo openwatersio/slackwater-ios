@@ -17,7 +17,7 @@ struct TideLead: View {
     var ink: Color = .white
     /// The sky's ground the rate warning is lifted against.
     var chromeGround: UInt32 = 0
-    /// `height` is a live gauge level. Only VoiceOver says so; the blue riding dot and the legend show it.
+    /// `height` is a live gauge level. The riding dot matches the legend, and VoiceOver names the reading.
     var live = false
 
     private var unit: String { heightUnit(imperial: imperial) }

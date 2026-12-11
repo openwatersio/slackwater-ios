@@ -1091,14 +1091,11 @@ struct TimelineScrubStrip: View {
                         .position(x: w / 2, y: geo.bodyBottom + (geo.height - geo.bodyBottom) / 2)
                 }
                 if geo.hasTide {
-                    // Neutral white, like the current dot below it — a green
-                    // dot coloured the mark by SERIES IDENTITY inside a canvas
-                    // where green means slack.
-                    // Blue on a live level, which the legend under the strip names.
                     let liveLevel = live?.level(at: scrubTime)
-                    Circle().fill(liveLevel == nil ? Color.white : SN.graphLine)
+                    let color = liveLevel == nil ? SN.graphLine : SN.paper
+                    Circle().fill(color)
                         .frame(width: 13, height: 13)
-                        .shadow(color: (liveLevel == nil ? Color.white : SN.graphLine).opacity(0.9), radius: 4)
+                        .shadow(color: color.opacity(0.9), radius: 4)
                         .position(x: w / 2, y: geo.tideY(liveLevel ?? data.heightAt(scrubTime)))
                 }
                 if geo.hasCurrent {
