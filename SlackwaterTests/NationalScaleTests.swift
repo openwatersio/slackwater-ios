@@ -210,10 +210,18 @@ import SlackwaterKit
     func testPinSourceBuildsForTheCameraNotTheWorld() {
         let harbour = PinBox(south: 32.70, west: -80.05, north: 32.87, east: -79.83)
         let coast = PinBox(south: 25, west: -95, north: 45, east: -66)
-        for (name, box, zoom) in [("harbour", harbour, 11.5), ("continent", coast, 4.2)] {
+        // Micro-tidal gauges, at an instant when Kemi Ajos's next turn is
+        // more than 15h out, so its gauge searches past ±15h.
+        let bothnia = PinBox(south: 63.5, west: 20.5, north: 66, east: 26)
+        let kemiFarTurn = Date(timeIntervalSince1970: 1_783_375_200)
+        for (name, box, zoom, now) in [("harbour", harbour, 11.5, appNow()), ("continent", coast, 4.2, appNow()),
+                                       ("micro-tidal", bothnia, READING_MIN_ZOOM, kemiFarTurn)] {
             var items: [StationItem] = []
             let visible = elapsed { items = visibleStations(in: box, zoom: zoom) }
-            let build = elapsed { _ = pinFeatures(for: items, zoom: zoom) }
+            if name == "micro-tidal" {
+                XCTAssert(items.contains { $0.id == "ticon/kemi_ajos-100539-fin-fmi" }, "Kemi Ajos is drawn")
+            }
+            let build = elapsed { _ = pinFeatures(for: items, zoom: zoom, now: now) }
             print(String(format: "map %@ · z%.1f · %d of %d stations: scan %.1f ms, state %.1f ms",
                          name, zoom, items.count, StationItem.all.count,
                          visible * 1000, build * 1000))

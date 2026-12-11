@@ -71,6 +71,54 @@ final class ComplicationReadingTests: XCTestCase {
         XCTAssertEqual(r.word, record.cardState(at: now).rising ? "Rising" : "Falling")
     }
 
+    /// The map pin draws the same far-turn gauge as the complication, not a
+    /// dot (#751).
+    func testAMicroTidalPinDrawsItsGaugeToAFarTurn() throws {
+        let record = try XCTUnwrap(TideStationRecord.all.first { $0.id == "ticon/kemi_ajos-100539-fin-fmi" })
+        let now = Date(timeIntervalSince1970: 1_783_375_200)
+        let turns = try XCTUnwrap(tideGaugeTurns(record.engineStation, at: now))
+        XCTAssertGreaterThan(turns.next.time.timeIntervalSince(now), 15 * 3600, "past the ±15h search")
+        let pin = tidePinState(record, at: now, imperial: false, detailed: true)
+        XCTAssertEqual(pin.state, "rising")
+        XCTAssertNotNil(pin.gauge)
+
+        // 20h after that low, before the high, the low is past the ±15h search.
+        let late = turns.prev.time.addingTimeInterval(20 * 3600)
+        XCTAssertLessThan(late, turns.next.time)
+        let lateTurns = try XCTUnwrap(tideGaugeTurns(record.engineStation, at: late))
+        XCTAssertEqual(lateTurns.prev.time, turns.prev.time)
+        XCTAssertEqual(lateTurns.next.time, turns.next.time)
+        XCTAssertNotNil(tidePinState(record, at: late, imperial: false, detailed: true).gauge)
+        let station = WidgetStation.tide(record.engineStation, tz: utc, name: record.name)
+        XCTAssertNotNil(try XCTUnwrap(ComplicationReading.build(station, now: late)).gauge)
+    }
+
+    /// Turns just past `TIDE_NEXT_TURN_REACH` stay out, though the engine's
+    /// search returns them by rounding its ends outward.
+    func testGaugeTurnsStopAtTheReach() {
+        struct Turns: TidePredicting {
+            let turns: [TideExtreme]
+            func heights(from: Date, to: Date, step: TimeInterval) -> [TidePoint] { [] }
+            func rates(from: Date, to: Date, step: TimeInterval) -> [TideRatePoint] { [] }
+            func extremes(from: Date, to: Date) -> [TideExtreme] {
+                turns.filter { $0.time >= from.addingTimeInterval(-600) && $0.time <= to.addingTimeInterval(600) }
+            }
+        }
+        let now = Date(timeIntervalSince1970: 0)
+        let low = TideExtreme(time: now.addingTimeInterval(-TIDE_NEXT_TURN_REACH - 30), height: 0, kind: .low)
+        let high = TideExtreme(time: now.addingTimeInterval(TIDE_NEXT_TURN_REACH + 30), height: 1, kind: .high)
+        let insideLow = TideExtreme(time: now.addingTimeInterval(-TIDE_NEXT_TURN_REACH), height: 0, kind: .low)
+        let insideHigh = TideExtreme(time: now.addingTimeInterval(TIDE_NEXT_TURN_REACH), height: 1, kind: .high)
+        XCTAssertNil(tideGaugeTurns(Turns(turns: [insideLow, high]), at: now), "next past the reach")
+        XCTAssertNil(tideGaugeTurns(Turns(turns: [low, insideHigh]), at: now), "previous past the reach")
+        XCTAssertNil(tideGaugeTurns(Turns(turns: [insideLow, high]), at: now, ahead: [high]), "a caller's next past the reach")
+        let turns = tideGaugeTurns(Turns(turns: [insideLow, insideHigh]), at: now)
+        XCTAssertEqual(turns?.prev.time, insideLow.time, "a turn at the reach is in it")
+        XCTAssertEqual(turns?.next.time, insideHigh.time)
+        XCTAssertEqual(tideGaugeTurns(Turns(turns: [insideLow, insideHigh]), at: now, ahead: [insideHigh])?.next.time,
+                       insideHigh.time)
+    }
+
     func testGaugeBoundsNeedALowAndAHighAgreeingWithTheDirection() {
         let t = Date(timeIntervalSince1970: 0)
         let low = TideExtreme(time: t, height: 0.1, kind: .low)

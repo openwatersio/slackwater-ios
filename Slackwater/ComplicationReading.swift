@@ -56,15 +56,12 @@ struct ComplicationReading: Equatable {
                 .map { Sample(hours: hours($0.time), value: $0.height) }
                 .filter { span.contains($0.hours) }
             let height = s.heights(from: now, to: now.addingTimeInterval(1), step: 1).first?.height ?? 0
-            // The next turn comes from the card's own reach: at a micro-tidal
-            // gauge it can be more than 15h out.
-            let last = s.extremes(from: now.addingTimeInterval(-15 * 3600), to: now).last { $0.time <= now }
             // Only turns after now go to the kit, so `rising` always agrees with `next` while a turn is loaded.
             let ahead = s.extremes(from: now, to: now.addingTimeInterval(TIDE_NEXT_TURN_REACH)).filter { $0.time > now }
-            let next = ahead.first
             let rising = s.tideReading(at: now, extremes: ahead)?.rising ?? s.risesByRate(at: now)
             var gauge: Gauge?
-            if let last, let next, let bounds = tideGaugeBounds(prev: last, next: next, rising: rising) {
+            if let turns = tideGaugeTurns(s, at: now, ahead: ahead),
+               let bounds = tideGaugeBounds(prev: turns.prev, next: turns.next, rising: rising) {
                 let lo = bounds.lo, hi = bounds.hi
                 gauge = Gauge(fraction: hi > lo ? min(1, max(0, (height - lo) / (hi - lo))) : 0.5,
                               startText: formatHeight(lo, imperial: imperial),
