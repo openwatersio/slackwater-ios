@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import vm from "node:vm";
 import { pathToFileURL } from "node:url";
+import { gridMs, validate } from "../../scripts/iwls-fixtures.mjs";
 
 const fit = process.argv[2]
   ? (await import(pathToFileURL(process.argv[2]))).fit
@@ -14,8 +15,8 @@ for (const name of ["chs-bundle.js", "chs-glue.js"]) {
   );
 }
 const fixtures = new URL("../../SlackwaterTests/Fixtures/", import.meta.url);
-const { stations } = JSON.parse(
-  fs.readFileSync(new URL("iwls-recording.json", fixtures)),
+const { stations } = validate(
+  JSON.parse(fs.readFileSync(new URL("iwls-recording.json", fixtures))),
 );
 function samples(station, series) {
   const seen = new Set();
@@ -31,7 +32,7 @@ function samples(station, series) {
 const victoria = samples(
   stations.find((s) => s.key === "victoria"),
   "wlp",
-).filter((s) => s.t % 900000 === 0);
+).filter((s) => s.t % gridMs("wlp") === 0);
 const dodd = stations.find((s) => s.key === "dodd");
 const dirs = new Map(samples(dodd, "wcdp1").map((s) => [s.t, s.v]));
 const projected = samples(dodd, "wcsp1")
