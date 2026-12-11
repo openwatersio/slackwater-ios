@@ -81,6 +81,7 @@ struct StationListView: View {
     /// tap that sets the second without clearing the first.
     @State private var mapPreviewCover: CGFloat = 0
     @State private var mapPreview: MapPreview?
+    @State private var mapStationChoice: StationItem?
     @Environment(\.openURL) private var openURL
     @AppStorage(unitsKey, store: AppGroup.defaults) private var units = heightUnits()
     /// A unit change must rebuild the GeoJSON readings as well as the legend.
@@ -491,7 +492,8 @@ struct StationListView: View {
                 selected: mapPreview?.selection,
                 previewCover: mapPreviewCover,
                 onSelect: { item in
-                    withAnimation(reduceMotion ? nil : .snappy) { mapPreview = .station(item) }
+                    if stationsAtMapPin(item).count > 1 { mapStationChoice = item }
+                    else { previewMapStation(item) }
                 },
                 onSelectUnavailable: { station in
                     withAnimation(reduceMotion ? nil : .snappy) { mapPreview = .unavailable(station) }
@@ -504,7 +506,12 @@ struct StationListView: View {
             // fresh pick) starts from the fix/discovery camera again, not a
             // stale focus from a station visited an hour ago. The preview
             // resets with it.
-            .onAppear { mapFocus = nil; locateFocus = false; mapPreview = nil }
+            .onAppear {
+                mapFocus = nil
+                locateFocus = false
+                mapPreview = nil
+                mapStationChoice = nil
+            }
             .ignoresSafeArea()
 
             // The pin-tap preview: our own bottom panel, NOT a `.sheet` —
@@ -528,7 +535,34 @@ struct StationListView: View {
             // Match the Dynamic Island's edge spacing, measured from the screen, not the safe area.
             .ignoresSafeArea(.container, edges: .bottom)
         }
+        .sheet(item: $mapStationChoice) { pin in
+            NavigationStack {
+                List(stationsAtMapPin(pin)) { item in
+                    Button {
+                        mapStationChoice = nil
+                        previewMapStation(item)
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(item.placeLabel)
+                            Text(item.kindLabel).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("map-station:\(item.id)")
+                }
+                .navigationTitle("Pick a station")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close") { mapStationChoice = nil }
+                    }
+                }
+            }
+        }
         .background(SN.canvas.ignoresSafeArea())
+    }
+
+    private func previewMapStation(_ item: StationItem) {
+        withAnimation(reduceMotion ? nil : .snappy) { mapPreview = .station(item) }
     }
 
     private var mapLegend: some View {
@@ -713,6 +747,7 @@ struct StationListView: View {
                 showPremium = false
                 searching = false
                 chooser = nil
+                mapStationChoice = nil
                 linkedRemovedStationID = id
             }
         default: break
@@ -725,6 +760,7 @@ struct StationListView: View {
     /// the pushed station, and the tour moves to the station the user
     /// actually asked for.
     private func openLinked(_ item: StationItem, at instant: Date? = nil) {
+        mapStationChoice = nil
         hasOpenedLink = true
         if hasOpenedTourStation { TourCoach.shared.handOff(to: item.id) }
         open(item, at: instant)

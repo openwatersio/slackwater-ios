@@ -398,12 +398,39 @@ func pinCandidates(_ items: [StationItem]) -> [PinCandidate] {
 
 /// Built once, on first use, off the main thread (the first build already
 /// runs in a detached task).
-let allPinCandidates: [PinCandidate] = pinCandidates(StationItem.all)
+let allPinCandidates: [PinCandidate] = {
+    // Build the location index before the first tap, alongside the candidates.
+    _ = sharedMapPositions
+    return pinCandidates(StationItem.all)
+}()
 
 /// Each candidate's rank by id, so a refresh's features reuse the rank
 /// rather than reading the station's record again.
 let pinRanks: [String: Double] = Dictionary(
     allPinCandidates.map { ($0.item.id, $0.rank) }, uniquingKeysWith: { first, _ in first })
+
+private struct MapPinCoordinate: Hashable {
+    let latitude: Double
+    let longitude: Double
+
+    init(_ item: StationItem) {
+        let fields = item.fields
+        self.init(latitude: fields.latitude, longitude: fields.longitude)
+    }
+
+    init(latitude: Double, longitude: Double) {
+        // The same spot can have different catalog precision, as at Sea Bright and Lindenburg Head.
+        self.latitude = (latitude * 100_000).rounded(.toNearestOrEven) / 100_000
+        self.longitude = (longitude * 100_000).rounded(.toNearestOrEven) / 100_000
+    }
+}
+
+private let sharedMapPositions = Dictionary(grouping: StationItem.all, by: MapPinCoordinate.init)
+    .filter { $0.value.count > 1 }
+
+func stationsAtMapPin(_ item: StationItem) -> [StationItem] {
+    sharedMapPositions[MapPinCoordinate(item)] ?? [item]
+}
 
 /// `pinned` always survives, whatever its cell holds: the station a detail
 /// page is about must appear on that page's own map, and the pin a preview
@@ -431,15 +458,21 @@ func visibleStations(in box: PinBox, zoom: Double,
     var best: [Int64: PinCandidate] = [:]
     best.reserveCapacity(256)
     for c in candidates where box.contains(lat: c.lat, lon: c.lon) {
-        let cell = Int64((c.lon / cellLon).rounded(.down)) &* 1_000_003
-            &+ Int64((c.lat / cellLat).rounded(.down))
+        let position = MapPinCoordinate(latitude: c.lat, longitude: c.lon)
+        let cell = Int64((position.longitude / cellLon).rounded(.down)) &* 1_000_003
+            &+ Int64((position.latitude / cellLat).rounded(.down))
         if let held = best[cell], held.rank <= c.rank { continue }
         best[cell] = c
     }
     var kept = best.values.map(\.item)
     if let pinned, !kept.contains(where: { $0.id == pinned }),
        let item = StationItem.byId[pinned] {
-        kept.append(item)
+        let position = MapPinCoordinate(item)
+        if let sameSpot = kept.firstIndex(where: { MapPinCoordinate($0) == position }) {
+            kept[sameSpot] = item
+        } else {
+            kept.append(item)
+        }
     }
     return kept
 }
