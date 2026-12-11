@@ -286,13 +286,13 @@ struct ConditionsItem: View {
             let tint = state.rising ? SN.graphHigh : SN.graphLow
             let arrow = Text(Image(systemName: state.rising ? "arrow.up.right" : "arrow.down.right"))
                 .font(.caption).foregroundStyle(tint)
-            let height = formatHeight(liveHeight ?? state.height, imperial: imperial)
-            let unit = heightUnit(imperial: imperial)
-            let spoken = "\(height) \(unit), \(state.rising ? "rising" : "falling")"
             let liveLabel = { (words: String) in
                 String(localized: "\(words), live reading",
                        comment: "VoiceOver tide reading when the height is a live gauge level rather than a prediction. The value is the spoken reading, such as 'Rising 4.1 feet'.")
             }
+            let height = formatHeight(liveHeight ?? state.height, imperial: imperial)
+            let unit = heightUnit(imperial: imperial)
+            let spoken = "\(height) \(unit), \(state.rising ? "rising" : "falling")"
             let value = Text(height)
                 .font(.title3.monospacedDigit()).fontWeight(.bold)
              + Text(" \(unit)")

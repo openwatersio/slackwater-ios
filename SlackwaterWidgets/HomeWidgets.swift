@@ -93,7 +93,7 @@ private struct GaugeCredit: View {
         if !card.liveAttribution.isEmpty {
             let time = card.liveObservationTime.map { cardTime($0, card.graph?.tz ?? .current) }
             Text((card.liveAttribution + [time].compactMap { $0 }).joined(separator: " · "))
-                .font(.system(size: 8))
+                .font(.system(size: 8).monospacedDigit())
                 .foregroundStyle(SN.foam.opacity(0.85))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
