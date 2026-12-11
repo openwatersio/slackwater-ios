@@ -341,9 +341,10 @@
           "target-membership": [
             "Slackwater/compile-sources",
             "SlackwaterWatch/compile-sources",
+            "SlackwaterWidgets/compile-sources",
           ],
         },
-        { "path": "LiveReadings.swift", "target-membership": [ "Slackwater/compile-sources" ] },
+        { "path": "LiveReadings.swift", "target-membership": [ "Slackwater/compile-sources", "SlackwaterWidgets/compile-sources" ] },
         {
           "path": "Localizable.xcstrings",
           "target-membership": [
@@ -1020,6 +1021,10 @@
         }, {
           "package": "slackwater",
           "product-name": "SlackwaterKit",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "slackwater",
+          "product-name": "SlackwaterIWLS",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "slackwater-database",

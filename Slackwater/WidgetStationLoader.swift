@@ -1,5 +1,5 @@
 // Slackwater — GPL v3. Widgets use only bundled or shared saved predictions;
-// the extension never fits stations or fetches from the network.
+// the extension never fits stations or downloads predictions.
 import Foundation
 import SlackwaterKit
 

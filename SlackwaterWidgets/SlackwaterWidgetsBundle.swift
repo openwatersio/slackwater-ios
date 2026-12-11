@@ -1,6 +1,5 @@
 // Slackwater — GPL v3. Widget bundle + shared timeline provider. Entries are
-// precomputed half-hourly for 24h — predictions are deterministic, so the
-// timeline never needs network, background refresh, or luck.
+// precomputed half-hourly for 24h, with a shorter reload for live tides.
 import SwiftUI
 import WidgetKit
 
@@ -21,8 +20,9 @@ struct StationProvider: AppIntentTimelineProvider {
     /// Build only what this family draws. A locked accessory needs no station
     /// record, and inline needs no graph. Circular and rectangular build
     /// event labels and readings alongside a full card-span graph.
-    private func entryBuilder(_ intent: StationConfigIntent,
-                              for family: WidgetFamily) -> (Date) -> SlackwaterEntry {
+    private func entryBuilder(_ intent: StationConfigIntent, for family: WidgetFamily,
+                              at now: Date, fetchLive: Bool = false) async
+        -> (entry: (Date) -> SlackwaterEntry, liveExpiry: Date?, liveReload: TimeInterval?) {
         let purchased = AppGroup.defaults.bool(forKey: AppGroup.premiumKey)
         let freeDay = storedFreeDay(AppGroup.defaults)
         let accessory = Self.accessoryFamilies.contains(family)
@@ -30,20 +30,36 @@ struct StationProvider: AppIntentTimelineProvider {
         let source: (Date) -> WidgetRecord? = Self.drawsStation(family)
             ? WidgetStationLoader.recordSource(id: id) : { _ in nil }
         let showsBodies = family == .systemMedium && showsSkyBodies()
-        return { date in
+        var gauge: WidgetLiveTide.Gauge?
+        #if PREMIUM_ENABLED
+        if fetchLive, !accessory, !CommandLine.arguments.contains("-networkKillSwitch"),
+           premiumActive(purchased: purchased, freeDay: freeDay, at: now) {
+            gauge = WidgetLiveTide.gauge(for: source(now), premium: true)
+        }
+        #endif
+        let live: WidgetLiveTide?
+        if let gauge {
+            live = await WidgetLiveTide.fetch(gauge, at: now)
+        } else {
+            live = nil
+        }
+        let entry: (Date) -> SlackwaterEntry = { date in
             let premium = premiumActive(purchased: purchased, freeDay: freeDay, at: date)
             // An entry past the free day's end is the locked view: no station data.
             let record = accessory && !premium ? nil : source(date)
             let snapshot = accessory
                 ? record.map { WidgetSnapshot.build(WidgetStationLoader.station(from: $0), now: date, stationNamePrefix: prefix) }
                 : nil
-            let card = accessory ? nil : record.map { WidgetCard.build($0, now: date, stationNamePrefix: prefix) }
+            let card = accessory ? nil : record.map {
+                WidgetCard.build($0, now: date, stationNamePrefix: prefix, live: premium ? live : nil)
+            }
             let graph = accessory && family != .accessoryInline
                 ? record.map { $0.accessoryGraph(at: date) } : nil
             let sky = accessory ? nil : record.flatMap { HomeWidgetSky.build($0, at: date, showsBodies: showsBodies) }
             return SlackwaterEntry(date: date, snapshot: snapshot, card: card,
                                    premium: premium, stationID: id, accessoryGraph: graph, sky: sky)
         }
+        return (entry, live?.expiresAt, gauge.map { _ in live == nil ? Self.quietGaugeReload : Self.liveReload })
     }
     func placeholder(in context: Context) -> SlackwaterEntry {
         SlackwaterEntry(date: .now, snapshot: nil, card: nil,
@@ -52,7 +68,9 @@ struct StationProvider: AppIntentTimelineProvider {
                         stationID: nil, isPlaceholder: true)
     }
     func snapshot(for intent: StationConfigIntent, in context: Context) async -> SlackwaterEntry {
-        entryBuilder(intent, for: context.family)(.now)
+        let now = Date()
+        let built = await entryBuilder(intent, for: context.family, at: now)
+        return built.entry(now)
     }
     func timeline(for intent: StationConfigIntent, in context: Context) async -> Timeline<SlackwaterEntry> {
         let follows = WidgetStationLoader.followsLocation(intent.station?.id)
@@ -68,19 +86,27 @@ struct StationProvider: AppIntentTimelineProvider {
             WidgetCenter.shared.reloadAllTimelines()
         }
         let now = Date()
-        let entry = entryBuilder(intent, for: context.family)
-        let entries = widgetEntryDates(now: now, freeDayEnd: storedFreeDay(AppGroup.defaults)?.end).map(entry)
-        // Predictions last the whole timeline, but a widget that follows the
-        // nearest station, and may use location, asks back sooner, so a move
-        // shows on a later reload.
-        return Timeline(entries: entries,
-                        policy: follows ? .after(now.addingTimeInterval(Self.followReload)) : .atEnd)
+        let built = await entryBuilder(intent, for: context.family, at: now, fetchLive: true)
+        var dates = widgetEntryDates(now: now, freeDayEnd: storedFreeDay(AppGroup.defaults)?.end)
+        if let expiry = built.liveExpiry, !dates.contains(expiry) {
+            dates.append(expiry)
+            dates.sort()
+        }
+        let policy: TimelineReloadPolicy
+        if let interval = built.liveReload {
+            policy = .after(now.addingTimeInterval(interval))
+        } else {
+            policy = follows ? .after(now.addingTimeInterval(Self.followReload)) : .atEnd
+        }
+        return Timeline(entries: dates.map(built.entry), policy: policy)
     }
 
     /// How soon a following widget asks for its next timeline. Within
     /// WidgetKit's daily reload budget, and only reloads that land while the
     /// widget was recently on screen get a fix.
     static let followReload: TimeInterval = 3_600
+    static let liveReload: TimeInterval = 1_800
+    static let quietGaugeReload: TimeInterval = 3_600
 }
 
 @main

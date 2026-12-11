@@ -27,12 +27,15 @@ Both halves of that sentence constrain more work than people expect.
 | Series | What | Used for |
 |---|---|---|
 | `wlp` | water-level predictions, 1-minute native | tide ports — preview samples and full-model fitting on the `ChsTideFit.sampleMinutes` grid SlackwaterIWLS fetches |
+| `wlo` | measured water levels | eligible Premium Home Screen widgets show the newest usable measurement and its time |
 | `wcsp1` | current speed predictions | current gates |
 | `wcdp1` | current direction predictions | current gates — projected onto the flood axis |
 | `wcp1-events` | CHS's own published slack/max events | **validation only**, never shipped |
 | `/metadata` | station metadata incl. the flood/ebb axis | the gate's axis, fetched at fit time |
 
-The phone and watch use the MIT `SlackwaterIWLS` module for station resolution, chunk planning, HTTP pacing and retries, and sample decoding. The shared [IWLS fetching contract](https://github.com/openwatersio/slackwater/blob/main/docs/iwls-fetch.md) and its synthetic fixtures define compatibility across clients. `IwlsFetcher` configures the module’s persistent chunk cache, network kill switch, and UI-test fixtures; `ChsFitService` owns queueing, progress, and model persistence.
+A widget looks up the public tide station code and verifies that the IWLS station and observation series match before it uses a reading. A saved fit for a different IWLS station shows predictions until the station is fitted again. Measurements come directly from CHS and appear as published heights with the gauge credit and observation time. The widget accepts good and unevaluated rows and skips suspect rows. See the [IWLS quality flag table](https://www.tides.gc.ca/en/web-services-offered-canadian-hydrographic-service) and [CHS data licence](https://www.tides.gc.ca/en/licence-agreement).
+
+For predictions, the phone and watch use the MIT `SlackwaterIWLS` module for station resolution, chunk planning, HTTP pacing and retries, and sample decoding. The shared [IWLS fetching contract](https://github.com/openwatersio/slackwater/blob/main/docs/iwls-fetch.md) and its synthetic fixtures define compatibility across clients. `IwlsFetcher` configures the module’s persistent chunk cache, network kill switch, and UI-test fixtures; `ChsFitService` owns queueing, progress, and model persistence.
 
 Stations are resolved by position: the nearest IWLS station serving the required series within 3 km of the registry position. Fits end at the station's local midnight and fetch newest-first chunks on an absolute seven-day epoch grid. The app passes `ChsTideFit.sampleMinutes` for `wlp` and `ChsCurrentFit.sampleMinutes` for current series to the client's resolution and grid filter; duplicate timestamps between chunks retain their fit weight.
 

@@ -3,6 +3,11 @@
 import Foundation
 import SlackwaterKit
 
+struct ChsObservationGauge: Equatable, Sendable, Codable, Hashable {
+    let stationCode: String
+    let fittedStationID: String
+}
+
 struct TideStationRecord: Codable, Identifiable, Hashable, StationIdentity {
     let id: String
     let name: String
@@ -48,6 +53,7 @@ struct TideStationRecord: Codable, Identifiable, Hashable, StationIdentity {
     var predictionModel: StationPredictionModel? = nil
     /// The Stillwell gauge measuring this station's water on its chart datum, as the database links it.
     var stillwellGauge: String? = nil
+    var chsObservationGauge: ChsObservationGauge? = nil
 
     var isSubordinate: Bool { reference != nil }
 

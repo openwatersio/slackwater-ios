@@ -693,3 +693,35 @@ func tideSourceNotice(chartDatum: String, source: String) -> String {
     let datum = String(localized: "\(chartDatum) chart datum", comment: "Station-detail datum. The value is a datum acronym.")
     return "\(datum). \(credit)"
 }
+
+#if DEBUG
+/// `-liveFixture`: readings a little above the prediction, so the strip can be seen with no network.
+struct FixtureLiveSource: LiveSource {
+    let station: any TidePredicting
+    var delay: Duration = .zero
+
+    static var enabled: Bool { CommandLine.arguments.contains("-liveFixture") }
+
+    func ask(_ ask: LiveAsk) async -> LiveAnswer {
+        if delay > .zero {
+            do {
+                if let token = UserDefaults.standard.string(forKey: "liveFixtureToken") {
+                    try await IwlsFetcher.waitForFixtureRelease("live-card", token: token)
+                } else {
+                    try await Task.sleep(for: delay)
+                }
+            } catch {
+                return .failed
+            }
+        }
+        let newest = min(ask.to, appNow().addingTimeInterval(-12 * 60))
+        guard newest > ask.from else { return .readings([], attribution: ["Fixture gauge"]) }
+        let start = Date(timeIntervalSince1970: (ask.from.timeIntervalSince1970 / 360).rounded(.up) * 360)
+        let readings = station.heights(from: start, to: newest, step: 360).map { p in
+            let s = p.time.timeIntervalSince1970
+            return LiveReading(time: p.time, level: p.height + 0.25 + 0.08 * sin(s / 20_000) + 0.01 * sin(s / 700))
+        }
+        return .readings(readings, attribution: ["Fixture gauge"])
+    }
+}
+#endif

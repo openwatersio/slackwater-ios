@@ -333,12 +333,17 @@ extension ChsStationInfo {
     /// A fitted CHS station renders through the exact same record/engine/view
     /// path as a bundled NOAA station — provenance shows only in the footer.
     func record(with model: ChsModel) -> TideStationRecord {
-        TideStationRecord(
+        // A silent gauge still has an availability record and may report again.
+        let gauge = live == nil ? nil : stationCode.map {
+            ChsObservationGauge(stationCode: $0, fittedStationID: model.iwlsID)
+        }
+        return TideStationRecord(
             id: id, name: name, region: region, aliases: aliases,
             latitude: latitude, longitude: longitude, timezone: timezone,
             chartDatum: "LLWLT",  // CHS chart datum: Lower Low Water, Large Tide
             datumOffset: model.offset,
-            constituents: translatedLegacyFitPhases(model.constituents))
+            constituents: translatedLegacyFitPhases(model.constituents),
+            chsObservationGauge: gauge)
     }
 }
 

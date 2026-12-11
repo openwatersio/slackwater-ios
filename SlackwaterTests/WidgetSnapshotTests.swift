@@ -77,7 +77,7 @@ import SlackwaterKit
         let source = try repoSource("Slackwater/DayCurveContentView.swift")
 
         XCTAssert(source.contains("StationCard(name: card.name"))
-        XCTAssert(source.contains("ConditionsItem(reading: card.reading)"))
+        XCTAssert(source.contains("ConditionsItem(reading: card.reading, liveHeight: card.liveHeight,"))
         XCTAssertFalse(source.contains("Canvas {"))
         XCTAssertFalse(source.contains("sparkline"))
     }

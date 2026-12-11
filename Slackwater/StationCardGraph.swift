@@ -134,6 +134,7 @@ nonisolated struct StationCardGraph: View {
     var showsReadings = true
     var showsTimes = true
     var showsNow = true
+    var liveRun: [Point] = []
     var highlight: ClosedRange<Date>? = nil
     // Compact widgets need a separate lane for times below the curve and its dots.
     var timeLabelSpace: CGFloat = 6
@@ -187,7 +188,7 @@ nonisolated struct StationCardGraph: View {
             // The visible water's range: the builders sample the card's full
             // span, and a narrower view must not flatten under an off-screen
             // swing.
-            let visible = points.filter { $0.axisKnown && $0.time >= start && $0.time <= end }.map(\.value)
+            let visible = (points + liveRun).filter { $0.axisKnown && $0.time >= start && $0.time <= end }.map(\.value)
             var lo = visible.min() ?? 0
             var hi = visible.max() ?? 1
             if includesZero { lo = min(lo, 0); hi = max(hi, 0) }
@@ -292,6 +293,15 @@ nonisolated struct StationCardGraph: View {
                 CurveDrawing.tideLine(context, line,
                                       rates: zip(points, rates).map { (x: x($0.time), rate: $1) },
                                       nowX: nowX, width: size.width, height: size.height)
+                if let first = liveRun.first {
+                    var liveLine = Path()
+                    liveLine.move(to: CGPoint(x: x(first.time), y: y(first.value)))
+                    for point in liveRun.dropFirst() {
+                        liveLine.addLine(to: CGPoint(x: x(point.time), y: y(point.value)))
+                    }
+                    context.stroke(liveLine, with: .color(SN.paper),
+                                   style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                }
             }
 
             // Cards and detail strips share their current-axis moments, including zeros in continuous windows.
@@ -398,8 +408,9 @@ nonisolated struct StationCardGraph: View {
 
             // The "now" dot rides the curve one swing in from the left edge.
             if showsNow && groups.contains(where: { $0.first!.time <= now && now <= $0.last!.time }) {
-                CurveDrawing.nowDot(context, at: CGPoint(x: nowX, y: y(valueAt(now))),
-                                    color: includesZero ? SN.paper : SN.graphLine)
+                let height = liveRun.last?.value ?? valueAt(now)
+                CurveDrawing.nowDot(context, at: CGPoint(x: nowX, y: y(height)),
+                                    color: includesZero || !liveRun.isEmpty ? SN.paper : SN.graphLine)
             }
         }
         .accessibilityLabel("\(Int(((back + forward) / 3600).rounded()))-hour curve")

@@ -89,6 +89,9 @@ struct WidgetCard {
     let region: String
     let reading: ConditionsItem.Reading
     var graph: StationCardGraph?
+    var liveHeight: Double? = nil
+    var liveAttribution: [String] = []
+    var liveObservationTime: Date? = nil
     /// A derived gate's next slack, for its "Slack · time" line.
     let nextSlack: (time: Date, tz: TimeZone)?
     /// True when the region line should carry the location mark instead of

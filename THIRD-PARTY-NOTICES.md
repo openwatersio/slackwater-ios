@@ -28,4 +28,4 @@ Channel cross-sections for grown current patches are derived from the bathymetry
 
 ## Canadian Hydrographic Service
 
-The app bundles no CHS-published data. Canadian station identity (names, positions, aliases) is original authored metadata; predictions for Canadian stations are fetched by each user directly from the CHS [IWLS API](https://api.iwls-sine.azure.cloud-nuage.dfo-mpo.gc.ca/swagger-ui/index.html) and fitted on their device. Fitted models stay on the device and are never redistributed.
+The app bundles no CHS-published data. Canadian station names, positions, and aliases are original authored metadata. The app fetches predictions directly from the [CHS IWLS API](https://www.tides.gc.ca/en/web-services-offered-canadian-hydrographic-service) and fits them on the user's device. Fitted models stay on the user's devices. Eligible Home Screen widgets request observations directly from CHS and display the measured height and its time with CHS credit.
