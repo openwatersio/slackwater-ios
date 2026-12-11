@@ -48,6 +48,7 @@ struct TideStationRecord: Codable, Identifiable, Hashable, StationIdentity {
     var predictionModel: StationPredictionModel? = nil
     /// The Stillwell gauge measuring this station's water on its chart datum, as the database links it.
     var stillwellGauge: String? = nil
+    var chsObservationStationID: String? = nil
 
     var isSubordinate: Bool { reference != nil }
 

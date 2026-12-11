@@ -25,7 +25,8 @@ struct DayCurveContentView: View {
                     .accessibilityHidden(true)
                 }
                 VStack(alignment: .trailing, spacing: 2) {
-                    ConditionsItem(reading: card.reading)
+                    ConditionsItem(reading: card.reading, liveHeight: card.liveHeight,
+                                   showLiveDot: card.liveHeight != nil)
                 }
             }
             if let next = card.nextSlack {

@@ -1,4 +1,4 @@
-// Slackwater — GPL v3. Live gauge readings from Stillwell, Open Waters' water levels service, for Premium tide details and list cards.
+// Slackwater — GPL v3. Live gauge readings from Stillwell, Open Waters' water levels service, for Premium tide details, list cards, and Home Screen widgets.
 // The rules follow slackwater.xyz (src/lib/stillwell.ts, live-plan.ts, use-live-readings.ts) so both say the same.
 import Foundation
 import Observation
@@ -159,7 +159,7 @@ protocol LiveSource: Sendable {
 /// A gauge in Stillwell. An answer for other water is taken as no gauge, since asking again would not change it.
 struct StillwellSource: LiveSource {
     let gauge: StillwellGauge
-    var session: URLSession = .stillwellLevels
+    var session: URLSession = .tideObservations
     var now: @Sendable () -> Date = { appNow() }
 
     func ask(_ ask: LiveAsk) async -> LiveAnswer {
@@ -178,7 +178,7 @@ struct StillwellSource: LiveSource {
 extension URLSession {
     /// No cookies, no stored responses: beyond what every request carries (the address it comes from, the app's
     /// user agent and language), it names only the gauge and the hours.
-    static let stillwellLevels: URLSession = {
+    static let tideObservations: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         // The request's own timeout only limits a silence; this limits the whole answer.
         configuration.timeoutIntervalForResource = LiveReadingsStore.timeout
@@ -190,37 +190,120 @@ extension URLSession {
     }()
 }
 
-#if DEBUG
-/// `-liveFixture`: readings a little above the prediction, so the strip can be seen with no network.
-struct FixtureLiveSource: LiveSource {
-    let station: any TidePredicting
-    var delay: Duration = .zero
-
-    static var enabled: Bool { CommandLine.arguments.contains("-liveFixture") }
+struct ChsObservationSource: LiveSource {
+    let stationID: String
 
     func ask(_ ask: LiveAsk) async -> LiveAnswer {
-        if delay > .zero {
-            do {
-                if let token = UserDefaults.standard.string(forKey: "liveFixtureToken") {
-                    try await IwlsFetcher.waitForFixtureRelease("live-card", token: token)
-                } else {
-                    try await Task.sleep(for: delay)
-                }
-            } catch {
-                return .failed
-            }
+        var url = URLComponents()
+        url.scheme = "https"
+        url.host = "api-iwls.dfo-mpo.gc.ca"
+        url.path = "/api/v1/stations/\(stationID)/data"
+        url.queryItems = [
+            URLQueryItem(name: "time-series-code", value: "wlo"),
+            URLQueryItem(name: "from", value: ask.from.formatted(.iso8601)),
+            URLQueryItem(name: "to", value: ask.to.formatted(.iso8601)),
+        ]
+        guard let endpoint = url.url else { return .failed }
+        var request = URLRequest(url: endpoint)
+        request.timeoutInterval = LiveReadingsStore.timeout
+        guard let (body, response) = try? await URLSession.tideObservations.data(for: request),
+              let status = (response as? HTTPURLResponse)?.statusCode else { return .failed }
+        if status == 404 { return .none }
+        guard (200..<300).contains(status) else { return .failed }
+        return Self.parse(body, ask: ask)
+    }
+
+    static func parse(_ body: Data, ask: LiveAsk) -> LiveAnswer {
+        guard let rows = (try? JSONSerialization.jsonObject(with: body)) as? [[String: Any]] else { return .failed }
+        let readings: [LiveReading] = rows.compactMap { row in
+            guard let flag = row["qcFlagCode"] as? String, flag == "1" || flag == "2",
+                  let value = row["value"] as? Double, value.isFinite,
+                  let stamp = row["eventDate"] as? String, let time = readingTime(stamp),
+                  (ask.from...ask.to).contains(time) else { return nil }
+            return LiveReading(time: time, level: value)
         }
-        let newest = min(ask.to, appNow().addingTimeInterval(-12 * 60))
-        guard newest > ask.from else { return .readings([], attribution: ["Fixture gauge"]) }
-        let start = Date(timeIntervalSince1970: (ask.from.timeIntervalSince1970 / 360).rounded(.up) * 360)
-        let readings = station.heights(from: start, to: newest, step: 360).map { p in
-            let s = p.time.timeIntervalSince1970
-            return LiveReading(time: p.time, level: p.height + 0.25 + 0.08 * sin(s / 20_000) + 0.01 * sin(s / 700))
-        }
-        return .readings(readings, attribution: ["Fixture gauge"])
+        return .readings(readings.sorted { $0.time < $1.time }, attribution: ["Canadian Hydrographic Service"])
     }
 }
-#endif
+
+struct WidgetLiveTide {
+    enum Gauge: Equatable, LiveSource {
+        case stillwell(StillwellGauge)
+        case chs(stationID: String)
+
+        var isCHS: Bool {
+            if case .chs = self { return true }
+            return false
+        }
+
+        func ask(_ ask: LiveAsk) async -> LiveAnswer {
+            switch self {
+            case .stillwell(let gauge): await StillwellSource(gauge: gauge).ask(ask)
+            case .chs(let id): await ChsObservationSource(stationID: id).ask(ask)
+            }
+        }
+    }
+
+    let readings: [LiveReading]
+    let attribution: [String]
+    let expiresAt: Date
+    let showsMeasuredLevels: Bool
+
+    static func gauge(for record: WidgetRecord?, premium: Bool) -> Gauge? {
+        guard premium, case .tide(let tide, _)? = record else { return nil }
+        if tide.isChs, let id = tide.chsObservationStationID, !id.isEmpty {
+            return .chs(stationID: id)
+        }
+        return liveGauge(for: tide, premium: premium, preview: false).map(Gauge.stillwell)
+    }
+
+    static func fetch(_ gauge: Gauge, at now: Date, source: (any LiveSource)? = nil) async -> Self? {
+        let ask = LiveAsk(from: now - 2 * 3600, to: now)
+        guard case .readings(let readings, let attribution) = await (source ?? gauge).ask(ask),
+              !attribution.isEmpty else { return nil }
+        let throughNow = readings.filter { $0.time <= now }
+        guard let newest = throughNow.last else { return nil }
+        let expiresAt = newest.time + stillwellReach
+        guard now < expiresAt else { return nil }
+        return Self(readings: throughNow, attribution: attribution, expiresAt: expiresAt,
+                    showsMeasuredLevels: gauge.isCHS)
+    }
+
+    func levels(at date: Date, predicted: (Date) -> Double?) -> LiveLevels? {
+        guard date < expiresAt else { return nil }
+        return LiveLevels(readings: readings, predicted: predicted, now: date, reach: stillwellReach)
+    }
+}
+
+extension WidgetCard {
+    static func build(_ record: WidgetRecord, now: Date, stationNamePrefix: String? = nil,
+                      live: WidgetLiveTide?) -> WidgetCard {
+        var card = build(record, now: now, stationNamePrefix: stationNamePrefix)
+        guard let live, now < live.expiresAt, case .tide(_, let station) = record,
+              var graph = card.graph else { return card }
+        if live.showsMeasuredLevels, let latest = live.readings.last {
+            graph.liveRun = [.init(time: latest.time, value: latest.level)]
+            card.graph = graph
+            card.liveHeight = latest.level
+            card.liveAttribution = live.attribution
+            card.liveObservationTime = latest.time
+            return card
+        }
+        let predicted: (Date) -> Double? = { time in
+            station.heights(from: time, to: time + 1, step: 1).first?.height
+        }
+        guard let levels = live.levels(at: now, predicted: predicted),
+              let height = levels.level(at: now, predicted: predicted),
+              let stretch = levels.stretches.last else { return card }
+        graph.liveRun = levels.times(in: stretch, samples: graph.points.map(\.time)).compactMap { time in
+            levels.level(at: time, predicted: predicted).map { .init(time: time, value: $0) }
+        }
+        card.graph = graph
+        card.liveHeight = height
+        card.liveAttribution = live.attribution
+        return card
+    }
+}
 
 // MARK: - On the detail
 

@@ -32,7 +32,8 @@ struct NextEventContentView: View {
                         .accessibilityLabel(mark.label)
                 }
             }
-            ConditionsItem(reading: card.reading, compact: true)
+            ConditionsItem(reading: card.reading, compact: true, liveHeight: card.liveHeight,
+                           showLiveDot: card.liveHeight != nil)
             // A derived gate has no curve, so its next slack has no other
             // home than a line.
             if let next = card.nextSlack {

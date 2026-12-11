@@ -200,6 +200,92 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
     }
 }
 
+
+@MainActor final class WidgetLiveTideTests: XCTestCase {
+    func testLosAngelesOuterHarborWidgetResolvesItsGauge() throws {
+        let record = try XCTUnwrap(WidgetStationLoader.loadRecord(id: "noaa/9410660"))
+        XCTAssertEqual(WidgetLiveTide.gauge(for: record, premium: true),
+                       .stillwell(StillwellGauge(gauge: "coops/9410660", tideStation: "noaa/9410660", chartDatum: "MLLW")))
+    }
+
+    func testVictoriaUsesCHSObservationsForTheFittedStation() async throws {
+        let info = try XCTUnwrap(ChsStationInfo.all.first { $0.id == "chs/07120" })
+        let model = ChsModel(stationID: info.id, iwlsID: "5cebf1df3d0f4a073c4bbd1e", iwlsName: "Victoria Harbour",
+                             fittedAt: .now, fitStartMs: 0, fitEndMs: 0, offset: 1.5, rms: 0, constituents: [])
+        let record = info.record(with: model)
+        let widget = WidgetRecord.tide(record, station: record.harmonicStation)
+        let gauge = try XCTUnwrap(WidgetLiveTide.gauge(for: widget, premium: true))
+        XCTAssertEqual(gauge, .chs(stationID: model.iwlsID))
+        XCTAssertNil(WidgetLiveTide.gauge(for: widget, premium: false))
+        var noGauge = info
+        noGauge.live = ChsLiveAvailability(available: false, checked_at: "2026-12-06T16:22:07Z")
+        let silentGauge = noGauge.record(with: model)
+        XCTAssertEqual(WidgetLiveTide.gauge(for: .tide(silentGauge, station: record.harmonicStation), premium: true), gauge)
+        noGauge.live = nil
+        let predictionsOnly = noGauge.record(with: model)
+        XCTAssertNil(WidgetLiveTide.gauge(for: .tide(predictionsOnly, station: record.harmonicStation), premium: true))
+
+        let now = iso("2026-12-11T05:20:00Z")
+        let ask = LiveAsk(from: now - 7200, to: now)
+        let data = Data("""
+        [{"eventDate":"2026-12-11T05:17:00Z","qcFlagCode":"1","value":0.641},
+         {"eventDate":"2026-12-11T05:18:00Z","qcFlagCode":"1","value":0.637},
+         {"eventDate":"2026-12-11T05:19:00Z","qcFlagCode":"3","value":9.0}]
+        """.utf8)
+        let answer = ChsObservationSource.parse(data, ask: ask)
+        let source = ScriptedSource([answer])
+        let loaded = await WidgetLiveTide.fetch(gauge, at: now, source: source)
+        let live = try XCTUnwrap(loaded)
+        let card = WidgetCard.build(widget, now: now, live: live)
+        XCTAssertEqual(card.liveHeight, 0.637)
+        XCTAssertEqual(card.liveObservationTime, iso("2026-12-11T05:18:00Z"))
+        XCTAssertEqual(card.graph?.liveRun.last?.time, card.liveObservationTime)
+        XCTAssertEqual(card.liveAttribution, ["Canadian Hydrographic Service"])
+        XCTAssertNil(WidgetCard.build(widget, now: live.expiresAt, live: live).liveHeight)
+    }
+
+    func testPremiumHomeWidgetUsesStillwellLevelsUntilTheyExpire() async throws {
+        let now = iso("2026-12-06T21:40:00Z")
+        let record = try XCTUnwrap(TideStationRecord.record(id: TideStationRecord.fridayHarborID))
+        let station = record.engineStation
+        let widget = WidgetRecord.tide(record, station: station)
+        guard case .stillwell(let gauge)? = WidgetLiveTide.gauge(for: widget, premium: true)
+        else { return XCTFail("Expected a Stillwell gauge") }
+        XCTAssertNil(WidgetLiveTide.gauge(for: widget, premium: false))
+
+        let ask = LiveAsk(from: now - 7200, to: now)
+        guard case let .levels(readings, credit) = parseStillwellLevels(
+            status: 200, body: Data(recorded.utf8), gauge: gauge, from: ask.from, to: ask.to
+        ) else { return XCTFail("Expected a valid gauge response") }
+        let future = LiveReading(time: now + 20, level: 8)
+        let source = ScriptedSource([.readings(readings + [future], attribution: credit), .failed])
+        let fetched = await WidgetLiveTide.fetch(.stillwell(gauge), at: now, source: source)
+        let live = try XCTUnwrap(fetched)
+        XCTAssertEqual(source.asked, [ask])
+
+        let predicted: (Date) -> Double? = { time in
+            station.heights(from: time, to: time + 1, step: 1).first?.height
+        }
+        let levels = try XCTUnwrap(LiveLevels(readings: readings, predicted: predicted, now: now, reach: stillwellReach))
+        let card = WidgetCard.build(widget, now: now, live: live)
+        XCTAssertEqual(card.liveHeight, levels.level(at: now, predicted: predicted))
+        XCTAssertNotNil(card.liveHeight)
+        XCTAssertEqual(card.liveAttribution, credit)
+        XCTAssertEqual(card.graph?.liveRun.last?.value, card.liveHeight)
+
+        let expiry = try XCTUnwrap(readings.last?.time) + stillwellReach
+        XCTAssertEqual(live.expiresAt, expiry)
+        let later = now + 1800
+        let expectedLater = LiveLevels(readings: readings, predicted: predicted, now: later, reach: stillwellReach)
+        XCTAssertEqual(WidgetCard.build(widget, now: later, live: live).liveHeight,
+                       expectedLater?.level(at: later, predicted: predicted))
+        XCTAssertNil(WidgetCard.build(widget, now: expiry, live: live).liveHeight)
+        XCTAssertTrue(WidgetCard.build(widget, now: expiry, live: live).liveAttribution.isEmpty)
+        let failed = await WidgetLiveTide.fetch(.stillwell(gauge), at: now, source: source)
+        XCTAssertNil(failed)
+    }
+}
+
 @MainActor final class LiveReadingsStoreTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_790_000_000)
     private let hour: TimeInterval = 3600
