@@ -5,6 +5,22 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const end = new Date("2026-09-01T00:00:00Z");
+// Each series' fit grid: ChsTideFit.sampleMinutes for wlp and
+// ChsCurrentFit.sampleMinutes for the currents, in SlackwaterKit.
+// IwlsFixtureTests' testRecordingIsOnTheFitGrids fails when a recorded grid
+// differs from its fit's, and the recording has to be refreshed.
+const TIDE_GRID_MS = 15 * 60_000;
+const CURRENT_GRID_MS = 15 * 60_000;
+export const gridMs = (code) => (code === "wlp" ? TIDE_GRID_MS : CURRENT_GRID_MS);
+
+// IWLS writes whole-second UTC dates, the one form the app's decoder reads. A
+// date in another form, or one that parses only by normalizing, such as
+// February 31, is corrupt.
+function parseEventDate(eventDate) {
+  const time = Date.parse(eventDate);
+  if (!Number.isFinite(time)) return NaN;
+  return eventDate === new Date(time).toISOString().replace(".000Z", "Z") ? time : NaN;
+}
 const targets = [
   { key: "victoria", name: "Victoria Harbour", latitude: 48.424363, longitude: -123.370828, days: 60, codes: ["wlp"] },
   { key: "active", name: "Active Pass", latitude: 48.8604, longitude: -123.3128, days: 60, codes: ["wcsp1", "wcdp1"], metadata: true },
@@ -31,17 +47,18 @@ export function validate(recording) {
       throw new Error(`${target.key}: current directions are missing`);
     for (const code of target.codes) {
       const samples = station.series?.[code];
-      if (!Array.isArray(samples) || !samples.length || samples.some((sample) => !Number.isFinite(sample.value) || !Date.parse(sample.eventDate)))
+      if (!Array.isArray(samples) || !samples.length || samples.some((sample) => !Number.isFinite(sample.value) || !Number.isFinite(parseEventDate(sample.eventDate))))
         throw new Error(`${target.key}: ${code} has no valid samples`);
-      const times = samples.map((sample) => Date.parse(sample.eventDate));
-      const grid = times.filter((time) => time % 900_000 === 0);
+      const step = gridMs(code);
+      const times = samples.map((sample) => parseEventDate(sample.eventDate));
+      const grid = times.filter((time) => time % step === 0);
       const offGrid = times.length - grid.length;
       if (new Set(times).size !== times.length ||
           grid[0] !== end.getTime() - target.days * 86_400_000 || grid.at(-1) !== end.getTime() ||
           times.some((time, index) => index > 0 && time <= times[index - 1]) ||
-          grid.some((time, index) => index > 0 && time - grid[index - 1] !== 900_000) ||
+          grid.some((time, index) => index > 0 && time - grid[index - 1] !== step) ||
           offGrid !== (target.key === "victoria" ? 1 : 0))
-        throw new Error(`${target.key}: ${code} is not a complete sorted 15-minute grid`);
+        throw new Error(`${target.key}: ${code} is not a complete sorted ${step / 60_000}-minute grid`);
     }
   }
   return recording;
@@ -106,8 +123,8 @@ export async function refresh(options = {}) {
       }
       const unique = [...new Map(samples.map((sample) => [sample.eventDate, sample])).values()];
       if (code === "wlp") {
-        const offGrid = unique.find((sample) => Date.parse(sample.eventDate) % 900_000 !== 0);
-        entry.series[code] = unique.filter((sample) => Date.parse(sample.eventDate) % 900_000 === 0);
+        const offGrid = unique.find((sample) => Date.parse(sample.eventDate) % gridMs(code) !== 0);
+        entry.series[code] = unique.filter((sample) => Date.parse(sample.eventDate) % gridMs(code) === 0);
         if (offGrid) entry.series[code].push(offGrid);
         entry.series[code].sort((a, b) => Date.parse(a.eventDate) - Date.parse(b.eventDate));
       } else entry.series[code] = unique.sort((a, b) => Date.parse(a.eventDate) - Date.parse(b.eventDate));

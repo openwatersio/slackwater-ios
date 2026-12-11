@@ -7,7 +7,7 @@ import test from "node:test";
 import { prepare, refresh } from "./iwls-fixtures.mjs";
 
 const samples = (days) => Array.from({ length: days * 96 + 1 }, (_, index) => ({
-  eventDate: new Date(Date.parse("2026-09-01T00:00:00Z") - (days * 96 - index) * 900_000).toISOString(), value: 1,
+  eventDate: new Date(Date.parse("2026-09-01T00:00:00Z") - (days * 96 - index) * 900_000).toISOString().replace(".000Z", "Z"), value: 1,
 }));
 const valid = {
   schemaVersion: 1,
@@ -16,7 +16,7 @@ const valid = {
   stations: [
     { key: "victoria", id: "v", officialName: "Victoria Harbour", latitude: 48, longitude: -123,
       metadata: null, series: { wlp: [...samples(60), {
-        eventDate: "2026-07-03T00:01:00.000Z", value: 1,
+        eventDate: "2026-07-03T00:01:00Z", value: 1,
       }].sort((a, b) => Date.parse(a.eventDate) - Date.parse(b.eventDate)) } },
     ...[["active", 60], ["dodd", 210], ["sechelt", 10]].map(([key, days]) => ({ key, id: key, officialName: key,
       latitude: 49, longitude: -123, metadata: { floodDirection: 1, ebbDirection: 181 },
@@ -67,4 +67,14 @@ test("validation rejects incomplete recording windows", async () => {
   truncated.stations.find((station) => station.key === "active").series.wcsp1.shift();
   await writeFile(join(dir, "iwls-recording.json"), JSON.stringify(truncated));
   await assert.rejects(prepare({ fixtureDir: dir, staged: join(dir, "staged.json") }), /15-minute grid/);
+
+  // Date.parse reads February 31 as March 3, and the app reads no milliseconds.
+  for (const [from, to] of [["2026-03-03T00:00:00Z", "2026-02-31T00:00:00Z"],
+                            ["2026-03-03T00:00:00Z", "2026-03-03T00:00:00.000Z"]]) {
+    const corrupt = structuredClone(valid);
+    const dodd = corrupt.stations.find((station) => station.key === "dodd").series.wcsp1;
+    dodd.find((sample) => sample.eventDate === from).eventDate = to;
+    await writeFile(join(dir, "iwls-recording.json"), JSON.stringify(corrupt));
+    await assert.rejects(prepare({ fixtureDir: dir, staged: join(dir, "staged.json") }), /no valid samples/, to);
+  }
 });

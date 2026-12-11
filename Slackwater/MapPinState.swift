@@ -91,8 +91,9 @@ struct PinState: Equatable {
 let PIN_GAUGE_BUCKETS = 8
 
 /// A fitted tide record's pin state. The tone is not `cardState(at:)` — that
-/// computes 30h searches the pin discards; the hybrid is the load-bearing
-/// shortcut. `testPinSourceBuildsForTheCameraNotTheWorld` budgets the scan
+/// computes a 30h search the pin would discard; the hybrid is the
+/// load-bearing shortcut. The gauge searches ±15h, and further only on a side
+/// with no turn (`tideGaugeTurns`). `testPinSourceBuildsForTheCameraNotTheWorld` budgets the scan
 /// and the state together at 0.25s, at a harbour and over a continent alike,
 /// and the readout's one extra height sample per pin lives inside it.
 /// `detailed` is the zoom's answer to "is a gauge or a reading drawn here":
@@ -114,14 +115,10 @@ func tidePinState(_ record: TideStationRecord, at now: Date,
         .heights(from: now, to: now.addingTimeInterval(1), step: 1).first?.height
     else { return PinState(state: state) }
     // The gauge: where the height sits between the surrounding extremes.
-    // ±15h brackets a turn either side almost everywhere; where it doesn't,
-    // or its turns disagree with the colour, the pin draws a dot.
+    // Where its turns disagree with the colour, the pin draws a dot.
     let gauge: Int? = {
-        let extremes = station.extremes(from: now.addingTimeInterval(-15 * 3600),
-                                        to: now.addingTimeInterval(15 * 3600))
-        guard let prev = extremes.last(where: { $0.time <= now }),
-              let next = extremes.first(where: { $0.time > now }),
-              let bounds = tideGaugeBounds(prev: prev, next: next, rising: rising) else { return nil }
+        guard let turns = tideGaugeTurns(station, at: now),
+              let bounds = tideGaugeBounds(prev: turns.prev, next: turns.next, rising: rising) else { return nil }
         let lo = bounds.lo, hi = bounds.hi
         guard hi - lo > 0.01 else { return nil }
         let f = min(1, max(0, (height - lo) / (hi - lo)))

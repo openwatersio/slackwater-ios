@@ -197,9 +197,28 @@ final class IwlsFixtureTests: XCTestCase {
 
         let victoria = try XCTUnwrap(fixture.stations.first { $0.key == "victoria" })
         let decoded = try samples(victoria, "wlp")
-        XCTAssert(decoded.contains { $0.t.truncatingRemainder(dividingBy: 900_000) != 0 },
+        XCTAssert(decoded.contains { $0.t.truncatingRemainder(dividingBy: ChsGrid.tideSeconds * 1000) != 0 },
                   "the raw recording must retain one native off-grid wlp sample")
-        XCTAssertGreaterThan(decoded.filter { $0.t.truncatingRemainder(dividingBy: 900_000) == 0 }.count, 5_000)
+        XCTAssertGreaterThan(decoded.filter { $0.t.truncatingRemainder(dividingBy: ChsGrid.tideSeconds * 1000) == 0 }.count, 5_000)
+    }
+
+    /// The recorder keeps each series on a grid (`gridMs` in
+    /// scripts/iwls-fixtures.mjs). The fits would still run and pass on
+    /// another grid's samples, so a change to either needs a new recording.
+    func testRecordingIsOnTheFitGrids() throws {
+        for station in try recording().stations {
+            for code in station.series.keys {
+                let grid = code == "wlp" ? ChsGrid.tideSeconds * 1000 : ChsGrid.ms
+                let decoded = try samples(station, code)
+                XCTAssertEqual(decoded.count, station.series[code]?.count, "\(station.key) \(code) decodes every sample")
+                let times = decoded.map(\.t).filter { $0.truncatingRemainder(dividingBy: grid) == 0 }
+                XCTAssertEqual(decoded.count - times.count, station.key == "victoria" ? 1 : 0,
+                               "\(station.key) \(code) has samples off the fit's \(grid / 60_000)-minute grid")
+                XCTAssertGreaterThan(times.count, 1, "\(station.key) \(code)")
+                XCTAssert(zip(times, times.dropFirst()).allSatisfy { $1 - $0 == grid },
+                          "\(station.key) \(code) is not on the fit's \(grid / 60_000)-minute grid")
+            }
+        }
     }
 
     func testRealFitterPredictsHeldOutVictoriaSamples() async throws {
@@ -268,7 +287,7 @@ final class IwlsFixtureTests: XCTestCase {
             let heldStart = try XCTUnwrap(held.first)
             let heldEnd = try XCTUnwrap(held.last)
             let predicted = engine.speeds(from: Date(timeIntervalSince1970: heldStart.t / 1000),
-                                          to: Date(timeIntervalSince1970: heldEnd.t / 1000), step: 900)
+                                          to: Date(timeIntervalSince1970: heldEnd.t / 1000), step: ChsGrid.seconds)
             let byTime = Dictionary(predicted.map { ($0.time.timeIntervalSince1970 * 1000, $0.speed) },
                                     uniquingKeysWith: { first, _ in first })
             let errors = held.compactMap { sample in byTime[sample.t].map { $0 - sample.v } }

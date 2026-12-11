@@ -211,6 +211,34 @@ func tideGaugeBounds(prev: TideExtreme, next: TideExtreme, rising: Bool) -> (lo:
     return (min(prev.height, next.height), max(prev.height, next.height))
 }
 
+/// The turns either side of `now` that a gauge draws between. ±15h brackets
+/// them almost everywhere and keeps the map's per-pin search short. A side
+/// with no turn searches on out to `TIDE_NEXT_TURN_REACH`, where a
+/// micro-tidal gauge can still have one (#751). A caller that already holds
+/// the turns after `now` passes them as `ahead`, and the next turn is the
+/// first of them.
+func tideGaugeTurns(_ station: any TidePredicting, at now: Date,
+                    ahead: [TideExtreme]? = nil) -> (prev: TideExtreme, next: TideExtreme)? {
+    let near: TimeInterval = 15 * 3600
+    // The engine rounds a search's ends outward, so turns clip to the reach.
+    let reach = now.addingTimeInterval(-TIDE_NEXT_TURN_REACH)...now.addingTimeInterval(TIDE_NEXT_TURN_REACH)
+    let extremes = station.extremes(from: now.addingTimeInterval(-near),
+                                    to: ahead == nil ? now.addingTimeInterval(near) : now)
+    let prev = extremes.last(where: { $0.time <= now })
+        ?? station.extremes(from: reach.lowerBound, to: now.addingTimeInterval(-near))
+            .last(where: { $0.time <= now && reach.contains($0.time) })
+    let next: TideExtreme?
+    if let ahead {
+        next = ahead.first.flatMap { reach.contains($0.time) ? $0 : nil }
+    } else {
+        next = extremes.first(where: { $0.time > now })
+            ?? station.extremes(from: now.addingTimeInterval(near), to: reach.upperBound)
+                .first(where: { $0.time > now && reach.contains($0.time) })
+    }
+    guard let prev, let next else { return nil }
+    return (prev, next)
+}
+
 /// What a list card shows: height now, direction, next turn. Heights in metres.
 struct CardState {
     let height: Double
