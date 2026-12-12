@@ -359,7 +359,7 @@ struct LiveVisit: Equatable {
 struct LiveLegend: View {
     var body: some View {
         HStack(spacing: 16) {
-            item(String(localized: "Live readings", comment: "Legend under a tide station's chart: the line drawn from gauge measurements."),
+            item(String(localized: "Live readings", comment: "The live gauge line in the chart legend and the heading for gauge credits in Settings."),
                  color: SN.paper)
             item(String(localized: "Predictions", comment: "Legend under a tide station's chart: the predicted tide line."),
                  color: SN.graphLine)

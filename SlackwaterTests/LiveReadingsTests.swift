@@ -146,6 +146,12 @@ final class LiveGateTests: XCTestCase {
         XCTAssertEqual(try fridayHarbor().stillwellGauge, "coops/9449880")
     }
 
+    func testBundledGaugeNetworksMatchTheCreditsInAbout() {
+        let networks = TideStationRecord.all.compactMap { $0.stillwellGauge?.components(separatedBy: "/").first }
+        XCTAssertEqual(Set(networks), ["coops", "kartverket"],
+                       "Check the gauge credits in About and SettingsLayoutTests when the bundled networks change.")
+    }
+
     func testAPremiumReaderAsksTheRecordsGaugeOnItsChartDatum() throws {
         XCTAssertEqual(liveGauge(for: try fridayHarbor(), premium: true, preview: false),
                        StillwellGauge(gauge: "coops/9449880", tideStation: "noaa/9449880", chartDatum: "MLLW"))

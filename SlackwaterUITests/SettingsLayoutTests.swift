@@ -316,7 +316,11 @@ final class SettingsLayoutTests: ScreenshotTestCase {
             XCTAssert(app.staticTexts["License"].exists)
             XCTAssert(app.staticTexts["Version"].exists)
         }
-        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'NOAA National Ocean Service, CO-OPS'")).firstMatch.exists)
+        for credit in ["NOAA National Ocean Service, CO-OPS", "Norwegian Mapping Authority, Hydrographic Service",
+                       "Canadian Hydrographic Service", "Stillwell (Open Waters, CC BY 4.0)"] {
+            XCTAssert(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", credit)).firstMatch.exists,
+                      "Missing live reading credit for \(credit)")
+        }
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'NOAA CO-OPS'")).firstMatch.exists)
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'OpenFreeMap'")).firstMatch.exists)
         app.navigationBars.buttons.firstMatch.tap()

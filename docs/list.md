@@ -238,6 +238,8 @@ With Premium, tide cards in My Location and Favorites request the last two hours
 
 With Premium, the small and medium Home Screen widgets request observations for tide stations with a live gauge. Stillwell readings use the same smoothing as the station detail. For fitted CHS stations with a live gauge, the widget requests observations directly from CHS and shows the latest measured height and its time. The Stillwell line has a white marker. CHS observations appear as a height and timestamp alongside the prediction chart. Tide direction and upcoming turns use predictions. The widget asks for another timeline after 30 minutes when it gets fresh readings and after an hour when the gauge is quiet or the request fails. The timeline includes a prediction entry when the observation reaches 45 minutes old. iOS controls when it displays that entry and requests a new timeline.
 
+Slackwater uses [Stillwell’s attribution guidance](https://github.com/openwatersio/stillwell#license) with a placement exception for My Location, Favorites and Home Screen widgets. These compact views omit the source line. Station details show every credit returned with live readings. Settings → About → Data & attribution lists the live sources, including the Canadian Hydrographic Service. Check that list when updating the station database.
+
 ## 7. Search
 
 The Search action opens a full-screen overlay above the list, the map, and the regular-width detail pane. Each opening starts with an empty query and focuses the field. While search is open, the surface beneath it is hidden from assistive technology.

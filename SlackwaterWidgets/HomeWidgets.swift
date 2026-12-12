@@ -91,7 +91,8 @@ private struct ObservationTime: View {
 
     var body: some View {
         if let time = card.liveObservationTime {
-            Text(cardTime(time, card.graph?.tz ?? .current))
+            Text("Measured at \(cardTime(time, card.graph?.tz ?? .current))",
+                 comment: "Card or Home Screen widget caption. The time is when the gauge measured the water level, in the station’s time zone.")
                 .font(.system(size: 8).monospacedDigit())
                 .foregroundStyle(SN.foam.opacity(0.85))
                 .padding(.horizontal, 8)
