@@ -833,6 +833,7 @@ jobs:
           xcrun simctl bootstatus "$phone" -b
           xcrun simctl bootstatus "$watch" -b
           echo "watch=$watch" >> "$GITHUB_OUTPUT"
+          echo "phone=$phone" >> "$GITHUB_OUTPUT"
       - name: Run watch behavior tests
         id: tests
         timeout-minutes: 35
@@ -858,6 +859,17 @@ jobs:
                                       and .totalTestCount == .passedTests + .skippedTests)
                        | "Watch UI tests — \(.passedTests) passed, \(.failedTests) failed, \(.skippedTests) skipped."' \
             >> "$GITHUB_STEP_SUMMARY" || { echo "::error::Watch bundle does not report a passing run"; exit 1; }
+      - name: Restart the simulator pair after an XCTest service failure
+        if: steps.tests.outputs.failed == 'true'
+        timeout-minutes: 10
+        env:
+          WATCH_UDID: ${{ steps.devices.outputs.watch }}
+          PHONE_UDID: ${{ steps.devices.outputs.phone }}
+        run: |
+          xcrun simctl shutdown "$WATCH_UDID"
+          xcrun simctl shutdown "$PHONE_UDID"
+          xcrun simctl bootstatus "$PHONE_UDID" -b
+          xcrun simctl bootstatus "$WATCH_UDID" -b
       - name: Retry watch tests after an XCTest service failure
         if: steps.tests.outputs.failed == 'true'
         # Main replays the full suite after enumerating the tests.
