@@ -16,6 +16,7 @@ from pathlib import Path
 TARGET = "SlackwaterWatchUITests"
 APP = r"io\.openwaters\.slackwater\.watchkitapp"
 TERMINATION = re.compile(rf"Failed to terminate {APP}:\d+: Failed to terminate {APP}:\d+")
+MISSING_PID = "Application 'io.openwaters.slackwater.watchkitapp' does not have a process ID"
 SERVICE = re.compile(
     rf"Failed to launch <XCUIApplicationImpl: [^>\n]+ {APP} at [^>\n]+> via Xcode: "
     rf"Timed out while launching application via Xcode\.|{TERMINATION.pattern}"
@@ -58,13 +59,17 @@ def verify(summary, tree, *, rerun=False):
     issues = summary["testFailures"]
     messages = [n["name"] for n in nodes(tree, "Failure Message")]
     eligible = SERVICE if os.environ.get("GITHUB_EVENT_NAME") == "pull_request" else TERMINATION
+    # After XCTest fails to terminate the app, a subsequent launch can lose its PID.
+    # Require the termination evidence in both xcresult views before qualifying that error.
+    failure_texts = [i["failureText"] for i in issues]
+    terminated = all(any(TERMINATION.fullmatch(m) for m in view) for view in (messages, failure_texts))
     if rerun:
         if summary["result"] != "Passed" or counts["Failed"] or issues or messages:
             raise ValueError("Watch retry did not pass")
     elif (summary["result"] != "Failed" or not failed or not messages
           or any(not list(nodes([case], "Failure Message")) for case in cases if case["result"] == "Failed")
           or {i["targetName"] + "/" + i["testIdentifierString"] for i in issues} != set(failed)
-          or not all(eligible.fullmatch(m) for m in messages + [i["failureText"] for i in issues])):
+          or not all(eligible.fullmatch(m) or (terminated and m == MISSING_PID) for m in messages + failure_texts)):
         raise ValueError("Watch failures include an assertion, an unknown error, or missing XCTest service evidence")
     skipped = {TARGET + "/" + case["nodeIdentifier"] for case in cases if case["result"] == "Skipped"}
     return seen, failed, skipped

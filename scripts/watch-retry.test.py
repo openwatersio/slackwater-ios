@@ -101,6 +101,14 @@ class WatchRetryTest(unittest.TestCase):
             self.run_recovery([GOOD, (B, "Failed", [LAUNCH])], [A, B], [])
         self.assertEqual(self.reruns, [])
 
+    @patch.dict(watch.os.environ, GITHUB_EVENT_NAME="push")
+    def test_missing_pid_requires_termination_evidence(self):
+        initial = [GOOD, (B, "Failed", [STOP]), (C, "Failed", [watch.MISSING_PID])]
+        self.run_recovery(initial, [A, B, C], [GOOD, (B, "Passed", []), (C, "Passed", [])])
+        with self.assertRaises(ValueError):
+            self.run_recovery([GOOD, (C, "Failed", [watch.MISSING_PID])], [A, C], [])
+        self.assertEqual(self.reruns, [])
+
     def test_failed_retry_reports_each_attempted_method(self):
         initial = [GOOD, (B, "Failed", [LAUNCH]), (C, "Failed", [STOP])]
         with self.assertRaises(watch.subprocess.CalledProcessError):
