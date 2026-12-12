@@ -34,7 +34,7 @@ struct NextEventView: View {
             } else if let card = entry.card {
                 VStack(spacing: 0) {
                     NextEventContentView(card: card, mark: card.locationMark ? .location : nil)
-                    GaugeCredit(card: card)
+                    ObservationTime(card: card)
                 }
             } else {
                 // Content margins are off, so the empty state pads itself.
@@ -74,7 +74,7 @@ struct DayCurveView: View {
             } else if let card = entry.card {
                 VStack(spacing: 0) {
                     DayCurveContentView(card: card, sky: entry.sky)
-                    GaugeCredit(card: card)
+                    ObservationTime(card: card)
                 }
             } else {
                 Text("Open Slackwater to download this station")
@@ -86,17 +86,14 @@ struct DayCurveView: View {
     }
 }
 
-private struct GaugeCredit: View {
+private struct ObservationTime: View {
     let card: WidgetCard
 
     var body: some View {
-        if !card.liveAttribution.isEmpty {
-            let time = card.liveObservationTime.map { cardTime($0, card.graph?.tz ?? .current) }
-            Text((card.liveAttribution + [time].compactMap { $0 }).joined(separator: " · "))
+        if let time = card.liveObservationTime {
+            Text(cardTime(time, card.graph?.tz ?? .current))
                 .font(.system(size: 8).monospacedDigit())
                 .foregroundStyle(SN.foam.opacity(0.85))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 8)
                 .padding(.bottom, 3)
         }

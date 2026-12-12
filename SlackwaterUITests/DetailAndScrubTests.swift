@@ -840,6 +840,10 @@ final class DetailAndScrubTests: ScreenshotTestCase {
         XCTAssert(spoken.appears(within: 10), "back at now, the reading is no longer a live level")
         XCTAssert(legend.exists, "back at now, the live line is gone")
         save(app, "live-after-now.png")
+
+        let credit = app.staticTexts["detail-live-credit"].firstMatch
+        scrollTo(credit, in: app)
+        XCTAssertTrue(credit.label.contains("Fixture gauge"))
     }
 
     /// Scrubbed into the FUTURE, now is behind you: the Now pill takes the

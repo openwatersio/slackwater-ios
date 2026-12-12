@@ -24,6 +24,13 @@ struct AboutView: View {
                 }
 
                 section(String(localized: "Data & attribution", comment: "Settings section heading.")) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Live readings").fontWeight(.semibold)
+                        Text(verbatim: "NOAA National Ocean Service, CO-OPS")
+                        Text(verbatim: "Norwegian Mapping Authority, Hydrographic Service")
+                        Text(verbatim: "Canadian Hydrographic Service")
+                        Text(verbatim: "Stillwell (Open Waters, CC BY 4.0)")
+                    }
                     Text("US stations: NOAA CO-OPS harmonic constituents (public domain).")
                     Text(
                         "Norwegian stations: harmonic constants © Kartverket (Norwegian Mapping Authority, Hydrographic Service) under CC BY 4.0 (kartverket.no)."

@@ -316,6 +316,7 @@ final class SettingsLayoutTests: ScreenshotTestCase {
             XCTAssert(app.staticTexts["License"].exists)
             XCTAssert(app.staticTexts["Version"].exists)
         }
+        XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'NOAA National Ocean Service, CO-OPS'")).firstMatch.exists)
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'NOAA CO-OPS'")).firstMatch.exists)
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'OpenFreeMap'")).firstMatch.exists)
         app.navigationBars.buttons.firstMatch.tap()

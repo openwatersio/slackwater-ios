@@ -27,8 +27,9 @@ final class ListAndFavoritesTests: ScreenshotTestCase {
                                              "-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
         app.launch()
         // The last fixture reading is at 11:48 UTC, twelve minutes before the fixed clock.
-        let credit = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Fixture gauge · 4:48.*AM")).firstMatch
-        XCTAssert(credit.appears(within: 20))
+        let time = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Measured at 4:48.*AM")).firstMatch
+        XCTAssert(time.appears(within: 20))
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Fixture gauge'")).firstMatch.exists)
         XCTAssert(app.descendants(matching: .any).matching(identifier: "card-tide-reading").firstMatch.label.hasSuffix(", live reading"))
         save(app, "victoria-live.png")
     }
@@ -54,7 +55,7 @@ final class ListAndFavoritesTests: ScreenshotTestCase {
             return XCTFail("The Favorite did not announce a live reading")
         }
         XCTAssertNotEqual(live.label.replacingOccurrences(of: ", live reading", with: ""), prediction)
-        XCTAssert(app.staticTexts["Fixture gauge"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Fixture gauge'")).firstMatch.exists)
         save(app, "list-live-favorite.png")
     }
 
