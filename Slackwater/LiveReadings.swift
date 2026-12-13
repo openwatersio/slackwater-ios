@@ -16,9 +16,22 @@ struct StillwellGauge: Equatable, Sendable {
 /// The gauge a tide station asks for live readings, or nil when it asks nothing. The database links a gauge only on
 /// the record's own chart datum; a subordinate's water is predicted from another station's, so it never asks.
 func liveGauge(for record: TideStationRecord, premium: Bool, preview: Bool) -> StillwellGauge? {
-    guard premium, !preview, !record.isSubordinate, !record.isChs, !record.chartDatum.isEmpty,
+    guard premium, !preview else { return nil }
+    return linkedGauge(for: record)
+}
+
+func linkedGauge(for record: TideStationRecord) -> StillwellGauge? {
+    guard !record.isSubordinate, !record.isChs, !record.chartDatum.isEmpty,
           let gauge = record.stillwellGauge, !gauge.isEmpty else { return nil }
     return StillwellGauge(gauge: gauge, tideStation: record.id, chartDatum: record.chartDatum)
+}
+
+func cardLiveSource(for record: TideStationRecord, enabled: Bool, preview: Bool) -> (any LiveSource)? {
+    guard enabled, !preview else { return nil }
+    if record.isChs, let gauge = record.chsObservationGauge, !gauge.fittedStationID.isEmpty {
+        return ChsObservationSource(gauge: gauge, session: .tideObservations, pacer: IwlsClient.pacer)
+    }
+    return linkedGauge(for: record).map { StillwellSource(gauge: $0) }
 }
 
 /// The credit shown with live readings. Stillwell makes showing every attribution line a condition of use.
@@ -204,9 +217,10 @@ struct ChsObservationSource: LiveSource {
         let timeSeries: [Series]
     }
 
-    private static let pacer = IwlsPacer(interval: 0.5)
+    private static let widgetPacer = IwlsPacer(interval: 0.5)
     let gauge: ChsObservationGauge
     var session: URLSession = .widgetTideObservations
+    var pacer: IwlsPacer = ChsObservationSource.widgetPacer
 
     func ask(_ ask: LiveAsk) async -> LiveAnswer {
         var lookup = URLComponents(string: IwlsClient.base + "/stations")!
@@ -240,7 +254,7 @@ struct ChsObservationSource: LiveSource {
     }
 
     private func get(_ url: URL) async throws -> (Data, Int) {
-        try await Self.pacer.wait()
+        try await pacer.wait()
         let (body, response) = try await session.data(from: url)
         return (body, (response as? HTTPURLResponse)?.statusCode ?? 0)
     }
@@ -402,7 +416,11 @@ struct LiveLegend: View {
     }
 
     func freshHeight(at now: Date) -> Double? {
-        readings.last { (0...stillwellReach).contains(now.timeIntervalSince($0.time)) }?.level
+        freshReading(at: now)?.level
+    }
+
+    func freshReading(at now: Date) -> LiveReading? {
+        readings.last { (0...stillwellReach).contains(now.timeIntervalSince($0.time)) }
     }
 
     /// One request, if one is due. Returns the wait before the next step, or nil once there is nothing more to ask this visit.

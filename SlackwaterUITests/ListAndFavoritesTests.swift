@@ -7,6 +7,32 @@ import UIKit
 import XCTest
 
 final class ListAndFavoritesTests: ScreenshotTestCase {
+    func testGaugeAppearsInFavoritesAndSearch() {
+        let app = launch("-resetRecents", "-seedFavorites", "noaa/9449880",
+                         "-fixLat", "48.5453", "-fixLon", "-123.0125")
+        let gauge = app.descendants(matching: .any).matching(identifier: "card-live-gauge").firstMatch
+        XCTAssert(gauge.appears(within: 15))
+        sleep(3)
+        save(app, "gauge-list.png")
+        openSearch(app, "victoria")
+        XCTAssert(app.staticTexts["Inner Harbour"].firstMatch.appears(within: 10))
+        XCTAssert(gauge.appears(within: 10))
+    }
+
+    func testVictoriaFavoriteShowsObservationTime() {
+        let app = XCUIApplication()
+        app.launchEnvironment["TZ"] = "UTC"
+        app.launchArguments = testArguments(["-locDenied", "-resetRecents", "-seedFavorites", "chs/07120",
+                                             "-seedTideModel", "chs/07120", "-seedPremium", "-liveFixture",
+                                             "-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
+        app.launch()
+        // The last fixture reading is at 11:48 UTC, twelve minutes before the fixed clock.
+        let credit = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Fixture gauge · 4:48.*AM")).firstMatch
+        XCTAssert(credit.appears(within: 20))
+        XCTAssert(app.descendants(matching: .any).matching(identifier: "card-tide-reading").firstMatch.label.hasSuffix(", live reading"))
+        save(app, "victoria-live.png")
+    }
+
     func testFavoriteUpdatesToAFreshLiveLevel() {
         let token = UUID().uuidString
         let app = launch("-locDenied", "-resetRecents", "-seedFavorites", "noaa/9449880",
