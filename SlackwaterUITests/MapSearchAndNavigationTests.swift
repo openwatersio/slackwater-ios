@@ -491,6 +491,8 @@ final class MapSearchAndNavigationTests: ScreenshotTestCase {
         XCTAssert(map.appears(within: 5))
         sleep(5)  // tiles + camera for the tap below; neither reaches XCUITest
         map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let gauge = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Has a live gauge")).firstMatch
+        XCTAssert(gauge.appears(within: 5), "Friday Harbor's map preview should mark its gauge")
         tapThroughPreview(app)
         XCTAssert(app.staticTexts["Today"].appears(within: 5),
                   "the pin tap did not open a detail")

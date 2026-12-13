@@ -73,7 +73,7 @@ struct StationItemCard: View {
         switch item {
         case .tide(let info): StationCardView(info: info, imperial: imperial, km: km, eager: eager, liveEnabled: liveEnabled)
         case .current(let info): CurrentCardView(info: info, km: km, eager: eager)
-        case .chs(let info): ChsCardView(info: info, imperial: imperial, km: km, eager: eager)
+        case .chs(let info): ChsCardView(info: info, imperial: imperial, km: km, eager: eager, liveEnabled: liveEnabled)
         case .chsGate(let gate): ChsGateCardView(gate: gate, km: km)
         case .chsCurrent(let gate): ChsCurrentGateCardView(gate: gate, km: km, eager: eager)
         }
@@ -90,6 +90,9 @@ struct StationCardView: View {
     /// CHS-fitted port already has one and hands it over directly.
     private let resolve: @Sendable () async -> TideStationRecord?
     private let liveEnabled: Bool
+    private let chsLive: Bool
+    private let observationZone: TimeZone?
+    @State private var hasLinkedGauge = false
     private let preview: ChsTidePreview?
     private let status: CardStatus?
     private let statusDetail: String?
@@ -106,13 +109,15 @@ struct StationCardView: View {
     private var refreshKey: String { "\(inputKey)-\(refreshTime?.timeIntervalSince1970 ?? 0)" }
 
     init(record: TideStationRecord, imperial: Bool, km: Double? = nil, eager: Bool = false,
-         preview: ChsTidePreview? = nil, status: CardStatus? = nil, statusDetail: String? = nil, downloadProgress: Double? = nil) {
+         liveEnabled: Bool = false, chsLive: Bool = false, preview: ChsTidePreview? = nil, status: CardStatus? = nil, statusDetail: String? = nil, downloadProgress: Double? = nil) {
         name = record.name
         region = record.region
         self.imperial = imperial
         self.km = km
         resolve = { record }
-        liveEnabled = false
+        self.liveEnabled = liveEnabled
+        self.chsLive = chsLive
+        observationZone = record.isChs ? record.tz : nil
         self.preview = preview
         self.status = status
         self.statusDetail = statusDetail
@@ -124,6 +129,8 @@ struct StationCardView: View {
         name = info.name
         region = info.region
         self.liveEnabled = liveEnabled
+        chsLive = false
+        observationZone = nil
         self.imperial = imperial
         self.km = km
         resolve = { await info.resolveTideRecord() }
@@ -152,6 +159,7 @@ struct StationCardView: View {
         let seeded = tideSeeds.value(for: "\(record.id)-\(imperial)-\(preview?.fetchedAt.timeIntervalSince1970 ?? 0)", now: now) {
             (record.cardState(at: now, station: station), record.cardGraph(at: now, imperial: imperial, station: station))
         }
+        _hasLinkedGauge = State(initialValue: linkedGauge(for: record) != nil)
         _state = State(initialValue: seeded.value.0)
         _graph = State(initialValue: seeded.value.1)
         _calculatedAt = State(initialValue: seeded.at)
@@ -159,18 +167,21 @@ struct StationCardView: View {
     }
 
     var body: some View {
-        let liveHeight = liveEnabled ? liveReadings?.freshHeight(at: cardCalculationTime(refreshTime)) : nil
+        let observation = liveEnabled ? liveReadings?.freshReading(at: cardCalculationTime(refreshTime)) : nil
+        let liveHeight = observation?.level
         let fetching = liveEnabled && scenePhase == .active && liveReadings?.fetching == true
         VStack(spacing: 4) {
             StationCard(name: name, region: region, km: km, status: status, usableWhileDownloading: preview != nil, statusDetail: statusDetail, downloadProgress: downloadProgress, graph: graph) {
                 if let state {
                     ConditionsItem(reading: .tide(state, imperial: imperial), liveHeight: liveHeight,
-                                   showLiveDot: fetching || liveHeight != nil, pulseLiveDot: fetching && !uiTestQuiet)
+                                   showsGauge: chsLive || hasLinkedGauge, showLiveDot: fetching || liveHeight != nil,
+                                   pulseLiveDot: fetching && !uiTestQuiet)
                 }
             }
-            if liveHeight != nil, let liveReadings {
-                Text(liveReadings.attribution.joined(separator: " · "))
-                    .font(.caption2)
+            if let observation, let liveReadings {
+                let time = observationZone.map { [cardTime(observation.time, $0)] } ?? []
+                Text((liveReadings.attribution + time).joined(separator: " · "))
+                    .font(.caption2.monospacedDigit())
                     .foregroundStyle(SN.foam.opacity(0.7))
                     .multilineTextAlignment(.center)
             }
@@ -194,6 +205,7 @@ struct StationCardView: View {
                 (record.cardState(at: now, station: station),
                  record.cardGraph(at: now, imperial: imperial, station: station))
             }) else { return }
+            hasLinkedGauge = linkedGauge(for: record) != nil
             state = result.0
             graph = result.1
             calculatedAt = now
@@ -204,7 +216,7 @@ struct StationCardView: View {
     private func followGauge() async {
         if liveReadings == nil {
             guard let record = await resolve(), !Task.isCancelled,
-                  let link = liveGauge(for: record, premium: liveEnabled, preview: preview != nil) else { return }
+                  let source = cardLiveSource(for: record, enabled: liveEnabled, preview: preview != nil) else { return }
             #if DEBUG
             if FixtureLiveSource.enabled {
                 liveReadings = LiveReadingsStore(source: FixtureLiveSource(station: record.engineStation, delay: .seconds(6)),
@@ -212,11 +224,15 @@ struct StationCardView: View {
             }
             #endif
             if liveReadings == nil, !networkKillSwitch {
-                liveReadings = LiveReadingsStore(source: StillwellSource(gauge: link), recentOnly: true)
+                liveReadings = LiveReadingsStore(source: source, recentOnly: true)
             }
         }
         await liveReadings?.run()
     }
+}
+
+extension ChsStationInfo {
+    var hasLiveGauge: Bool { live?.available == true && stationCode?.isEmpty == false }
 }
 
 /// A Canadian (CHS) tide port. Fitted: the ordinary tide card, navigable.
@@ -227,6 +243,7 @@ struct ChsCardView: View {
     let imperial: Bool
     var km: Double? = nil
     var eager = false
+    var liveEnabled = false
     @ObservedObject private var service = ChsFitService.shared
     @ObservedObject private var net = Connectivity.shared
     @Environment(\.cardRefreshTime) private var refreshTime
@@ -234,10 +251,12 @@ struct ChsCardView: View {
     var body: some View {
         switch service.state(info.id, at: cardCalculationTime(refreshTime)) {
         case .fitted(let record):
-            StationCardView(record: record, imperial: imperial, km: km, eager: eager)
+            StationCardView(record: record, imperial: imperial, km: km, eager: eager,
+                            liveEnabled: liveEnabled, chsLive: info.hasLiveGauge)
+                .id(record.chsObservationGauge?.fittedStationID)
         case .preview(let preview):
             StationCardView(record: info.previewIdentity, imperial: imperial, km: km, eager: eager,
-                            preview: preview, status: cardStatus(id: info.id),
+                            chsLive: info.hasLiveGauge, preview: preview, status: cardStatus(id: info.id),
                             statusDetail: cardStatusDetail(id: info.id, status: cardStatus(id: info.id)),
                             downloadProgress: service.queue.job(info.id)?.downloadProgress)
         case .fitting:
@@ -253,7 +272,8 @@ struct ChsCardView: View {
         let status = listCardStatus(id: info.id)
         return ChsPendingCard(name: info.name, region: info.region, id: info.id, km: km,
                               status: status, detail: cardStatusDetail(id: info.id, status: status),
-                              progress: status == .downloading ? service.queue.job(info.id)?.downloadProgress ?? 0 : nil)
+                              progress: status == .downloading ? service.queue.job(info.id)?.downloadProgress ?? 0 : nil,
+                              showsGauge: info.hasLiveGauge)
     }
 }
 
@@ -268,6 +288,7 @@ struct ChsPendingCard: View {
     let status: CardStatus
     var detail: String? = nil
     var progress: Double? = nil
+    var showsGauge = false
 
     var body: some View {
         StationCard(name: name, region: region, km: km,
@@ -275,7 +296,7 @@ struct ChsPendingCard: View {
                     statusDetail: detail,
                     downloadProgress: progress,
                     opacity: 0.82,  // visibly quieter than a station with numbers
-                    trailing: { EmptyView() })
+                    showsGauge: showsGauge, trailing: { EmptyView() })
             // Named per station. "Some card on screen says 'Canadian tidal
             // predictions'" was a unique locator with a handful of Canadian stations and
             // is meaningless with a thousand — every undownloaded station says it, so a test

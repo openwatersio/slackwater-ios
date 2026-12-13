@@ -49,6 +49,7 @@ struct StationCard<Trailing: View>: View {
     /// "Current Location" — the widget has no room to spell it out
     /// (MyLocationTile carries the same mark in the list).
     var locationMark = false
+    var showsGauge = false
     @ViewBuilder var trailing: () -> Trailing
 
     /// The identity row — the only thing `extras` changes, and so the only
@@ -96,6 +97,11 @@ struct StationCard<Trailing: View>: View {
                     trailing()
                 }
             }
+            #if PREMIUM_ENABLED
+            if showsGauge {
+                GaugeMarker()
+            }
+            #endif
         }
     }
 
@@ -234,6 +240,16 @@ private struct StationCardPlaceholder: View {
     }
 }
 
+private struct GaugeMarker: View {
+    var body: some View {
+        Text(verbatim: "○")
+            .font(.caption2)
+            .foregroundStyle(SN.paper)
+            .accessibilityLabel(Text("Has a live gauge", comment: "VoiceOver for a hollow dot on a tide station card. The station has a gauge, but the height is predicted."))
+            .accessibilityIdentifier("card-live-gauge")
+    }
+}
+
 /// The card's trailing reading block, one case per station kind.
 ///
 /// `.tide`: current height plus the rising/falling indicator.
@@ -258,6 +274,7 @@ struct ConditionsItem: View {
     /// not shown: the arrow's colour is the phase.
     var compact = false
     var liveHeight: Double? = nil
+    var showsGauge = false
     var showLiveDot = false
     var pulseLiveDot = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -317,7 +334,12 @@ struct ConditionsItem: View {
                     .accessibilityLabel(liveHeight == nil ? words : liveLabel(words))
                     .accessibilityIdentifier("card-tide-reading")
                 } else {
-                    value.foregroundStyle(.white)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        value.foregroundStyle(.white)
+                        #if PREMIUM_ENABLED
+                        if showsGauge { GaugeMarker() }
+                        #endif
+                    }
                 }
                 HStack(spacing: 4) {
                     Text(state.rising ? "Rising" : "Falling").font(.caption)

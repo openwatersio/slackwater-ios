@@ -1,5 +1,6 @@
 // Slackwater — GPL v3. Live readings from Stillwell: the request, the checks on an answer, when to ask, and who asks.
 import XCTest
+import SlackwaterIWLS
 @testable import Slackwater
 
 /// A recorded answer for Friday Harbor's gauge (2026-12-06), trimmed to four rows.
@@ -150,6 +151,29 @@ final class LiveGateTests: XCTestCase {
                        StillwellGauge(gauge: "coops/9449880", tideStation: "noaa/9449880", chartDatum: "MLLW"))
     }
 
+    func testGaugeDiscoveryDoesNotRequireAPremiumRequest() throws {
+        let record = try fridayHarbor()
+        XCTAssertNotNil(linkedGauge(for: record))
+        XCTAssertNil(liveGauge(for: record, premium: false, preview: false))
+
+        for id in ["chs/07120", "chs/07735"] {
+            let info = try XCTUnwrap(ChsStationInfo.all.first { $0.id == id })
+            XCTAssertTrue(info.hasLiveGauge)
+            let model = ChsModel(stationID: id, iwlsID: "fitted-id", iwlsName: info.name,
+                                 fittedAt: .now, fitStartMs: 0, fitEndMs: 0, offset: 0, rms: 0, constituents: [])
+            let fitted = info.record(with: model)
+            let source = try XCTUnwrap(cardLiveSource(for: fitted, enabled: true, preview: false) as? ChsObservationSource)
+            XCTAssertEqual(source.gauge.stationCode, info.stationCode)
+            XCTAssertTrue(source.pacer === IwlsClient.pacer)
+            XCTAssertTrue(source.session === URLSession.tideObservations)
+            XCTAssertNil(cardLiveSource(for: fitted, enabled: false, preview: false))
+            XCTAssertNil(cardLiveSource(for: fitted, enabled: true, preview: true))
+        }
+        var port = try XCTUnwrap(ChsStationInfo.all.first { $0.id == "chs/07120" })
+        port.live = ChsLiveAvailability(available: false, checked_at: "2026-12-01")
+        XCTAssertFalse(port.hasLiveGauge)
+    }
+
     func testNobodyElseAsks() throws {
         let r = try fridayHarbor()
         XCTAssertNil(liveGauge(for: r, premium: false, preview: false))
@@ -250,6 +274,14 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         }
         defer { CannedProtocol.answer = nil }
         guard case .chs(let chs) = gauge else { return XCTFail("Expected a CHS gauge") }
+        var source = try XCTUnwrap(cardLiveSource(for: record, enabled: true, preview: false) as? ChsObservationSource)
+        source.session = session
+        let store = LiveReadingsStore(source: source, recentOnly: true)
+        _ = await store.step(now: now)
+        XCTAssertEqual(store.freshHeight(at: now), 0.637)
+        XCTAssertEqual(store.attribution, ["Canadian Hydrographic Service"])
+        XCTAssertNil(store.freshHeight(at: now.addingTimeInterval(45 * 60)))
+
         let loaded = await WidgetLiveTide.fetch(gauge, at: now, source: ChsObservationSource(gauge: chs, session: session))
         let live = try XCTUnwrap(loaded)
         let card = WidgetCard.build(widget, now: now, live: live)
