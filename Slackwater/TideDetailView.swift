@@ -424,12 +424,10 @@ struct TideDetailView: View {
                     .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
                     .multilineTextAlignment(.center)
             }
-            // Outside the cases above: the credit goes wherever readings are drawn, whatever the station's source.
             liveCreditLine
         }
     }
 
-    /// Stillwell's terms: every credit line, wherever its readings are drawn.
     @ViewBuilder private var liveCreditLine: some View {
         if liveDrawing != nil, let gauge {
             Text(liveCredit(attribution: gauge.attribution))

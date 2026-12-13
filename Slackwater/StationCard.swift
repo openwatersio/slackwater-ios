@@ -178,9 +178,9 @@ struct StationCardView: View {
                                    pulseLiveDot: fetching && !uiTestQuiet)
                 }
             }
-            if let observation, let liveReadings {
-                let time = observationZone.map { [cardTime(observation.time, $0)] } ?? []
-                Text((liveReadings.attribution + time).joined(separator: " · "))
+            if let observation, let observationZone {
+                Text("Measured at \(cardTime(observation.time, observationZone))",
+                     comment: "Card or Home Screen widget caption. The time is when the gauge measured the water level, in the station’s time zone.")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(SN.foam.opacity(0.7))
                     .multilineTextAlignment(.center)

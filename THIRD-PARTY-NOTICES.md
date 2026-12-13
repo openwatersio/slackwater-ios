@@ -1,6 +1,6 @@
 # Third-party notices
 
-Slackwater is © Open Water Software, LLC and licensed under [GPL-3.0](LICENSE.md). It builds on the following third-party code and data. A subset of this attribution appears in the app under Settings → Data & attribution.
+Slackwater is © Open Water Software, LLC and licensed under [GPL-3.0](LICENSE.md). It builds on the following third-party code and data. A subset of this attribution appears in the app under Settings → About → Data & attribution.
 
 ## Code
 
@@ -14,6 +14,7 @@ Slackwater is © Open Water Software, LLC and licensed under [GPL-3.0](LICENSE.m
 
 - **Station regions and countries**, derived and adapted from: [GeoNames](https://www.geonames.org/) cities500 data, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); **OpenStreetMap contributors**, water bodies under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/); [Marine Regions](https://www.marineregions.org/), Flanders Marine Institute maritime boundaries under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); and [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) country and continent metadata under CC0 1.0.
 - **NOAA CO-OPS** harmonic constituents and current predictions — United States government work, public domain.
+- **Live gauge readings** from NOAA National Ocean Service, CO-OPS and the Norwegian Mapping Authority, Hydrographic Service, via [Stillwell](https://github.com/openwatersio/stillwell#license) (© Open Waters, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). My Location and Favorites show the latest measurement. Station details and Home Screen widgets smooth these readings.
 - **TICON-4** harmonic constants, [SEANOE](https://www.seanoe.org/data/00980/109129/) — CC BY 4.0.
 - **Kartverket** harmonic constants for Norwegian stations — © Kartverket / Norwegian Mapping Authority, Hydrographic Service, [kartverket.no](https://www.kartverket.no/en/api-and-data/tides-and-water-level-data). [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), under [Kartverket's terms of use](https://www.kartverket.no/en/api-and-data/terms-of-use).
 - **Toitū Te Whenua Land Information New Zealand** harmonic constants for New Zealand stations — this work is based on Toitū Te Whenua Land Information New Zealand data which are licensed by Toitū Te Whenua Land Information New Zealand for re-use under the [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/) licence, [linz.govt.nz](https://www.linz.govt.nz/products-services/data/types-linz-data/sea-level-data/tide-constituents).
@@ -28,4 +29,4 @@ Channel cross-sections for grown current patches are derived from the bathymetry
 
 ## Canadian Hydrographic Service
 
-The app bundles no CHS-published data. Canadian station names, positions, and aliases are original authored metadata. The app fetches predictions directly from the [CHS IWLS API](https://www.tides.gc.ca/en/web-services-offered-canadian-hydrographic-service) and fits them on the user's device. Fitted models stay on the user's devices. Eligible Favorites, My Location cards and Home Screen widgets request observations directly from CHS and display the measured height and its time with CHS credit.
+The app bundles no CHS-published data. Canadian station names, positions, and aliases are original authored metadata. The app fetches predictions directly from the [CHS IWLS API](https://www.tides.gc.ca/en/web-services-offered-canadian-hydrographic-service) and fits them on the user's device. Fitted models stay on the user's devices. Eligible Favorites, My Location cards and Home Screen widgets request observations directly from CHS and display the measured height and its time. The app credits CHS in Settings.

@@ -146,6 +146,12 @@ final class LiveGateTests: XCTestCase {
         XCTAssertEqual(try fridayHarbor().stillwellGauge, "coops/9449880")
     }
 
+    func testBundledGaugeNetworksMatchTheCreditsInAbout() {
+        let networks = TideStationRecord.all.compactMap { $0.stillwellGauge?.components(separatedBy: "/").first }
+        XCTAssertEqual(Set(networks), ["coops", "kartverket"],
+                       "Check the gauge credits in About and SettingsLayoutTests when the bundled networks change.")
+    }
+
     func testAPremiumReaderAsksTheRecordsGaugeOnItsChartDatum() throws {
         XCTAssertEqual(liveGauge(for: try fridayHarbor(), premium: true, preview: false),
                        StillwellGauge(gauge: "coops/9449880", tideStation: "noaa/9449880", chartDatum: "MLLW"))
@@ -288,8 +294,9 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         XCTAssertEqual(card.liveHeight, 0.637)
         XCTAssertEqual(card.liveObservationTime, iso("2026-12-11T05:18:00Z"))
         XCTAssertTrue(card.graph?.liveRun.isEmpty == true)
-        XCTAssertEqual(card.liveAttribution, ["Canadian Hydrographic Service"])
-        XCTAssertNil(WidgetCard.build(widget, now: live.expiresAt, live: live).liveHeight)
+        let expired = WidgetCard.build(widget, now: live.expiresAt, live: live)
+        XCTAssertNil(expired.liveHeight)
+        XCTAssertNil(expired.liveObservationTime)
 
         CannedProtocol.seen = []
         let olderFit = ChsObservationGauge(stationCode: chs.stationCode, fittedStationID: "nearby-prediction-station")
@@ -326,7 +333,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         let card = WidgetCard.build(widget, now: now, live: live)
         XCTAssertEqual(card.liveHeight, levels.level(at: now, predicted: predicted))
         XCTAssertNotNil(card.liveHeight)
-        XCTAssertEqual(card.liveAttribution, credit)
+        XCTAssertNil(card.liveObservationTime)
         XCTAssertEqual(card.graph?.liveRun.last?.value, card.liveHeight)
 
         let expiry = try XCTUnwrap(readings.last?.time) + stillwellReach
@@ -336,7 +343,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         XCTAssertEqual(WidgetCard.build(widget, now: later, live: live).liveHeight,
                        expectedLater?.level(at: later, predicted: predicted))
         XCTAssertNil(WidgetCard.build(widget, now: expiry, live: live).liveHeight)
-        XCTAssertTrue(WidgetCard.build(widget, now: expiry, live: live).liveAttribution.isEmpty)
+        XCTAssertTrue(WidgetCard.build(widget, now: expiry, live: live).graph?.liveRun.isEmpty == true)
         let failed = await WidgetLiveTide.fetch(.stillwell(gauge), at: now, source: source)
         XCTAssertNil(failed)
     }

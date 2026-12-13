@@ -34,7 +34,7 @@ func cardLiveSource(for record: TideStationRecord, enabled: Bool, preview: Bool)
     return linkedGauge(for: record).map { StillwellSource(gauge: $0) }
 }
 
-/// The credit shown with live readings. Stillwell makes showing every attribution line a condition of use.
+/// Station details show every credit line returned with the gauge readings.
 func liveCredit(attribution: [String]) -> String {
     let service = String(localized: "Live readings are smoothed from gauge measurements served by Open Waters' water levels service; they are preliminary.",
                          comment: "Credit under a tide station's chart while it draws live gauge readings. Open Waters is the company name; keep it exact.")
@@ -293,7 +293,6 @@ struct WidgetLiveTide {
     }
 
     let readings: [LiveReading]
-    let attribution: [String]
     let expiresAt: Date
     let showsMeasuredLevels: Bool
 
@@ -313,8 +312,7 @@ struct WidgetLiveTide {
         guard let newest = throughNow.last else { return nil }
         let expiresAt = newest.time + stillwellReach
         guard now < expiresAt else { return nil }
-        return Self(readings: throughNow, attribution: attribution, expiresAt: expiresAt,
-                    showsMeasuredLevels: gauge.isCHS)
+        return Self(readings: throughNow, expiresAt: expiresAt, showsMeasuredLevels: gauge.isCHS)
     }
 
     func levels(at date: Date, predicted: (Date) -> Double?) -> LiveLevels? {
@@ -331,7 +329,6 @@ extension WidgetCard {
               var graph = card.graph else { return card }
         if live.showsMeasuredLevels, let latest = live.readings.last {
             card.liveHeight = latest.level
-            card.liveAttribution = live.attribution
             card.liveObservationTime = latest.time
             return card
         }
@@ -346,7 +343,6 @@ extension WidgetCard {
         }
         card.graph = graph
         card.liveHeight = height
-        card.liveAttribution = live.attribution
         return card
     }
 }
@@ -363,7 +359,7 @@ struct LiveVisit: Equatable {
 struct LiveLegend: View {
     var body: some View {
         HStack(spacing: 16) {
-            item(String(localized: "Live readings", comment: "Legend under a tide station's chart: the line drawn from gauge measurements."),
+            item(String(localized: "Live readings", comment: "The live gauge line in the chart legend and the heading for gauge credits in Settings."),
                  color: SN.paper)
             item(String(localized: "Predictions", comment: "Legend under a tide station's chart: the predicted tide line."),
                  color: SN.graphLine)
