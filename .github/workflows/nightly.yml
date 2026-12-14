@@ -88,7 +88,7 @@ jobs:
 
       - name: Preserve the release scripts
         # The validated source may predate the current release workflow.
-        run: cp scripts/nightly.sh scripts/nightly-validation.py "$RUNNER_TEMP/"
+        run: cp scripts/nightly.sh scripts/nightly-validation.py scripts/asc.mjs scripts/appstore.mjs "$RUNNER_TEMP/"
 
       - uses: actions/checkout@v7.0.1
         with:

@@ -32,12 +32,11 @@ build settings, and the export sets `manageAppVersionAndBuildNumber` to `<false/
 **Both halves are load-bearing** — the plist keys alone are still overwritten at
 upload, and the flag alone uploads build `1` and is rejected as a duplicate.
 
-The consequence to plan around: **a stale `CURRENT_PROJECT_VERSION` is now a
-rejected upload.** Nothing renumbers it for you.
+Nightly passes the build number to the archive through `BUILD_NUMBER`. A manual upload without that override uses the project's `CURRENT_PROJECT_VERSION`.
 
 ## Cutting a release
 
-1. Merge version changes before Nightly builds the binary. Read the highest build with `node scripts/asc.mjs builds`, keep `CURRENT_PROJECT_VERSION` above it, and keep `MARKETING_VERSION` above 1.0.
+1. Merge version changes before Nightly builds the binary. Keep `MARKETING_VERSION` above 1.0. Nightly chooses a build number above the project setting and the numbers Apple has reserved.
 2. Confirm the nightly workflow and the offline `--full` suite passed for the commit.
 3. Run `Promote Nightly to Beta` on `main` with the nightly build number. It sets the TestFlight notes, adds the existing binary to the groups in `.github/testflight-beta-groups.txt`, and submits beta review. Commit `docs/release-notes/<version>-<build>.md` first when the release needs notes other than the collected PR titles.
 4. Confirm the promotion workflow passed, then run `node scripts/asc.mjs builds`. The selected version and build must be `VALID` and list the expected groups.
@@ -62,9 +61,7 @@ Settled, so they don't get re-litigated:
 
 ## Common mistakes
 
-- **Bumping `CURRENT_PROJECT_VERSION` to "the next one" from memory.** The git
-  counter and the ASC counter agreed by hand-maintenance, not by mechanism. Read
-  `asc.mjs builds` first, every time.
+- **Choosing a manual build number from the TestFlight list.** Apple reserves numbers while uploads are processing. Run `node scripts/asc.mjs highest-build` and set `BUILD_NUMBER` to the next whole number above both that result and the project's `CURRENT_PROJECT_VERSION`. Avoid uploading while Nightly is running.
 - **Uploading from an unmerged branch.** The repo's contract is that a release
   reaches ASC only after its PR merges.
 - **Treating a green CI run as a released build.** CI never uploads. An upload is

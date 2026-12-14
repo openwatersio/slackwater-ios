@@ -21,6 +21,8 @@ workflow_step() {
   ruby -ryaml -e 'puts YAML.safe_load(File.read(ARGV[0]), aliases: true).dig("jobs", ARGV[1], "steps").find { |step| step[ARGV[2]] == ARGV[3] }.fetch("run")' "$ROOT/.github/workflows/nightly.yml" "$@"
 }
 (cd "$ROOT" && RUNNER_TEMP=$TMP bash -e -c "$(workflow_step release name 'Preserve the release scripts')")
+# Load the copied client before installing the Node stub to catch missing imports.
+node "$TMP/asc.mjs" > /dev/null
 
 cat > "$REPO/Slackwater.xcodeproj/project.xcproj" <<'EOF'
 {
@@ -73,7 +75,11 @@ chmod +x "$REPO/scripts/test.sh" "$REPO/scripts/testflight.sh"
 cat > "$FAKEBIN/node" <<'EOF'
 #!/bin/zsh
 set -eu
-if [[ "$1 $2" == 'scripts/asc.mjs builds' ]]; then
+if [[ $2 == highest-build && $1 -ef "$RUNNER_TEMP/asc.mjs" ]]; then
+  build=$(< "$NIGHTLY_STATE/asc-build")
+  [[ ${NIGHTLY_NUMBER_ERROR:-} != yes ]] || { print -u2 'upload lookup failed'; exit 1; }
+  print "${NIGHTLY_RESERVED:-${build:-0}}"
+elif [[ "$1 $2" == 'scripts/asc.mjs builds' ]]; then
   print 'listing' >> "$NIGHTLY_STATE/listings"
   build=$(< "$NIGHTLY_STATE/asc-build")
   pending=$(cat "$NIGHTLY_STATE/list-errors" 2>/dev/null || print 0)
@@ -281,7 +287,7 @@ new_commit 'Processing timeout'
 before=$(wc -l < "$STATE/listings")
 output=$(NIGHTLY_PROCESSING_STATE=PROCESSING nightly 2>&1) && fail 'a processing build passed'
 [[ $output == *'still processing after 30 minutes'* ]] || fail "$output"
-(( $(wc -l < "$STATE/listings") - before == 62 )) || fail 'processing wait exceeded its budget'
+(( $(wc -l < "$STATE/listings") - before == 61 )) || fail 'processing wait exceeded its budget'
 
 # Terminal processing failures fail immediately.
 new_commit 'Invalid upload'
@@ -292,7 +298,7 @@ new_commit 'API unavailable'
 before=$(wc -l < "$STATE/listings")
 output=$(NIGHTLY_LIST_ERROR=yes nightly 2>&1) && fail 'an API failure passed'
 [[ $output == *'ASC API unavailable'* && $output == *'failed after 3 retries'* && $output != *'never listed'* ]] || fail 'API failure disguised as processing timeout'
-(( $(wc -l < "$STATE/listings") - before == 5 )) || fail 'API retry limit exceeded'
+(( $(wc -l < "$STATE/listings") - before == 4 )) || fail 'API retry limit exceeded'
 ! grep -q 'release:nightly-1.13.0-49' "$STATE/events" || fail 'API failure created a release'
 rm "$STATE/list-error"
 
@@ -314,6 +320,15 @@ output=$(NIGHTLY_PUBLISH_ERROR=yes nightly 2>&1) && fail 'publication failure wa
 [[ $output == *'GitHub release API unavailable'* && $(tail -1 "$STATE/events") == 'upload:52' ]] || fail "$output"
 publish_nightly
 tail -2 "$STATE/events" | diff -u - <(printf 'upload:52\nrelease:nightly-1.13.0-52\n')
+
+# Apple can reserve a number before the upload appears in TestFlight's builds.
+new_commit 'Upload still processing'
+print 108 > "$STATE/asc-build"
+before=$(wc -l < "$STATE/events")
+output=$(NIGHTLY_NUMBER_ERROR=yes nightly 2>&1) && fail 'archived without checking uploads'
+[[ $output == *'upload lookup failed'* && $(wc -l < "$STATE/events") == $before ]] || fail "$output"
+NIGHTLY_RESERVED=109 nightly
+tail -2 "$STATE/events" | diff -u - <(printf 'upload:110\nrelease:nightly-1.13.0-110\n')
 
 ! grep -q 'test-called' "$STATE/events" || fail 'nightly ran the test suite'
 print 'nightly release checks passed'

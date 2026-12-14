@@ -1,6 +1,8 @@
 # TestFlight — headless signing & upload
 
-Slackwater ships from the Open Waters Apple team (`Z59BQLF5VQ`). The Nightly workflow (`.github/workflows/nightly.yml`) runs `scripts/nightly.sh` on a GitHub-hosted macOS runner: it numbers the build one past the highest on App Store Connect (or `CURRENT_PROJECT_VERSION`, if that is higher), and archives and uploads it with `scripts/testflight.sh`. After processing, a separate job publishes the GitHub prerelease and tags the validated commit `nightly-<version>-<build>`. Nightly sets `TESTFLIGHT_DEFER_NOTES=1` so it owns the post-upload wait: up to 15 minutes for listing, up to 30 minutes total for processing, then a separate five minutes for automatic group assignment. Build-list polling allows three API-error retries across the wait, with a separate error if listing keeps failing. The release job has a 90-minute cap for setup, archive/upload, and polling. It attaches What to Test notes as soon as the build is valid, before checking its groups. Manual `testflight.sh` uploads attach their own notes. It commits nothing and runs no tests. Each main push eligible for release runs `--full` on iPhone and iPad and the watch UI suite. Docs-only pushes are ineligible. Everything below is the one-time state that relies on, and how to rebuild it.
+Slackwater ships from the Open Waters Apple team (`Z59BQLF5VQ`). The [Nightly workflow](../.github/workflows/nightly.yml) runs `scripts/nightly.sh` on a GitHub-hosted macOS runner. It chooses one above the highest number in the project (`CURRENT_PROJECT_VERSION`), Slackwater’s listed builds and its [build uploads](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-builduploads). For a dotted build like `109.1.3`, the next whole build number is `110`. Apple can reserve a number while the upload is still processing. Nightly skips [failed uploads](https://developer.apple.com/help/app-store-connect/reference/app-uploads/build-upload-statuses/) because Apple allows their numbers to be reused. If either lookup fails, Nightly stops before archiving.
+
+Nightly passes the chosen number to `scripts/testflight.sh` for the archive and upload. After processing, a separate job publishes the GitHub prerelease and tags the validated commit `nightly-<version>-<build>`. Nightly sets `TESTFLIGHT_DEFER_NOTES=1` so it owns the post-upload wait: up to 15 minutes for listing, up to 30 minutes total for processing, then a separate five minutes for automatic group assignment. Build-list polling allows three API-error retries across the wait, with a separate error if listing keeps failing. The release job has a 90-minute cap for setup, archive/upload, and polling. It attaches What to Test notes as soon as the build is valid, before checking its groups. Manual `testflight.sh` uploads attach their own notes. It commits nothing and runs no tests. Each main push eligible for release runs `--full` on iPhone and iPad and the watch UI suite. Docs-only pushes are ineligible. Everything below is the one-time state that relies on, and how to rebuild it.
 
 Set the `NIGHTLY_RELEASE_TOKEN` secret in the repository's `testflight` environment to a fine-grained GitHub token scoped to `openwatersio/slackwater-ios` with read and write access to Contents and Workflows. The owner gate checks that GitHub accepts the token before upload. The publishing job runs on a separate runner from the archive and upload. GitHub requires Workflows access when the validated commit's workflow files differ from the default branch. If upload succeeds and publication fails, fix the credential and rerun only the failed publishing job to reuse the existing TestFlight build. [GitHub release permissions](https://docs.github.com/en/rest/releases/releases#create-a-release)
 
@@ -121,7 +123,7 @@ watch app ships inside the phone's archive rather than as a separate upload.
 Verify before archiving, rather than after:
 
 ```sh
-node scripts/asc.mjs builds     # highest build already on ASC
+node scripts/asc.mjs highest-build     # whole-number part, including uploads still processing
 # Does the profile carry the group, and is it bound to the bundle you think?
 for f in ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/*.mobileprovision; do
   security cms -D -i "$f" | plutil -p - \
@@ -161,12 +163,7 @@ repeated name in that output is the bug.
 Per-release procedure lives in the `releasing-to-testflight` skill (`.claude/skills/`).
 
 - **A release goes to every checked-in external group.** Dispatch `Promote Nightly to Beta` with the nightly build number. It uses collected notes from `docs/release-notes/<version>-<build>.md` when present; otherwise it collects PR titles since the previous Beta build in App Store Connect (or the last version tag when that build has no Nightly tag), falling back to commit titles for direct commits. It updates TestFlight notes, attaches the existing build to Beta, and submits it for Apple beta review. Notes appear in the workflow summary; App Store Connect holds the Beta build history. No release PR, archive, upload, or app CI run is involved. Check the result with `node scripts/asc.mjs builds`.
-- Bump `CURRENT_PROJECT_VERSION` in `Slackwater.xcodeproj/project.xcproj` per upload (App Store Connect rejects reused
-  build numbers per version); `MARKETING_VERSION` per release. **Both reach the bundle only
-  because each committed Info.plist maps them to `CFBundleVersion` / `CFBundleShortVersionString` and
-  the export sets `manageAppVersionAndBuildNumber` `<false/>`** — through build 21 neither was
-  wired, Xcode renumbered every upload itself, and every build shipped as `1.0`. Check the
-  result with `node scripts/asc.mjs builds`.
+- Nightly sets `BUILD_NUMBER` for the archive. For a manual upload, set it to the next whole number above both `node scripts/asc.mjs highest-build` and the project’s `CURRENT_PROJECT_VERSION`. Bump `MARKETING_VERSION` per release. Each target’s Info.plist maps the build and release settings to `CFBundleVersion` and `CFBundleShortVersionString`. Keep `manageAppVersionAndBuildNumber` off at export and check the result with `node scripts/asc.mjs builds`.
 - App record ("Slackwater — Tides & Currents") + tester management stay in the App Store
   Connect UI — records can't be created via the public API.
 - The App Store step after Beta — listing, screenshots, review submission, release — is

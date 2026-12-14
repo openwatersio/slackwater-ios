@@ -23,18 +23,13 @@ python3 "$SCRIPT_DIR/nightly-validation.py" "$SHA" || exit $(( $? == 3 ? 0 : 1 )
 
 VERSION=$(plutil -extract build-settings.MARKETING_VERSION raw -o - Slackwater.xcodeproj/project.xcproj)
 CURRENT_BUILD=$(plutil -extract build-settings.CURRENT_PROJECT_VERSION raw -o - Slackwater.xcodeproj/project.xcproj)
-ASC_BUILDS=$(node scripts/asc.mjs builds)
-ASC_ROW=${ASC_BUILDS%%$'\n'*}
-# An app with no uploads yet lists no builds; count from Slackwater.xcodeproj/project.xcproj alone.
-ASC_BUILD=0
-if [[ -n $ASC_ROW ]]; then
-  [[ $ASC_ROW =~ '\(([0-9]+)\)' ]] && ASC_BUILD=$match[1] || ASC_BUILD=
-fi
+ASC_BUILD=$(node "$SCRIPT_DIR/asc.mjs" highest-build)
 if [[ -z $VERSION || $CURRENT_BUILD != <-> || $ASC_BUILD != <-> ]]; then
   echo "Could not determine the current version/build from Slackwater.xcodeproj/project.xcproj and App Store Connect." >&2
   exit 1
 fi
 NEXT_BUILD=$(( CURRENT_BUILD > ASC_BUILD ? CURRENT_BUILD + 1 : ASC_BUILD + 1 ))
+echo "Archiving $VERSION ($NEXT_BUILD). Highest whole-number part across builds and uploads: $ASC_BUILD."
 
 mkdir -p build
 NOTES=build/nightly-notes.md
