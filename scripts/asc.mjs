@@ -397,15 +397,18 @@ if (cmd === 'create-cert') {
   // Apple reserves the number while an upload is processing, before /builds lists it.
   const id = await appId();
   let highest = 0;
-  function count(number) {
-    if (!/^\d+$/.test(number ?? '') || !Number.isSafeInteger(Number(number))) fail(`invalid build number: ${number}`);
-    highest = Math.max(highest, Number(number));
+  function count(version, source) {
+    // Nightly uses whole numbers. The next integer after 109.1.3 is 110.
+    const match = typeof version === 'string' && /^(\d+)(?:\.\d+){0,2}$/.exec(version);
+    if (!match || !Number.isSafeInteger(Number(match[1]))) fail(`invalid build number ${version} on ${source}`);
+    highest = Math.max(highest, Number(match[1]));
   }
   for await (const build of records(`/v1/builds?filter[app]=${id}&fields[builds]=version&limit=200`)) {
-    count(build.attributes.version);
+    count(build.attributes.version, `build ${build.id}`);
   }
   for await (const upload of records(`/v1/apps/${id}/buildUploads?fields[buildUploads]=cfBundleVersion,state&limit=200`)) {
-    if (upload.attributes.state?.state !== 'FAILED') count(upload.attributes.cfBundleVersion);
+    const state = upload.attributes.state?.state;
+    if (state !== 'FAILED') count(upload.attributes.cfBundleVersion, `upload ${upload.id} (${state})`);
   }
   console.log(highest);
 } else if (cmd === 'builds') {

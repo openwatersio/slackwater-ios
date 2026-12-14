@@ -69,6 +69,14 @@ test('highest-build checks every page of listed builds and starts at zero for a 
   assert.deepEqual((await run(['highest-build'], () => ({ data: [] }))).output, ['0']);
 });
 
+test('highest-build gives Nightly the integer floor for dotted bundle versions', async () => {
+  const { output } = await run(['highest-build'], ({ path }) => {
+    if (path === '/v1/builds') return { data: [{ attributes: { version: '108.9' } }] };
+    return { data: [{ attributes: { cfBundleVersion: '109.1.3', state: { state: 'PROCESSING' } } }] };
+  });
+  assert.deepEqual(output, ['109']);
+});
+
 test('highest-build refuses incomplete lookups and malformed build numbers', async () => {
   await assert.rejects(run(['highest-build'], ({ path }) => {
     if (path === '/v1/builds') return { data: [{ attributes: { version: '108' } }] };
@@ -76,8 +84,8 @@ test('highest-build refuses incomplete lookups and malformed build numbers', asy
   }), /upload lookup failed/);
   await assert.rejects(run(['highest-build'], ({ path }) => {
     if (path === '/v1/builds') return { data: [] };
-    return { data: [{ attributes: { cfBundleVersion: '109x' } }] };
-  }), /invalid build number/);
+    return { data: [{ id: 'bad-upload', attributes: { cfBundleVersion: '109x', state: { state: 'PROCESSING' } } }] };
+  }), /invalid build number.*bad-upload.*PROCESSING/);
 });
 
 test('appstore-releases follows pagination and reads submitted and shipped versions and their attached builds', async () => {

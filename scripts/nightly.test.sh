@@ -21,6 +21,8 @@ workflow_step() {
   ruby -ryaml -e 'puts YAML.safe_load(File.read(ARGV[0]), aliases: true).dig("jobs", ARGV[1], "steps").find { |step| step[ARGV[2]] == ARGV[3] }.fetch("run")' "$ROOT/.github/workflows/nightly.yml" "$@"
 }
 (cd "$ROOT" && RUNNER_TEMP=$TMP bash -e -c "$(workflow_step release name 'Preserve the release scripts')")
+# Load the copied client before installing the Node stub to catch missing imports.
+node "$TMP/asc.mjs" > /dev/null
 
 cat > "$REPO/Slackwater.xcodeproj/project.xcproj" <<'EOF'
 {
@@ -74,7 +76,6 @@ cat > "$FAKEBIN/node" <<'EOF'
 #!/bin/zsh
 set -eu
 if [[ $2 == highest-build && $1 -ef "$RUNNER_TEMP/asc.mjs" ]]; then
-  [[ -s $1 && -s $RUNNER_TEMP/appstore.mjs ]] || exit 1
   build=$(< "$NIGHTLY_STATE/asc-build")
   [[ ${NIGHTLY_NUMBER_ERROR:-} != yes ]] || { print -u2 'upload lookup failed'; exit 1; }
   print "${NIGHTLY_RESERVED:-${build:-0}}"

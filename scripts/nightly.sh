@@ -29,7 +29,7 @@ if [[ -z $VERSION || $CURRENT_BUILD != <-> || $ASC_BUILD != <-> ]]; then
   exit 1
 fi
 NEXT_BUILD=$(( CURRENT_BUILD > ASC_BUILD ? CURRENT_BUILD + 1 : ASC_BUILD + 1 ))
-echo "Archiving $VERSION ($NEXT_BUILD). Highest App Store Connect build or upload: $ASC_BUILD."
+echo "Archiving $VERSION ($NEXT_BUILD). Highest whole-number part across builds and uploads: $ASC_BUILD."
 
 mkdir -p build
 NOTES=build/nightly-notes.md
