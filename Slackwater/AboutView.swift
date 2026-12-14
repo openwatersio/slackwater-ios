@@ -33,7 +33,7 @@ struct AboutView: View {
                             Text(verbatim: "Stillwell (Open Waters, CC BY 4.0)")
                         }
                         .foregroundStyle(SN.leaf)
-                        Text("Station details and Home Screen widgets show smoothed readings from Stillwell.",
+                        Text("Station details and Home Screen widgets show smoothed readings from Stillwell. CHS readings appear as measured.",
                              comment: "In Settings, explain how the app processes live gauge measurements. Stillwell is a service name.")
                     }
                     Text("US stations: NOAA CO-OPS harmonic constituents (public domain).")

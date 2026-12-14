@@ -32,10 +32,7 @@ struct NextEventView: View {
                 Image(systemName: "water.waves").font(.title).unredacted()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let card = entry.card {
-                VStack(spacing: 0) {
-                    NextEventContentView(card: card, mark: card.locationMark ? .location : nil)
-                    ObservationTime(card: card)
-                }
+                NextEventContentView(card: card, mark: card.locationMark ? .location : nil)
             } else {
                 // Content margins are off, so the empty state pads itself.
                 Text("Open Slackwater to download this station")
@@ -72,10 +69,7 @@ struct DayCurveView: View {
                 Image(systemName: "water.waves").font(.title).unredacted()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let card = entry.card {
-                VStack(spacing: 0) {
-                    DayCurveContentView(card: card, sky: entry.sky)
-                    ObservationTime(card: card)
-                }
+                DayCurveContentView(card: card, sky: entry.sky)
             } else {
                 Text("Open Slackwater to download this station")
                     .font(.caption).foregroundStyle(SN.foam.opacity(0.85)).padding(16)
@@ -83,21 +77,6 @@ struct DayCurveView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .widgetURL(entry.isPlaceholder ? nil : deepLink(entry))
-    }
-}
-
-private struct ObservationTime: View {
-    let card: WidgetCard
-
-    var body: some View {
-        if let time = card.liveObservationTime {
-            Text("Measured at \(cardTime(time, card.graph?.tz ?? .current))",
-                 comment: "Card or Home Screen widget caption. The time is when the gauge measured the water level, in the station’s time zone.")
-                .font(.system(size: 8).monospacedDigit())
-                .foregroundStyle(SN.foam.opacity(0.85))
-                .padding(.horizontal, 8)
-                .padding(.bottom, 3)
-        }
     }
 }
 

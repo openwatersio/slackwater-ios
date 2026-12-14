@@ -13,25 +13,42 @@ struct StillwellGauge: Equatable, Sendable {
     let chartDatum: String
 }
 
-/// The gauge a tide station asks for live readings, or nil when it asks nothing. The database links a gauge only on
-/// the record's own chart datum; a subordinate's water is predicted from another station's, so it never asks.
-func liveGauge(for record: TideStationRecord, premium: Bool, preview: Bool) -> StillwellGauge? {
+enum LiveGauge: Equatable, Sendable {
+    case stillwell(StillwellGauge)
+    case chs(ChsObservationGauge)
+
+    var isCHS: Bool {
+        if case .chs = self { return true }
+        return false
+    }
+
+    var appSource: any LiveSource {
+        switch self {
+        case .stillwell(let gauge): StillwellSource(gauge: gauge)
+        case .chs(let gauge): ChsObservationSource(gauge: gauge, session: .tideObservations, pacer: IwlsClient.pacer)
+        }
+    }
+
+    var widgetSource: any LiveSource {
+        switch self {
+        case .stillwell(let gauge): StillwellSource(gauge: gauge, session: .widgetTideObservations)
+        case .chs(let gauge): ChsObservationSource(gauge: gauge)
+        }
+    }
+}
+
+func liveGauge(for record: TideStationRecord, premium: Bool, preview: Bool) -> LiveGauge? {
     guard premium, !preview else { return nil }
-    return linkedGauge(for: record)
+    if record.isChs, let gauge = record.chsObservationGauge, !gauge.fittedStationID.isEmpty {
+        return .chs(gauge)
+    }
+    return linkedGauge(for: record).map(LiveGauge.stillwell)
 }
 
 func linkedGauge(for record: TideStationRecord) -> StillwellGauge? {
     guard !record.isSubordinate, !record.isChs, !record.chartDatum.isEmpty,
           let gauge = record.stillwellGauge, !gauge.isEmpty else { return nil }
     return StillwellGauge(gauge: gauge, tideStation: record.id, chartDatum: record.chartDatum)
-}
-
-func cardLiveSource(for record: TideStationRecord, enabled: Bool, preview: Bool) -> (any LiveSource)? {
-    guard enabled, !preview else { return nil }
-    if record.isChs, let gauge = record.chsObservationGauge, !gauge.fittedStationID.isEmpty {
-        return ChsObservationSource(gauge: gauge, session: .tideObservations, pacer: IwlsClient.pacer)
-    }
-    return linkedGauge(for: record).map { StillwellSource(gauge: $0) }
 }
 
 /// Station details show every credit line returned with the gauge readings.
@@ -158,10 +175,11 @@ func nextLiveAsk(now: Date, have: LiveHave?, overlap: TimeInterval = 0) -> LiveA
 
 // MARK: - Sources
 
-/// What a source said: readings, possibly none; `failed`, worth asking again; or `none`, no gauge this visit.
+/// CHS supplies a retry delay only for transient failures. Other failures follow the store's refresh plan.
 enum LiveAnswer: Sendable {
     case readings([LiveReading], attribution: [String])
     case failed
+    case retry(after: TimeInterval)
     case none
 }
 
@@ -227,9 +245,7 @@ struct ChsObservationSource: LiveSource {
         lookup.queryItems = [URLQueryItem(name: "code", value: gauge.stationCode)]
         guard let lookupURL = lookup.url else { return .failed }
         do {
-            let (catalog, status) = try await get(lookupURL)
-            if status == 404 { return .none }
-            guard status == 200 else { return .failed }
+            let catalog = try await get(lookupURL)
             let stations = try JSONDecoder().decode([Station].self, from: catalog)
                 .filter { $0.code == gauge.stationCode && $0.timeSeries.contains { $0.code == "wlo" } }
             // Older fits could use a nearby predictor. Its datum may differ from this gauge's.
@@ -244,19 +260,36 @@ struct ChsObservationSource: LiveSource {
                 URLQueryItem(name: "to", value: ask.to.formatted(.iso8601)),
             ]
             guard let endpoint = url.url else { return .failed }
-            let (body, dataStatus) = try await get(endpoint)
-            if dataStatus == 404 { return .none }
-            guard dataStatus == 200 else { return .failed }
-            return Self.parse(body, seriesID: series.id, ask: ask)
+            return Self.parse(try await get(endpoint), seriesID: series.id, ask: ask)
+        } catch let failure as HTTPFailure {
+            if failure.status == 404 { return .none }
+            return retry(.success(failure.status), after: failure.retryAfter)
         } catch {
-            return .failed
+            return retry(.failure(error))
         }
     }
 
-    private func get(_ url: URL) async throws -> (Data, Int) {
+    private struct HTTPFailure: Error {
+        let status: Int
+        let retryAfter: TimeInterval?
+    }
+
+    // IWLS decides which failures are transient. The store counts attempts across refreshes.
+    private func retry(_ outcome: Result<Int, Error>, after delay: TimeInterval? = nil) -> LiveAnswer {
+        guard let wait = IwlsFetch.retryDelay(after: outcome, attempt: 1, retryAfter: delay) else { return .failed }
+        return .retry(after: max(wait, LivePlan.retry))
+    }
+
+    private func get(_ url: URL) async throws -> Data {
         try await pacer.wait()
         let (body, response) = try await session.data(from: url)
-        return (body, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        let http = response as? HTTPURLResponse
+        guard http?.statusCode == 200 else {
+            throw HTTPFailure(status: http?.statusCode ?? 0,
+                              retryAfter: http?.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init))
+        }
+        guard !body.isEmpty else { throw URLError(.zeroByteResource) }
+        return body
     }
 
     private static func parse(_ body: Data, seriesID: String, ask: LiveAsk) -> LiveAnswer {
@@ -275,38 +308,18 @@ struct ChsObservationSource: LiveSource {
 }
 
 struct WidgetLiveTide {
-    enum Gauge: Equatable, LiveSource {
-        case stillwell(StillwellGauge)
-        case chs(ChsObservationGauge)
-
-        var isCHS: Bool {
-            if case .chs = self { return true }
-            return false
-        }
-
-        func ask(_ ask: LiveAsk) async -> LiveAnswer {
-            switch self {
-            case .stillwell(let gauge): await StillwellSource(gauge: gauge, session: .widgetTideObservations).ask(ask)
-            case .chs(let gauge): await ChsObservationSource(gauge: gauge).ask(ask)
-            }
-        }
-    }
-
     let readings: [LiveReading]
     let expiresAt: Date
     let showsMeasuredLevels: Bool
 
-    static func gauge(for record: WidgetRecord?, premium: Bool) -> Gauge? {
-        guard premium, case .tide(let tide, _)? = record else { return nil }
-        if tide.isChs, let gauge = tide.chsObservationGauge, !gauge.fittedStationID.isEmpty {
-            return .chs(gauge)
-        }
-        return liveGauge(for: tide, premium: premium, preview: false).map(Gauge.stillwell)
+    static func gauge(for record: WidgetRecord?, premium: Bool) -> LiveGauge? {
+        guard case .tide(let tide, _)? = record else { return nil }
+        return liveGauge(for: tide, premium: premium, preview: false)
     }
 
-    static func fetch(_ gauge: Gauge, at now: Date, source: (any LiveSource)? = nil) async -> Self? {
+    static func fetch(_ gauge: LiveGauge, at now: Date, source: (any LiveSource)? = nil) async -> Self? {
         let ask = LiveAsk(from: now - 2 * 3600, to: now)
-        guard case .readings(let readings, let attribution) = await (source ?? gauge).ask(ask),
+        guard case .readings(let readings, let attribution) = await (source ?? gauge.widgetSource).ask(ask),
               !attribution.isEmpty else { return nil }
         let throughNow = readings.filter { $0.time <= now }
         guard let newest = throughNow.last else { return nil }
@@ -329,7 +342,6 @@ extension WidgetCard {
               var graph = card.graph else { return card }
         if live.showsMeasuredLevels, let latest = live.readings.last {
             card.liveHeight = latest.level
-            card.liveObservationTime = latest.time
             return card
         }
         let predicted: (Date) -> Double? = { time in
@@ -351,16 +363,24 @@ extension WidgetCard {
 
 /// What the detail's reading task is keyed on: a new gauge, or the app coming back, starts it again.
 struct LiveVisit: Equatable {
-    let gauge: StillwellGauge?
+    let gauge: LiveGauge?
     let active: Bool
 }
 
-/// The strip's two lines, named under it while it draws both. The dots match the riding dot's two colours.
 struct LiveLegend: View {
+    var measurement: String? = nil
+
     var body: some View {
         HStack(spacing: 16) {
-            item(String(localized: "Live readings", comment: "The live gauge line in the chart legend and the heading for gauge credits in Settings."),
-                 color: SN.paper)
+            let label = String(localized: "Live readings", comment: "The live gauge line in the chart legend and the heading for gauge credits in Settings.")
+            if let measurement {
+                HStack(spacing: 6) {
+                    Text(label)
+                    Text(measurement).monospacedDigit().fontWeight(.semibold)
+                }
+            } else {
+                item(label, color: SN.paper)
+            }
             item(String(localized: "Predictions", comment: "Legend under a tide station's chart: the predicted tide line."),
                  color: SN.graphLine)
         }
@@ -402,7 +422,7 @@ struct LiveLegend: View {
     private(set) var asked = 0
     private var ended = false
     private var have: LiveHave?
-    private var lastRecentAttempt: Date?
+    private var nextRecentAsk: Date?
     private var failures = 0
 
     init(source: any LiveSource, overlap: TimeInterval = 0, recentOnly: Bool = false) {
@@ -416,15 +436,16 @@ struct LiveLegend: View {
     }
 
     func freshReading(at now: Date) -> LiveReading? {
-        readings.last { (0...stillwellReach).contains(now.timeIntervalSince($0.time)) }
+        readings.last { (0..<stillwellReach).contains(now.timeIntervalSince($0.time)) }
     }
 
     /// One request, if one is due. Returns the wait before the next step, or nil once there is nothing more to ask this visit.
-    func step(now: Date) async -> TimeInterval? {
+    func step(now fixedTime: Date? = nil) async -> TimeInterval? {
+        let now = fixedTime ?? appNow()
         guard !ended else { return nil }
         guard !fetching else { return Self.spacing }
-        let lastRefresh = recentOnly ? lastRecentAttempt : have?.fetchedAt
-        let due = lastRefresh?.addingTimeInterval(LivePlan.refresh).timeIntervalSince(now) ?? 0
+        let next = recentOnly ? nextRecentAsk : have?.fetchedAt.addingTimeInterval(LivePlan.refresh)
+        let due = next?.timeIntervalSince(now) ?? 0
         let ask = recentOnly
             ? (due <= 0 ? LiveAsk(from: now.addingTimeInterval(-2 * 3600), to: now) : nil)
             : nextLiveAsk(now: now, have: have, overlap: overlap)
@@ -434,17 +455,24 @@ struct LiveLegend: View {
         let got = await source.ask(ask)
         // A request cut short by leaving says nothing about the gauge; the next visit asks afresh.
         guard !Task.isCancelled else { return nil }
-        if recentOnly { lastRecentAttempt = now }
+        let answered = fixedTime ?? appNow()
+        if recentOnly { nextRecentAsk = answered + LivePlan.refresh }
         asked += 1
         switch got {
         case .none:
+            failures = 0
             ended = !recentOnly
             readings = []
             attribution = []
             revision += 1
             return recentOnly ? LivePlan.refresh : nil
+        case .retry(let delay):
+            failures += 1
+            guard failures <= LivePlan.retries else { return LivePlan.refresh }
+            nextRecentAsk = answered + delay
+            return delay
         case .failed:
-            // Unanswered hours stay unanswered, so the same ask goes out again.
+            // Only Stillwell detail backfills unanswered hours. CHS signals transient errors with a delay.
             failures += 1
             return !recentOnly && failures <= LivePlan.retries ? LivePlan.retry : LivePlan.refresh
         case .readings(let got, let lines):
@@ -468,7 +496,7 @@ struct LiveLegend: View {
     /// Steps until the visit has nothing more to ask or the calling task is cancelled: the detail runs it
     /// in a task tied to being on screen with the app active, so leaving either stops the requests.
     func run() async {
-        while !Task.isCancelled, let wait = await step(now: appNow()) {
+        while !Task.isCancelled, let wait = await step() {
             guard (try? await Task.sleep(for: .seconds(wait))) != nil else { return }
         }
     }

@@ -30,7 +30,7 @@ struct StationProvider: AppIntentTimelineProvider {
         let source: (Date) -> WidgetRecord? = Self.drawsStation(family)
             ? WidgetStationLoader.recordSource(id: id) : { _ in nil }
         let showsBodies = family == .systemMedium && showsSkyBodies()
-        var gauge: WidgetLiveTide.Gauge?
+        var gauge: LiveGauge?
         #if PREMIUM_ENABLED
         if fetchLive, !accessory, !CommandLine.arguments.contains("-networkKillSwitch"),
            premiumActive(purchased: purchased, freeDay: freeDay, at: now) {

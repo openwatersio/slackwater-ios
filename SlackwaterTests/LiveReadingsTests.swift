@@ -154,7 +154,7 @@ final class LiveGateTests: XCTestCase {
 
     func testAPremiumReaderAsksTheRecordsGaugeOnItsChartDatum() throws {
         XCTAssertEqual(liveGauge(for: try fridayHarbor(), premium: true, preview: false),
-                       StillwellGauge(gauge: "coops/9449880", tideStation: "noaa/9449880", chartDatum: "MLLW"))
+                       .stillwell(StillwellGauge(gauge: "coops/9449880", tideStation: "noaa/9449880", chartDatum: "MLLW")))
     }
 
     func testGaugeDiscoveryDoesNotRequireAPremiumRequest() throws {
@@ -168,12 +168,12 @@ final class LiveGateTests: XCTestCase {
             let model = ChsModel(stationID: id, iwlsID: "fitted-id", iwlsName: info.name,
                                  fittedAt: .now, fitStartMs: 0, fitEndMs: 0, offset: 0, rms: 0, constituents: [])
             let fitted = info.record(with: model)
-            let source = try XCTUnwrap(cardLiveSource(for: fitted, enabled: true, preview: false) as? ChsObservationSource)
+            let source = try XCTUnwrap(liveGauge(for: fitted, premium: true, preview: false)?.appSource as? ChsObservationSource)
             XCTAssertEqual(source.gauge.stationCode, info.stationCode)
             XCTAssertTrue(source.pacer === IwlsClient.pacer)
             XCTAssertTrue(source.session === URLSession.tideObservations)
-            XCTAssertNil(cardLiveSource(for: fitted, enabled: false, preview: false))
-            XCTAssertNil(cardLiveSource(for: fitted, enabled: true, preview: true))
+            XCTAssertNil(liveGauge(for: fitted, premium: false, preview: false))
+            XCTAssertNil(liveGauge(for: fitted, premium: true, preview: true))
         }
         var port = try XCTUnwrap(ChsStationInfo.all.first { $0.id == "chs/07120" })
         port.live = ChsLiveAvailability(available: false, checked_at: "2026-12-01")
@@ -199,7 +199,7 @@ final class LiveGateTests: XCTestCase {
     /// The engine knows nothing of Stillwell, so it checks the units and datum the request and parser assume:
     /// feet, or heights above mean sea level, would sit metres from the prediction.
     func testARecordedReadingSitsNearThePredictionInMetresOnChartDatum() throws {
-        let gauge = try XCTUnwrap(liveGauge(for: try fridayHarbor(), premium: true, preview: false))
+        let gauge = try XCTUnwrap(linkedGauge(for: try fridayHarbor()))
         let from = iso("2026-12-06T21:00:00Z"), to = iso("2026-12-06T21:40:00Z")
         guard case .levels(let readings, _) = parseStillwellLevels(status: 200, body: Data(recorded.utf8), gauge: gauge,
                                                                     from: from, to: to) else { return XCTFail("expected levels") }
@@ -280,7 +280,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         }
         defer { CannedProtocol.answer = nil }
         guard case .chs(let chs) = gauge else { return XCTFail("Expected a CHS gauge") }
-        var source = try XCTUnwrap(cardLiveSource(for: record, enabled: true, preview: false) as? ChsObservationSource)
+        var source = try XCTUnwrap(liveGauge(for: record, premium: true, preview: false)?.appSource as? ChsObservationSource)
         source.session = session
         let store = LiveReadingsStore(source: source, recentOnly: true)
         _ = await store.step(now: now)
@@ -292,11 +292,10 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         let live = try XCTUnwrap(loaded)
         let card = WidgetCard.build(widget, now: now, live: live)
         XCTAssertEqual(card.liveHeight, 0.637)
-        XCTAssertEqual(card.liveObservationTime, iso("2026-12-11T05:18:00Z"))
+        XCTAssertEqual(store.freshReading(at: now)?.time, iso("2026-12-11T05:18:00Z"))
         XCTAssertTrue(card.graph?.liveRun.isEmpty == true)
         let expired = WidgetCard.build(widget, now: live.expiresAt, live: live)
         XCTAssertNil(expired.liveHeight)
-        XCTAssertNil(expired.liveObservationTime)
 
         CannedProtocol.seen = []
         let olderFit = ChsObservationGauge(stationCode: chs.stationCode, fittedStationID: "nearby-prediction-station")
@@ -333,7 +332,6 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         let card = WidgetCard.build(widget, now: now, live: live)
         XCTAssertEqual(card.liveHeight, levels.level(at: now, predicted: predicted))
         XCTAssertNotNil(card.liveHeight)
-        XCTAssertNil(card.liveObservationTime)
         XCTAssertEqual(card.graph?.liveRun.last?.value, card.liveHeight)
 
         let expiry = try XCTUnwrap(readings.last?.time) + stillwellReach
@@ -367,6 +365,91 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         XCTAssertEqual(wait, LivePlan.refresh)
         XCTAssertEqual(store.freshHeight(at: now), 3)
         XCTAssertNil(store.freshHeight(at: now.addingTimeInterval(hour)))
+    }
+
+    private func cannedCHS() -> ChsObservationSource {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [CannedProtocol.self]
+        return ChsObservationSource(gauge: .init(stationCode: "07120", fittedStationID: "test"),
+                                    session: URLSession(configuration: config), pacer: IwlsPacer(interval: 0))
+    }
+
+    func testCHSRetriesTimeoutAndEmptyResponseButNotMalformedData() async {
+        let source = cannedCHS()
+        let ask = LiveAsk(from: now - hour, to: now)
+        CannedProtocol.transportError = URLError(.timedOut)
+        defer { CannedProtocol.transportError = nil; CannedProtocol.answer = nil }
+        guard case .retry(let timeout) = await source.ask(ask) else { return XCTFail("expected timeout retry") }
+        XCTAssertEqual(timeout, LivePlan.retry)
+        CannedProtocol.transportError = nil
+        CannedProtocol.answer = { _ in (200, Data()) }
+        guard case .retry(let empty) = await source.ask(ask) else { return XCTFail("expected empty body retry") }
+        XCTAssertEqual(empty, LivePlan.retry)
+        CannedProtocol.answer = { _ in (200, Data("invalid".utf8)) }
+        guard case .failed = await source.ask(ask) else { return XCTFail("malformed data should wait for refresh") }
+    }
+
+    func testCHSMeasuresTheCappedRetryDelayFromTheResponse() async {
+        let store = LiveReadingsStore(source: cannedCHS(), recentOnly: true)
+        var responded = Date.distantPast
+        CannedProtocol.retryAfter = "1200"
+        CannedProtocol.answer = { _ in
+            responded = appNow()
+            return (429, Data())
+        }
+        defer { CannedProtocol.retryAfter = nil; CannedProtocol.answer = nil }
+        let wait = await store.step()
+        XCTAssertEqual(wait, IwlsFetch.maxRetryAfter)
+        let remaining = await store.step(now: responded)
+        XCTAssertGreaterThanOrEqual(remaining ?? 0, IwlsFetch.maxRetryAfter)
+    }
+
+    func testCHSRespectsRetryAfterAndOnlyRetriesTransientFailures() async {
+        let store = LiveReadingsStore(source: cannedCHS(), recentOnly: true)
+        CannedProtocol.seen = []
+        CannedProtocol.retryAfter = "300"
+        CannedProtocol.status = 429
+        defer { CannedProtocol.retryAfter = nil; CannedProtocol.status = 200 }
+        let limited = await store.step(now: now)
+        XCTAssertEqual(limited, 300)
+        let resumed = await store.step(now: now + 60)
+        XCTAssertEqual(resumed, 240)
+        XCTAssertEqual(CannedProtocol.seen.count, 1)
+        CannedProtocol.retryAfter = nil
+        CannedProtocol.status = 503
+        let transient = await store.step(now: now + 300)
+        XCTAssertEqual(transient, LivePlan.retry)
+        CannedProtocol.status = 400
+        let permanent = await store.step(now: now + 300 + LivePlan.retry)
+        XCTAssertEqual(permanent, LivePlan.refresh)
+        XCTAssertEqual(CannedProtocol.seen.count, 3)
+    }
+
+    func testCHSRecoversAfterATransientFailureWithoutRetryingOnEveryAppearance() async {
+        let source = ScriptedSource([.retry(after: LivePlan.retry), .readings(run([0], level: 2), attribution: ["CHS"])])
+        let store = LiveReadingsStore(source: source, recentOnly: true)
+        let wait = await store.step(now: now)
+        XCTAssertEqual(wait, LivePlan.retry)
+        _ = await store.step(now: now + 10)
+        XCTAssertEqual(source.asked.count, 1)
+        let next = await store.step(now: now + LivePlan.retry)
+        XCTAssertEqual(store.freshHeight(at: now + LivePlan.retry), 2)
+        XCTAssertNil(store.freshReading(at: now + stillwellReach))
+        XCTAssertEqual(next, LivePlan.refresh)
+        XCTAssertEqual(source.asked.last?.from, now + LivePlan.retry - 2 * hour)
+    }
+
+    func testCHSBacksOffAfterRepeatedFailuresAndSkipsRetriesForMissingGauges() async {
+        let retry = LiveAnswer.retry(after: LivePlan.retry)
+        let source = ScriptedSource([retry, .none] + Array(repeating: retry, count: LivePlan.retries + 1))
+        let store = LiveReadingsStore(source: source, recentOnly: true)
+        _ = await store.step(now: now - LivePlan.retry)
+        let missing = await store.step(now: now)
+        XCTAssertEqual(missing, LivePlan.refresh)
+        for i in 0...LivePlan.retries {
+            let wait = await store.step(now: now + LivePlan.refresh + Double(i) * LivePlan.retry)
+            XCTAssertEqual(wait, i < LivePlan.retries ? LivePlan.retry : LivePlan.refresh)
+        }
     }
 
     func testRestartingACardDoesNotRetryAFailedRequestEarly() async {
@@ -476,6 +559,8 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
 /// Unchecked, with unguarded statics: one test sets them and awaits each request before changing them.
 private final class CannedProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var status = 200
+    nonisolated(unsafe) static var retryAfter: String?
+    nonisolated(unsafe) static var transportError: URLError?
     nonisolated(unsafe) static var body = Data()
     nonisolated(unsafe) static var seen: [URL] = []
     nonisolated(unsafe) static var answer: ((URL) -> (Int, Data))?
@@ -483,8 +568,13 @@ private final class CannedProtocol: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         Self.seen.append(request.url!)
+        if let error = Self.transportError {
+            client?.urlProtocol(self, didFailWithError: error)
+            return
+        }
         let (status, body) = Self.answer?(request.url!) ?? (Self.status, Self.body)
-        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        let headers = Self.retryAfter.map { ["Retry-After": $0] }
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)

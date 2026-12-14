@@ -9813,7 +9813,7 @@
       }
     },
     "Measured at %@" : {
-      "comment" : "Card or Home Screen widget caption. The time is when the gauge measured the water level, in the station’s time zone.",
+      "comment" : "Tide detail legend. The time is when the gauge measured the water level, in the station’s time zone.",
       "localizations" : {
         "da" : {
           "stringUnit" : {
@@ -71742,115 +71742,115 @@
         }
       }
     },
-    "Station details and Home Screen widgets show smoothed readings from Stillwell." : {
+    "Station details and Home Screen widgets show smoothed readings from Stillwell. CHS readings appear as measured." : {
       "comment" : "In Settings, explain how the app processes live gauge measurements. Stillwell is a service name.",
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stationsdetaljer og widgets på hjemmeskærmen viser udglattede målinger fra Stillwell."
+            "value" : "Stationsdetaljer og widgets på hjemmeskærmen viser udglattede målinger fra Stillwell. Målinger fra CHS vises som målt."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stationsdetails und Widgets auf dem Home-Bildschirm zeigen geglättete Messwerte von Stillwell."
+            "value" : "Stationsdetails und Widgets auf dem Home-Bildschirm zeigen geglättete Messwerte von Stillwell. Messwerte des CHS werden unverändert angezeigt."
           }
         },
         "es-ES" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los detalles de la estación y los widgets de la pantalla de inicio muestran lecturas suavizadas de Stillwell."
+            "value" : "Los detalles de la estación y los widgets de la pantalla de inicio muestran lecturas suavizadas de Stillwell. Las mediciones del CHS se muestran sin suavizar."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aseman tiedoissa ja Koti-valikon widgeteissä näkyvät Stillwellin tasoitetut mittausarvot."
+            "value" : "Aseman tiedoissa ja Koti-valikon widgeteissä näkyvät Stillwellin tasoitetut mittausarvot. CHS:n mittaustulokset näytetään sellaisinaan."
           }
         },
         "fr-CA" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les détails de la station et les widgets de l’écran d’accueil affichent les mesures lissées de Stillwell."
+            "value" : "Les détails de la station et les widgets de l’écran d’accueil affichent les mesures lissées de Stillwell. Les mesures du SHC sont affichées telles quelles."
           }
         },
         "ga" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Taispeántar léamha smúdáilte ó Stillwell i sonraí an stáisiúin agus sna giuirléidí an Scáileáin Bhaile."
+            "value" : "Taispeántar léamha smúdáilte ó Stillwell i sonraí an stáisiúin agus sna giuirléidí an Scáileáin Bhaile. Taispeántar léamha CHS mar a tomhaiseadh iad."
           }
         },
         "gd" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chithear leughaidhean rèidhichte o Stillwell ann am fiosrachadh an stèisein agus sna widgets na sgrìn-dhachaigh."
+            "value" : "Chithear leughaidhean rèidhichte o Stillwell ann am fiosrachadh an stèisein agus sna widgets na sgrìn-dhachaigh. Tha leughaidhean CHS air an sealltainn mar a chaidh an tomhas."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Detail stasiun dan widget layar utama menampilkan hasil pengukuran dari Stillwell yang telah diperhalus."
+            "value" : "Detail stasiun dan widget layar utama menampilkan hasil pengukuran dari Stillwell yang telah diperhalus. Hasil pengukuran CHS ditampilkan apa adanya."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I dettagli della stazione e i widget della schermata Home mostrano le letture di Stillwell dopo lo smussamento."
+            "value" : "I dettagli della stazione e i widget della schermata Home mostrano le letture di Stillwell dopo lo smussamento. Le misurazioni del CHS sono mostrate senza modifiche."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "観測所の詳細とホーム画面ウィジェットには、Stillwell の観測値を平滑化して表示します。"
+            "value" : "観測所の詳細とホーム画面ウィジェットには、Stillwell の観測値を平滑化して表示します。CHS の観測値はそのまま表示します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "관측소 세부 정보와 홈 화면 위젯에는 Stillwell의 관측값을 평활화하여 표시합니다."
+            "value" : "관측소 세부 정보와 홈 화면 위젯에는 Stillwell의 관측값을 평활화하여 표시합니다. CHS 관측값은 측정된 그대로 표시합니다."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stasjonsdetaljer og widgeter på Hjem-skjermen viser utjevnede målinger fra Stillwell."
+            "value" : "Stasjonsdetaljer og widgeter på Hjem-skjermen viser utjevnede målinger fra Stillwell. Målinger fra CHS vises uendret."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De stationsdetails en widgets op het beginscherm tonen afgevlakte meetwaarden van Stillwell."
+            "value" : "De stationsdetails en widgets op het beginscherm tonen afgevlakte meetwaarden van Stillwell. Metingen van de CHS worden ongewijzigd weergegeven."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os detalhes da estação e os widgets da Tela de Início mostram leituras suavizadas do Stillwell."
+            "value" : "Os detalhes da estação e os widgets da Tela de Início mostram leituras suavizadas do Stillwell. As medições do CHS são exibidas sem alterações."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os detalhes da estação e os widgets do ecrã principal apresentam leituras suavizadas do Stillwell."
+            "value" : "Os detalhes da estação e os widgets do ecrã principal apresentam leituras suavizadas do Stillwell. As medições do CHS são apresentadas sem alterações."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stationsdetaljer och widgetar på hemskärmen visar utjämnade mätvärden från Stillwell."
+            "value" : "Stationsdetaljer och widgetar på hemskärmen visar utjämnade mätvärden från Stillwell. Mätvärden från CHS visas oförändrade."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "站点详情和主屏幕小组件显示经过平滑处理的 Stillwell 观测值。"
+            "value" : "站点详情和主屏幕小组件显示经过平滑处理的 Stillwell 观测值。CHS 观测值按原始测量结果显示。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "測站詳細資訊和主畫面小工具會顯示經過平滑處理的 Stillwell 觀測值。"
+            "value" : "測站詳細資訊和主畫面小工具會顯示經過平滑處理的 Stillwell 觀測值。CHS 觀測值會以原始測量結果顯示。"
           }
         }
       }

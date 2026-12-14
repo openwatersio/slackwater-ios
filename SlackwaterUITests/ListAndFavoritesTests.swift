@@ -19,7 +19,7 @@ final class ListAndFavoritesTests: ScreenshotTestCase {
         XCTAssert(gauge.appears(within: 10))
     }
 
-    func testVictoriaFavoriteShowsObservationTime() {
+    func testVictoriaShowsObservationTimeOnlyInDetail() {
         let app = XCUIApplication()
         app.launchEnvironment["TZ"] = "UTC"
         app.launchArguments = testArguments(["-locDenied", "-resetRecents", "-seedFavorites", "chs/07120",
@@ -28,12 +28,26 @@ final class ListAndFavoritesTests: ScreenshotTestCase {
         app.launch()
         // On iPad the adjacent detail pane also shows the favorite and credits its gauge.
         let list = stationList(app)
-        // The last fixture reading is at 11:48 UTC, twelve minutes before the fixed clock.
-        let time = list.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Measured at 4:48.*AM")).firstMatch
-        XCTAssert(time.appears(within: 20))
+        let reading = list.descendants(matching: .any).matching(identifier: "card-tide-reading")
+            .matching(NSPredicate(format: "label ENDSWITH ', live reading'")).firstMatch
+        XCTAssert(reading.appears(within: 20))
+        let height = String(reading.label.prefix { !$0.isWhitespace })
+        XCTAssertFalse(height.isEmpty)
+        XCTAssertFalse(list.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Measured at'")).firstMatch.exists)
         XCTAssertFalse(list.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Fixture gauge'")).firstMatch.exists)
-        XCTAssert(list.descendants(matching: .any).matching(identifier: "card-tide-reading").firstMatch.label.hasSuffix(", live reading"))
         save(app, "victoria-live.png")
+
+        list.staticTexts["Victoria"].firstMatch.tap()
+        let legend = app.descendants(matching: .any)["detail-live-legend"].firstMatch
+        XCTAssert(legend.appears(within: 15))
+        XCTAssertTrue(legend.label.contains(height), legend.label)
+        // The last fixture reading is at 11:48 UTC, twelve minutes before the fixed clock.
+        let time = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Measured at 4:48.*AM")).firstMatch
+        XCTAssert(time.appears(within: 5))
+        save(app, "victoria-live-detail.png")
+        let credit = app.staticTexts["detail-live-credit"].firstMatch
+        scrollTo(credit, in: app)
+        XCTAssertEqual(credit.label, "Fixture gauge")
     }
 
     func testFavoriteUpdatesToAFreshLiveLevel() {
