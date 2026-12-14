@@ -57,6 +57,18 @@ async function api(method, path, payload) {
   return json;
 }
 
+async function* records(path) {
+  while (path) {
+    const page = await api('GET', path);
+    if (!Array.isArray(page.data)) throw new Error('expected an App Store Connect collection');
+    yield* page.data;
+    if (!page.links?.next) return;
+    const url = new URL(page.links.next, 'https://api.appstoreconnect.apple.com');
+    if (url.origin !== 'https://api.appstoreconnect.apple.com') throw new Error('unexpected App Store Connect pagination origin');
+    path = url.pathname + url.search;
+  }
+}
+
 // The team holds other apps, and /v1/builds and /v1/betaGroups are team-wide:
 // unfiltered, Slackwater would read, annotate, and promote their builds.
 let appIdCache;
@@ -372,25 +384,30 @@ if (cmd === 'create-cert') {
   const minimum = args[0];
   if (minimum && !/^\d+\.\d+(?:\.\d+)?$/.test(minimum)) fail('appstore-releases minimum version must be numeric');
   const released = [];
-  let next = `/v1/apps/${await appId()}/appStoreVersions?filter[platform]=IOS&limit=200`;
-  while (next) {
-    const page = await api('GET', next);
-    for (const v of page.data) {
-      const state = versionState(v);
-      if (!publishableAppStoreStates.has(state)) continue;
-      if (minimum && v.attributes.versionString.localeCompare(minimum, 'en', { numeric: true }) < 0) continue;
-      const build = (await api('GET', `/v1/appStoreVersions/${v.id}/build`)).data?.attributes?.version;
-      if (!/^\d+$/.test(build ?? '')) fail(`version ${v.attributes.versionString} has no attached build`);
-      released.push({ version: v.attributes.versionString, build, state });
-    }
-    const link = page.links?.next;
-    if (link) {
-      const url = new URL(link, 'https://api.appstoreconnect.apple.com');
-      if (url.origin !== 'https://api.appstoreconnect.apple.com') fail('unexpected App Store Connect pagination origin');
-      next = url.pathname + url.search;
-    } else next = null;
+  for await (const v of records(`/v1/apps/${await appId()}/appStoreVersions?filter[platform]=IOS&limit=200`)) {
+    const state = versionState(v);
+    if (!publishableAppStoreStates.has(state)) continue;
+    if (minimum && v.attributes.versionString.localeCompare(minimum, 'en', { numeric: true }) < 0) continue;
+    const build = (await api('GET', `/v1/appStoreVersions/${v.id}/build`)).data?.attributes?.version;
+    if (!/^\d+$/.test(build ?? '')) fail(`version ${v.attributes.versionString} has no attached build`);
+    released.push({ version: v.attributes.versionString, build, state });
   }
   console.log(JSON.stringify(released));
+} else if (cmd === 'highest-build') {
+  // Apple reserves the number while an upload is processing, before /builds lists it.
+  const id = await appId();
+  let highest = 0;
+  function count(number) {
+    if (!/^\d+$/.test(number ?? '') || !Number.isSafeInteger(Number(number))) fail(`invalid build number: ${number}`);
+    highest = Math.max(highest, Number(number));
+  }
+  for await (const build of records(`/v1/builds?filter[app]=${id}&fields[builds]=version&limit=200`)) {
+    count(build.attributes.version);
+  }
+  for await (const upload of records(`/v1/apps/${id}/buildUploads?fields[buildUploads]=cfBundleVersion,state&limit=200`)) {
+    if (upload.attributes.state?.state !== 'FAILED') count(upload.attributes.cfBundleVersion);
+  }
+  console.log(highest);
 } else if (cmd === 'builds') {
   // What TestFlight actually holds, which is the only place the version story
   // can be checked: Slackwater.xcodeproj/project.xcproj states an intent, this is the outcome.
@@ -567,6 +584,6 @@ if (cmd === 'create-cert') {
   confirm('accessibility publishes the labels to the product page');
   await pushAccessibility(loadListing());
 } else {
-  console.log('usage: asc.mjs appstore-releases [minimumVersion] | builds | previous-beta <buildNumber> | verify <version> <buildNumber> <groupFile> | promote <version> <buildNumber> <groupFile> | notes <buildNumber> <file> | create-cert <csr> <out.cer> | create-profile <bundleIdentifier> <certId> <out.mobileprovision> [profileName] | install-profiles <name>...');
+  console.log('usage: asc.mjs appstore-releases [minimumVersion] | highest-build | builds | previous-beta <buildNumber> | verify <version> <buildNumber> <groupFile> | promote <version> <buildNumber> <groupFile> | notes <buildNumber> <file> | create-cert <csr> <out.cer> | create-profile <bundleIdentifier> <certId> <out.mobileprovision> [profileName] | install-profiles <name>...');
   console.log('App Store (docs/appstore.md), each with --dry-run: prepare <version> <build> [screenshotDir] | version <version> | app-info | localization <version> | review-details <version> | attach-build <version> <build> | screenshots <version> [screenshotDir] | submit <version> --yes | release <version> --yes | accessibility --yes');
 }

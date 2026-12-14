@@ -39,6 +39,47 @@ async function run(args, respond) {
 
 const version = (state = 'PREPARE_FOR_SUBMISSION') => ({ id: 'version', attributes: { versionString: '1.15.0', appVersionState: state } });
 
+test('highest-build counts uploads Apple is processing before TestFlight lists them', async () => {
+  const { output } = await run(['highest-build'], ({ path, query }) => {
+    if (path === '/v1/builds') {
+      assert.equal(query.get('filter[app]'), 'app');
+      return { data: [{ attributes: { version: '108' } }] };
+    }
+    assert.equal(path, '/v1/apps/app/buildUploads');
+    if (query.has('cursor')) return { data: [
+      { attributes: { cfBundleVersion: '109', state: { state: 'PROCESSING' } } },
+      { attributes: { cfBundleVersion: '115', state: { state: 'FAILED' } } },
+    ] };
+    assert.equal(query.get('fields[buildUploads]'), 'cfBundleVersion,state');
+    return {
+      data: [{ attributes: { cfBundleVersion: '99', state: { state: 'COMPLETE' } } }],
+      links: { next: 'https://api.appstoreconnect.apple.com/v1/apps/app/buildUploads?cursor=more' },
+    };
+  });
+  assert.deepEqual(output, ['109']);
+});
+
+test('highest-build checks every page of listed builds and starts at zero for a new app', async () => {
+  const { output } = await run(['highest-build'], ({ path, query }) => {
+    if (path === '/v1/apps/app/buildUploads') return { data: [] };
+    if (query.has('cursor')) return { data: [{ attributes: { version: '110' } }] };
+    return { data: [{ attributes: { version: '99' } }], links: { next: '/v1/builds?filter[app]=app&cursor=more' } };
+  });
+  assert.deepEqual(output, ['110']);
+  assert.deepEqual((await run(['highest-build'], () => ({ data: [] }))).output, ['0']);
+});
+
+test('highest-build refuses incomplete lookups and malformed build numbers', async () => {
+  await assert.rejects(run(['highest-build'], ({ path }) => {
+    if (path === '/v1/builds') return { data: [{ attributes: { version: '108' } }] };
+    throw new Error('upload lookup failed');
+  }), /upload lookup failed/);
+  await assert.rejects(run(['highest-build'], ({ path }) => {
+    if (path === '/v1/builds') return { data: [] };
+    return { data: [{ attributes: { cfBundleVersion: '109x' } }] };
+  }), /invalid build number/);
+});
+
 test('appstore-releases follows pagination and reads submitted and shipped versions and their attached builds', async () => {
   const { calls, output } = await run(['appstore-releases'], (c) => {
     if (c.path.endsWith('/appStoreVersions')) {
