@@ -71,10 +71,15 @@ final class OfflineTransitionTests: ScreenshotTestCase {
         XCTAssert(row.disappears(within: 5), "the active deselected download must leave the queue")
 
         tapDownloadChoice(currents)
+        // Each worker gets a fresh fetcher, so hold-first also holds the restarted download.
+        XCTAssert(row.staticTexts["Downloading…"].appears(within: 10),
+                  "selecting again must restart the cancelled worker")
         releaseFixture(token, "chs-johnstone-strait-central-first-chunk")
         let completed = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '1 of ' AND label ENDSWITH ' ready'"))
-        XCTAssert(completed.firstMatch.appears(within: 30),
-                  "selecting again must restart the cancelled worker")
+        // Fetching Johnstone's chunks took 89 s on the CI iPad. The ready count also
+        // waits for the final fit and save, so allow 120 s with CI's wait scaling.
+        XCTAssert(completed.firstMatch.appears(within: 60),
+                  "the restarted download must finish")
         // Deselecting removes the unfinished rows above the completed one.
         tapDownloadChoice(currents)
         XCTAssert(waitFor(currents, "isSelected == false"))
