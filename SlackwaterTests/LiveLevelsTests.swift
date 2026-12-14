@@ -3,6 +3,18 @@ import XCTest
 @testable import Slackwater
 
 final class LiveLevelsTests: XCTestCase {
+    func testGapHeatStartsAtOneFootAndCapsAtThree() {
+        typealias Heat = LiveDrawing.HeatStop
+        XCTAssertTrue(Heat.stops([(at(0), -0.30479), (at(1), 0.30479)]).isEmpty)
+        for sign in [-1.0, 1.0] {
+            let stops = Heat.stops([(at(0), sign * 0.3048), (at(1), sign * 0.6096), (at(2), sign * 1.5)])
+            XCTAssertEqual(stops.map { $0.ramp }, [1.0 / 3, 2.0 / 3, 1])
+            let crossing = Heat.stops([(at(0), sign * 0.6096), (at(4), -sign * 0.6096)])
+            XCTAssertEqual(crossing.map { $0.time }, [at(0), at(1), at(1), at(3), at(3), at(4)])
+            XCTAssertEqual(crossing.map { $0.ramp }, [2.0 / 3, 1.0 / 3, nil, nil, 1.0 / 3, 2.0 / 3])
+        }
+    }
+
     private let start = Date(timeIntervalSince1970: 1_790_000_000)
     private let minute: TimeInterval = 60
 

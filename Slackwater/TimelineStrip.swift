@@ -1167,8 +1167,8 @@ struct TimelineCanvas: View {
         }
         if front {
             for run in runs {
-                drawGhost(ctx, run)
                 drawLiveRun(ctx, run, front: true)
+                drawGhost(ctx, run)
             }
         }
 
@@ -1243,6 +1243,21 @@ struct TimelineCanvas: View {
                 layer.fill(area, with: .linearGradient(
                     Gradient(colors: [SN.paper.opacity(CurveStyle.liveFillTop), SN.paper.opacity(CurveStyle.liveFillBottom)]),
                     startPoint: CGPoint(x: 0, y: geo.tideTop), endPoint: CGPoint(x: 0, y: geo.tideBottom)))
+                if !run.heat.isEmpty {
+                    var band = line
+                    for point in run.points.reversed() {
+                        band.addLine(to: CGPoint(x: data.x(point.time), y: geo.tideY(data.heightAt(point.time))))
+                    }
+                    band.closeSubpath()
+                    let duration = run.to.timeIntervalSince(run.from)
+                    let stops = run.heat.map { stop in
+                        Gradient.Stop(color: stop.ramp.map { SN.speedColour($0).opacity(0.56) } ?? .clear,
+                                      location: stop.time.timeIntervalSince(run.from) / duration)
+                    }
+                    layer.fill(band, with: .linearGradient(Gradient(stops: stops),
+                        startPoint: CGPoint(x: data.x(run.from), y: 0),
+                        endPoint: CGPoint(x: data.x(run.to), y: 0)))
+                }
             }
             layer.stroke(line, with: .color(SN.paper.opacity(front ? 1 : CurveStyle.liveBehindOpacity)),
                          style: StrokeStyle(lineWidth: front ? CurveStyle.liveLineWidth : CurveStyle.liveBehindWidth,

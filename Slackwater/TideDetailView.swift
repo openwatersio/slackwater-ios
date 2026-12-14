@@ -755,7 +755,7 @@ struct FixtureLiveSource: LiveSource {
         let start = Date(timeIntervalSince1970: (ask.from.timeIntervalSince1970 / 360).rounded(.up) * 360)
         let readings = station.heights(from: start, to: newest, step: 360).map { p in
             let s = p.time.timeIntervalSince1970
-            return LiveReading(time: p.time, level: p.height + 0.25 + 0.08 * sin(s / 20_000) + 0.01 * sin(s / 700))
+            return LiveReading(time: p.time, level: p.height + 0.45 + 0.08 * sin(s / 20_000) + 0.01 * sin(s / 700))
         }
         return .readings(readings, attribution: ["Fixture gauge"])
     }

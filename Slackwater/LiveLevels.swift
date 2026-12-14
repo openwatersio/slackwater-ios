@@ -124,7 +124,38 @@ struct LiveLevels: Sendable {
 /// Live levels as the strip draws them: each stretch as a polyline through the times its level bends,
 /// so the canvas, the riding dot and the scale read one line without asking the prediction again.
 struct LiveDrawing: Sendable {
+    struct HeatStop: Equatable, Sendable {
+        let time: Date
+        let ramp: Double?
+
+        static func stops(_ gaps: [(time: Date, gap: Double)]) -> [Self] {
+            let foot = 0.3048
+            guard gaps.contains(where: { abs($0.gap) >= foot }) else { return [] }
+            var result: [Self] = []
+            for (i, point) in gaps.enumerated() {
+                if i > 0 {
+                    let previous = gaps[i - 1]
+                    // A segment can cross both thresholds. Paired stops keep
+                    // colour from bleeding into the interval between them.
+                    let rising = point.gap > previous.gap
+                    for sign in (rising ? [-1.0, 1.0] : [1.0, -1.0]) {
+                        let wasHot = previous.gap * sign >= foot
+                        guard wasHot != (point.gap * sign >= foot) else { continue }
+                        let fraction = (sign * foot - previous.gap) / (point.gap - previous.gap)
+                        let time = previous.time.addingTimeInterval(point.time.timeIntervalSince(previous.time) * fraction)
+                        result.append(Self(time: time, ramp: wasHot ? 1.0 / 3 : nil))
+                        result.append(Self(time: time, ramp: wasHot ? nil : 1.0 / 3))
+                    }
+                }
+                let feet = abs(point.gap) / foot
+                result.append(Self(time: point.time, ramp: feet >= 1 ? min(feet / 3, 1) : nil))
+            }
+            return result
+        }
+    }
+
     struct Run: Equatable, Sendable {
+        let heat: [HeatStop]
         /// Oldest first, from the stretch's start to the last moment it speaks for.
         let points: [LiveReading]
         let newest: Date
@@ -143,10 +174,14 @@ struct LiveDrawing: Sendable {
     /// `samples` are the prediction's own times, so the polyline bends where the drawn prediction does.
     init(levels: LiveLevels, predicted: (Date) -> Double?, samples: [Date], revision: Int) {
         runs = levels.stretches.compactMap { s in
-            let points = levels.times(in: s, samples: samples).compactMap { t in
-                levels.level(at: t, predicted: predicted).map { LiveReading(time: t, level: $0) }
+            var gaps: [(time: Date, gap: Double)] = []
+            let points = levels.times(in: s, samples: samples).compactMap { t -> LiveReading? in
+                guard let gap = levels.gap(at: t), let height = predicted(t) else { return nil }
+                gaps.append((t, gap))
+                return LiveReading(time: t, level: height + gap)
             }
-            return points.count > 1 ? Run(points: points, newest: s.newest) : nil
+            guard points.count > 1 else { return nil }
+            return Run(heat: HeatStop.stops(gaps), points: points, newest: s.newest)
         }
         predictedAtEnd = runs.last.flatMap { predicted($0.to) }
         self.revision = revision
