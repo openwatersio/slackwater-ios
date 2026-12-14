@@ -26,11 +26,13 @@ final class ListAndFavoritesTests: ScreenshotTestCase {
                                              "-seedTideModel", "chs/07120", "-seedPremium", "-liveFixture",
                                              "-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
         app.launch()
+        // On iPad the adjacent detail pane also shows the favorite and credits its gauge.
+        let list = stationList(app)
         // The last fixture reading is at 11:48 UTC, twelve minutes before the fixed clock.
-        let time = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Measured at 4:48.*AM")).firstMatch
+        let time = list.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Measured at 4:48.*AM")).firstMatch
         XCTAssert(time.appears(within: 20))
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Fixture gauge'")).firstMatch.exists)
-        XCTAssert(app.descendants(matching: .any).matching(identifier: "card-tide-reading").firstMatch.label.hasSuffix(", live reading"))
+        XCTAssertFalse(list.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Fixture gauge'")).firstMatch.exists)
+        XCTAssert(list.descendants(matching: .any).matching(identifier: "card-tide-reading").firstMatch.label.hasSuffix(", live reading"))
         save(app, "victoria-live.png")
     }
 
@@ -41,7 +43,9 @@ final class ListAndFavoritesTests: ScreenshotTestCase {
         let locationPrompt = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons
             .matching(NSPredicate(format: "label MATCHES %@", "Don.t Allow")).firstMatch
         if locationPrompt.appears(within: 2) { locationPrompt.tap() }
-        let reading = app.descendants(matching: .any)["card-tide-reading"].firstMatch
+        let list = stationList(app)
+        let readings = list.descendants(matching: .any).matching(identifier: "card-tide-reading")
+        let reading = readings.firstMatch
         guard reading.appears(within: 10) else {
             return XCTFail("The Favorite did not show a loading or live reading")
         }
@@ -49,13 +53,13 @@ final class ListAndFavoritesTests: ScreenshotTestCase {
         XCTAssertFalse(prediction.contains("live reading"))
         releaseFixture(token, "live-card")
 
-        let live = app.descendants(matching: .any).matching(identifier: "card-tide-reading")
+        let live = readings
             .matching(NSPredicate(format: "label ENDSWITH ', live reading'")).firstMatch
         guard live.appears(within: 15) else {
             return XCTFail("The Favorite did not announce a live reading")
         }
         XCTAssertNotEqual(live.label.replacingOccurrences(of: ", live reading", with: ""), prediction)
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Fixture gauge'")).firstMatch.exists)
+        XCTAssertFalse(list.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Fixture gauge'")).firstMatch.exists)
         save(app, "list-live-favorite.png")
     }
 
