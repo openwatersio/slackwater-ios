@@ -91,7 +91,6 @@ struct StationCardView: View {
     private let resolve: @Sendable () async -> TideStationRecord?
     private let liveEnabled: Bool
     private let chsLive: Bool
-    private let observationZone: TimeZone?
     @State private var hasLinkedGauge = false
     private let preview: ChsTidePreview?
     private let status: CardStatus?
@@ -117,7 +116,6 @@ struct StationCardView: View {
         resolve = { record }
         self.liveEnabled = liveEnabled
         self.chsLive = chsLive
-        observationZone = record.isChs ? record.tz : nil
         self.preview = preview
         self.status = status
         self.statusDetail = statusDetail
@@ -130,7 +128,6 @@ struct StationCardView: View {
         region = info.region
         self.liveEnabled = liveEnabled
         chsLive = false
-        observationZone = nil
         self.imperial = imperial
         self.km = km
         resolve = { await info.resolveTideRecord() }
@@ -167,23 +164,13 @@ struct StationCardView: View {
     }
 
     var body: some View {
-        let observation = liveEnabled ? liveReadings?.freshReading(at: cardCalculationTime(refreshTime)) : nil
-        let liveHeight = observation?.level
+        let liveHeight = liveEnabled ? liveReadings?.freshHeight(at: cardCalculationTime(refreshTime)) : nil
         let fetching = liveEnabled && scenePhase == .active && liveReadings?.fetching == true
-        VStack(spacing: 4) {
-            StationCard(name: name, region: region, km: km, status: status, usableWhileDownloading: preview != nil, statusDetail: statusDetail, downloadProgress: downloadProgress, graph: graph) {
-                if let state {
-                    ConditionsItem(reading: .tide(state, imperial: imperial), liveHeight: liveHeight,
-                                   showsGauge: chsLive || hasLinkedGauge, showLiveDot: fetching || liveHeight != nil,
-                                   pulseLiveDot: fetching && !uiTestQuiet)
-                }
-            }
-            if let observation, let observationZone {
-                Text("Measured at \(cardTime(observation.time, observationZone))",
-                     comment: "Card or Home Screen widget caption. The time is when the gauge measured the water level, in the station’s time zone.")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(SN.foam.opacity(0.7))
-                    .multilineTextAlignment(.center)
+        StationCard(name: name, region: region, km: km, status: status, usableWhileDownloading: preview != nil, statusDetail: statusDetail, downloadProgress: downloadProgress, graph: graph) {
+            if let state {
+                ConditionsItem(reading: .tide(state, imperial: imperial), liveHeight: liveHeight,
+                               showsGauge: chsLive || hasLinkedGauge, showLiveDot: fetching || liveHeight != nil,
+                               pulseLiveDot: fetching && !uiTestQuiet)
             }
         }
         .task(id: liveEnabled && scenePhase == .active && state != nil) {
@@ -216,7 +203,7 @@ struct StationCardView: View {
     private func followGauge() async {
         if liveReadings == nil {
             guard let record = await resolve(), !Task.isCancelled,
-                  let source = cardLiveSource(for: record, enabled: liveEnabled, preview: preview != nil) else { return }
+                  let link = liveGauge(for: record, premium: liveEnabled, preview: preview != nil) else { return }
             #if DEBUG
             if FixtureLiveSource.enabled {
                 liveReadings = LiveReadingsStore(source: FixtureLiveSource(station: record.engineStation, delay: .seconds(6)),
@@ -224,7 +211,7 @@ struct StationCardView: View {
             }
             #endif
             if liveReadings == nil, !networkKillSwitch {
-                liveReadings = LiveReadingsStore(source: source, recentOnly: true)
+                liveReadings = LiveReadingsStore(source: link.appSource, recentOnly: true)
             }
         }
         await liveReadings?.run()
