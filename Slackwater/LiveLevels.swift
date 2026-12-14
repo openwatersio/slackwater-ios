@@ -1,5 +1,5 @@
-// Slackwater — GPL v3. Gauge readings as the prediction plus a smoothed gap, read at any moment they cover.
-// A port of `liveLevels` in @slackwater/react (packages/react/src/utils/live.ts), so the app and
+// Slackwater — GPL v3. Gauge readings as the prediction plus a gauge offset, read at any moment they cover.
+// The Stillwell path ports `liveLevels` in @slackwater/react (packages/react/src/utils/live.ts), so the app and
 // slackwater.xyz share the same smoothing model. iOS bridges short holes between readings.
 import Foundation
 
@@ -24,7 +24,7 @@ struct LiveStretch: Equatable, Sendable {
     let newest: Date
     /// The last moment the run speaks for: never past now.
     let to: Date
-    /// Each kept reading's time, oldest first: where the smoothed gap changes slope.
+    /// Each kept reading's time, oldest first: where the offset changes slope.
     let times: [Date]
 }
 
@@ -34,9 +34,10 @@ struct LiveLevels: Sendable {
     let stretches: [LiveStretch]
     private let runs: [[Gap]]
 
-    /// Nil when no run has two readings. `predicted` is the station's prediction, nil where it has none;
+    /// Stillwell smoothing needs two readings. A fresh CHS observation can stand alone. `predicted` is the station's prediction, nil where it has none;
     /// `reach` is how long past its newest reading the gauge speaks for, for a source whose readings arrive late.
-    init?(readings: [LiveReading], predicted: (Date) -> Double?, now: Date, reach: TimeInterval = liveFresh) {
+    init?(readings: [LiveReading], predicted: (Date) -> Double?, now: Date, reach: TimeInterval = liveFresh,
+          measured: Bool = false) {
         var byTime: [TimeInterval: Double] = [:]
         for r in readings where r.time <= now && r.level.isFinite {
             guard let p = predicted(r.time), p.isFinite else { continue }
@@ -51,24 +52,37 @@ struct LiveLevels: Sendable {
             if i == 0 || p.t - sorted[i - 1].t > liveBridge { whole.append([]) }
             whole[whole.count - 1].append(p)
         }
-        let minute = { (p: Gap) in (p.t / liveThin).rounded(.down) }
-        let thinned = whole.map { run in
-            run.enumerated().filter { i, p in i == 0 || i == run.count - 1 || minute(p) != minute(run[i - 1]) }.map(\.element)
-        }
-        let smoothed = thinned.filter { $0.count > 1 }.map(Self.smooth).filter { $0.allSatisfy { $0.gap.isFinite } }
-        guard !smoothed.isEmpty, let last = sorted.last else { return nil }
-
-        // Only the newest reading of all gets the source's reach: a run ended by a hole has gone quiet.
+        guard let last = sorted.last else { return nil }
         let tail = reach.isFinite && reach > 0 ? reach : liveFresh
-        stretches = smoothed.map { run in
+        let fresh = now.timeIntervalSince1970 < last.t + tail
+        let prepared = whole.filter { run in
+            run.count > 1 || (measured && fresh && run.last?.t == last.t)
+        }.map { run in
+            // CHS keeps each observation's exact offset. Both sources carry the last offset
+            // forward with the tide, so a delayed reading cannot create a false discrepancy.
+            if measured { return run }
+            let minute = { (p: Gap) in (p.t / liveThin).rounded(.down) }
+            let thinned = run.enumerated().filter { i, p in
+                i == 0 || i == run.count - 1 || minute(p) != minute(run[i - 1])
+            }.map(\.element)
+            return Self.smooth(thinned)
+        }.filter { $0.allSatisfy { $0.gap.isFinite } }
+        guard !prepared.isEmpty else { return nil }
+
+        stretches = prepared.map { run in
             let newest = run[run.count - 1].t
-            let speaks = newest == last.t ? tail : liveFresh
+            let speaks: TimeInterval
+            if measured {
+                speaks = newest == last.t && fresh ? tail : 0
+            } else {
+                speaks = newest == last.t ? tail : liveFresh
+            }
             return LiveStretch(from: Date(timeIntervalSince1970: run[0].t),
                                newest: Date(timeIntervalSince1970: newest),
                                to: min(Date(timeIntervalSince1970: newest + speaks), now),
                                times: run.map { Date(timeIntervalSince1970: $0.t) })
         }
-        runs = smoothed
+        runs = prepared
     }
 
     /// The gap at each reading, averaged over its neighbours in the same run with triangular weights.
@@ -88,7 +102,7 @@ struct LiveLevels: Sendable {
         }
     }
 
-    /// Live minus predicted at `t`, smoothed; nil outside every stretch.
+    /// Live minus predicted at `t`; nil outside every stretch.
     func gap(at t: Date) -> Double? {
         guard let s = lastIndex(atOrBefore: t.timeIntervalSince1970, in: stretches, key: { $0.from.timeIntervalSince1970 }),
               t <= stretches[s].to else { return nil }

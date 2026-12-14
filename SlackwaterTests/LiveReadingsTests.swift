@@ -241,7 +241,8 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
     func testVictoriaUsesCHSObservationsForTheFittedStation() async throws {
         let info = try XCTUnwrap(ChsStationInfo.all.first { $0.id == "chs/07120" })
         let model = ChsModel(stationID: info.id, iwlsID: "5cebf1df3d0f4a073c4bbd1e", iwlsName: "Victoria Harbour",
-                             fittedAt: .now, fitStartMs: 0, fitEndMs: 0, offset: 1.5, rms: 0, constituents: [])
+                             fittedAt: .now, fitStartMs: 0, fitEndMs: 0, offset: 1.5, rms: 0,
+                             constituents: [.init(name: "M2", amplitude: 1, phase: 0)])
         let record = info.record(with: model)
         let widget = WidgetRecord.tide(record, station: record.harmonicStation)
         let gauge = try XCTUnwrap(WidgetLiveTide.gauge(for: widget, premium: true))
@@ -282,7 +283,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         guard case .chs(let chs) = gauge else { return XCTFail("Expected a CHS gauge") }
         var source = try XCTUnwrap(liveGauge(for: record, premium: true, preview: false)?.appSource as? ChsObservationSource)
         source.session = session
-        let store = LiveReadingsStore(source: source, recentOnly: true)
+        let store = LiveReadingsStore(source: source, scope: .card)
         _ = await store.step(now: now)
         XCTAssertEqual(store.freshHeight(at: now), 0.637)
         XCTAssertEqual(store.attribution, ["Canadian Hydrographic Service"])
@@ -291,9 +292,14 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         let loaded = await WidgetLiveTide.fetch(gauge, at: now, source: ChsObservationSource(gauge: chs, session: session))
         let live = try XCTUnwrap(loaded)
         let card = WidgetCard.build(widget, now: now, live: live)
-        XCTAssertEqual(card.liveHeight, 0.637)
+        func prediction(_ time: Date) throws -> Double {
+            try XCTUnwrap(record.harmonicStation.heights(from: time, to: time + 1, step: 1).first?.height)
+        }
+        let expected = try 0.637 + prediction(now) - prediction(iso("2026-12-11T05:18:00Z"))
+        XCTAssertNotEqual(expected, 0.637, accuracy: 0.00001)
+        XCTAssertEqual(try XCTUnwrap(card.liveHeight), expected, accuracy: 0.00001)
         XCTAssertEqual(store.freshReading(at: now)?.time, iso("2026-12-11T05:18:00Z"))
-        XCTAssertTrue(card.graph?.liveRun.isEmpty == true)
+        XCTAssertEqual(try XCTUnwrap(card.graph?.liveRun.last?.value), expected, accuracy: 0.00001)
         let expired = WidgetCard.build(widget, now: live.expiresAt, live: live)
         XCTAssertNil(expired.liveHeight)
 
@@ -355,10 +361,33 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         minutesAgo.map { LiveReading(time: (base ?? now).addingTimeInterval(-$0 * 60), level: level) }
     }
 
+    func testCHSDetailBackfillsFourDaysAndRespectsRetryAfterAcrossResumes() async {
+        let source = ScriptedSource([
+            .readings(run([720, 2]), attribution: ["CHS"]),
+            .retry(after: 300),
+            .readings(run([5754, 720]), attribution: ["CHS"]),
+            .readings(run([0]), attribution: ["CHS"])
+        ])
+        let store = LiveReadingsStore(source: source, overlap: stillwellLate, scope: .chsDetail)
+        _ = await store.step(now: now)
+        XCTAssertEqual(source.asked.first, LiveAsk(from: now - 12 * hour, to: now))
+        _ = await store.step(now: now + 2)
+        _ = await store.step(now: now + 60)
+        XCTAssertEqual(source.asked.count, 2)
+        XCTAssertEqual(store.readings, run([720, 2]))
+        _ = await store.step(now: now + 302)
+        XCTAssertEqual(source.asked.last, LiveAsk(from: now + 302 - 96 * hour, to: now - 12 * hour))
+        XCTAssertEqual(store.readings, run([5754, 720, 2]))
+        XCTAssertEqual(store.attribution, ["CHS"])
+        _ = await store.step(now: now + LivePlan.refresh)
+        XCTAssertEqual(source.asked.last?.to, now + LivePlan.refresh)
+        XCTAssertEqual(store.readings.first?.time, now - 720 * 60)
+    }
+
     func testCardAsksForRecentReadingsAndUsesTheLatestFreshHeight() async {
         let source = ScriptedSource([.readings(run([8], level: 2) + run([2], level: 3) + run([-1], level: 4),
                                                 attribution: ["A"])])
-        let store = LiveReadingsStore(source: source, recentOnly: true)
+        let store = LiveReadingsStore(source: source, scope: .card)
         let wait = await store.step(now: now)
         _ = await store.step(now: now.addingTimeInterval(60))
         XCTAssertEqual(source.asked, [LiveAsk(from: now.addingTimeInterval(-2 * hour), to: now)])
@@ -390,7 +419,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
     }
 
     func testCHSMeasuresTheCappedRetryDelayFromTheResponse() async {
-        let store = LiveReadingsStore(source: cannedCHS(), recentOnly: true)
+        let store = LiveReadingsStore(source: cannedCHS(), scope: .card)
         var responded = Date.distantPast
         CannedProtocol.retryAfter = "1200"
         CannedProtocol.answer = { _ in
@@ -405,7 +434,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
     }
 
     func testCHSRespectsRetryAfterAndOnlyRetriesTransientFailures() async {
-        let store = LiveReadingsStore(source: cannedCHS(), recentOnly: true)
+        let store = LiveReadingsStore(source: cannedCHS(), scope: .card)
         CannedProtocol.seen = []
         CannedProtocol.retryAfter = "300"
         CannedProtocol.status = 429
@@ -427,7 +456,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
 
     func testCHSRecoversAfterATransientFailureWithoutRetryingOnEveryAppearance() async {
         let source = ScriptedSource([.retry(after: LivePlan.retry), .readings(run([0], level: 2), attribution: ["CHS"])])
-        let store = LiveReadingsStore(source: source, recentOnly: true)
+        let store = LiveReadingsStore(source: source, scope: .card)
         let wait = await store.step(now: now)
         XCTAssertEqual(wait, LivePlan.retry)
         _ = await store.step(now: now + 10)
@@ -442,7 +471,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
     func testCHSBacksOffAfterRepeatedFailuresAndSkipsRetriesForMissingGauges() async {
         let retry = LiveAnswer.retry(after: LivePlan.retry)
         let source = ScriptedSource([retry, .none] + Array(repeating: retry, count: LivePlan.retries + 1))
-        let store = LiveReadingsStore(source: source, recentOnly: true)
+        let store = LiveReadingsStore(source: source, scope: .card)
         _ = await store.step(now: now - LivePlan.retry)
         let missing = await store.step(now: now)
         XCTAssertEqual(missing, LivePlan.refresh)
@@ -454,7 +483,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
 
     func testRestartingACardDoesNotRetryAFailedRequestEarly() async {
         let source = ScriptedSource([.failed])
-        let store = LiveReadingsStore(source: source, recentOnly: true)
+        let store = LiveReadingsStore(source: source, scope: .card)
         _ = await store.step(now: now)
         let delay = await store.step(now: now.addingTimeInterval(60))
         XCTAssertEqual(source.asked.count, 1)
