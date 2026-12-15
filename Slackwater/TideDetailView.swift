@@ -251,6 +251,16 @@ struct TideDetailView: View {
             .task(id: LiveVisit(gauge: liveGaugeLink, active: scenePhase == .active)) { await followGauge() }
             .onChange(of: gauge?.revision) { rebuildLive() }
             .onChange(of: gauge?.asked) { followNow() }
+            .task(id: chsExpiry) {
+                guard let expiry = chsExpiry else { return }
+                let remaining = expiry.timeIntervalSince(appNow())
+                do {
+                    if remaining > 0 { try await Task.sleep(for: .seconds(remaining)) }
+                    while store?.gate.isQuiet == false { try await Task.sleep(for: .milliseconds(250)) }
+                    try Task.checkCancellation()
+                    followNow()
+                } catch { return }
+            }
             .onChange(of: scrubTime) { _, t in
                 if !outlookHeld { outlookWeek = RangeOutlook.week(from: outlookWeek, scrub: t, tz: tz) }
                 if let coverage = activePreview?.coverage {
@@ -431,7 +441,7 @@ struct TideDetailView: View {
 
     @ViewBuilder private var liveCreditLine: some View {
         if liveDrawing != nil, let gauge {
-            credit(liveCredit(attribution: gauge.attribution))
+            credit(currentGauge?.isCHS == true ? gauge.attribution.joined(separator: " · ") : liveCredit(attribution: gauge.attribution))
         } else {
             withCHSReading { _, attribution in credit(attribution) }
         }
@@ -446,7 +456,12 @@ struct TideDetailView: View {
 
     // MARK: - Live readings
 
-    // The observation and its credit expire together, even when the reader scrubs away from now.
+    private var chsExpiry: Date? {
+        guard currentGauge?.isCHS == true else { return nil }
+        return gauge?.readings.last?.time.addingTimeInterval(stillwellReach)
+    }
+
+    // The timestamp belongs to the latest measurement even when scrubbing through history.
     @ViewBuilder private func withCHSReading<Content: View>(
         @ViewBuilder content: @escaping (LiveReading, String) -> Content
     ) -> some View {
@@ -461,16 +476,20 @@ struct TideDetailView: View {
     }
 
     @ViewBuilder private var liveLegend: some View {
-        if liveDrawing != nil {
-            LiveLegend()
-        } else {
-            withCHSReading { reading, _ in
-                VStack(spacing: 4) {
-                    LiveLegend(measurement: "\(formatHeight(reading.level, imperial: imperial)) \(unit)")
-                    Text("Measured at \(cardTime(reading.time, tz))",
-                         comment: "Tide detail legend. The time is when the gauge measured the water level, in the station’s time zone.")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(SN.foam.opacity(0.7))
+        if liveDrawing != nil || chsExpiry != nil {
+            VStack(spacing: 4) {
+                if liveDrawing != nil { LiveLegend() }
+                withCHSReading { reading, _ in
+                    HStack(spacing: 6) {
+                        Text(verbatim: "\(formatHeight(reading.level, imperial: imperial)) \(unit)")
+                            .font(.caption.monospacedDigit()).foregroundStyle(SN.paper)
+                        Text("Measured at \(cardTime(reading.time, tz))",
+                             comment: "Tide detail legend. The time is when the gauge measured the water level, in the station’s time zone.")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(SN.foam.opacity(0.7))
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("detail-measured-height")
                 }
             }
         }
@@ -495,7 +514,8 @@ struct TideDetailView: View {
         guard let link = currentGauge, scenePhase == .active else { return }
         if gauge == nil {
             guard let source = liveSource(link) else { return }
-            gauge = LiveReadingsStore(source: source, overlap: stillwellLate, recentOnly: link.isCHS)
+            gauge = LiveReadingsStore(source: source, overlap: stillwellLate,
+                                      scope: link.isCHS ? .chsDetail : .stillwellDetail)
         }
         // Predictions first: the strip's opening frames are drawn before any reading is asked for.
         guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
@@ -512,7 +532,7 @@ struct TideDetailView: View {
     /// A request came back, answered or not: carry a reader resting at now forward, so a gauge that has gone
     /// quiet stops speaking for now even when no new answer arrives. A strip in motion is left to its reader.
     private func followNow() {
-        guard currentGauge?.isCHS == false, gauge?.readings.isEmpty == false, !scrubbedAway(scrubTime, from: live),
+        guard gauge?.readings.isEmpty == false, !scrubbedAway(scrubTime, from: live),
               store?.gate.isQuiet != false else { return }
         live = appNow()
         clampRequests += 1
@@ -524,14 +544,15 @@ struct TideDetailView: View {
     private func rebuildLive() {
         liveBuild &+= 1
         let build = liveBuild
-        guard currentGauge?.isCHS == false, let gauge, !gauge.attribution.isEmpty, !gauge.readings.isEmpty else { return setLive(nil) }
+        guard let gauge, !gauge.attribution.isEmpty, !gauge.readings.isEmpty else { return setLive(nil) }
+        let measured = currentGauge?.isCHS == true
         let readings = gauge.readings, now = live, station = record.engineStation
         Task {
             let built = await Task.detached(priority: .userInitiated) { () -> (LiveLevels, LiveDrawing)? in
                 let predicted: (Date) -> Double? = { t in
                     station.heights(from: t, to: t.addingTimeInterval(1), step: 1).first?.height
                 }
-                guard let levels = LiveLevels(readings: readings, predicted: predicted, now: now, reach: stillwellReach),
+                guard let levels = LiveLevels(readings: readings, predicted: predicted, now: now, reach: stillwellReach, measured: measured),
                       let first = levels.stretches.first?.from else { return nil }
                 // The strip's own prediction samples, so the live line bends where the drawn prediction does.
                 let step: TimeInterval = 600

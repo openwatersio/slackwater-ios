@@ -40,10 +40,15 @@ final class ListAndFavoritesTests: ScreenshotTestCase {
         list.staticTexts["Victoria"].firstMatch.tap()
         let legend = app.descendants(matching: .any)["detail-live-legend"].firstMatch
         XCTAssert(legend.appears(within: 15))
-        XCTAssertTrue(legend.label.contains(height), legend.label)
+        let liveLead = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "value CONTAINS ', live reading'")).firstMatch
+        XCTAssert(liveLead.appears(within: 10))
+        let measured = app.descendants(matching: .any)["detail-measured-height"].firstMatch
+        XCTAssert(measured.appears(within: 5))
+        XCTAssertEqual(measured.label.split(separator: " ").first.map(String.init), height)
         // The last fixture reading is at 11:48 UTC, twelve minutes before the fixed clock.
-        let time = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Measured at 4:48.*AM")).firstMatch
-        XCTAssert(time.appears(within: 5))
+        XCTAssertTrue(measured.label.contains("Measured at 4:48"))
+        XCTAssertTrue(measured.label.contains("AM"))
         save(app, "victoria-live-detail.png")
         let credit = app.staticTexts["detail-live-credit"].firstMatch
         scrollTo(credit, in: app)

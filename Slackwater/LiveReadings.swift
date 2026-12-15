@@ -330,7 +330,7 @@ struct WidgetLiveTide {
 
     func levels(at date: Date, predicted: (Date) -> Double?) -> LiveLevels? {
         guard date < expiresAt else { return nil }
-        return LiveLevels(readings: readings, predicted: predicted, now: date, reach: stillwellReach)
+        return LiveLevels(readings: readings, predicted: predicted, now: date, reach: stillwellReach, measured: showsMeasuredLevels)
     }
 }
 
@@ -340,10 +340,6 @@ extension WidgetCard {
         var card = build(record, now: now, stationNamePrefix: stationNamePrefix)
         guard let live, now < live.expiresAt, case .tide(_, let station) = record,
               var graph = card.graph else { return card }
-        if live.showsMeasuredLevels, let latest = live.readings.last {
-            card.liveHeight = latest.level
-            return card
-        }
         let predicted: (Date) -> Double? = { time in
             station.heights(from: time, to: time + 1, step: 1).first?.height
         }
@@ -368,19 +364,10 @@ struct LiveVisit: Equatable {
 }
 
 struct LiveLegend: View {
-    var measurement: String? = nil
-
     var body: some View {
         HStack(spacing: 16) {
             let label = String(localized: "Live readings", comment: "The live gauge line in the chart legend and the heading for gauge credits in Settings.")
-            if let measurement {
-                HStack(spacing: 6) {
-                    Text(label)
-                    Text(measurement).monospacedDigit().fontWeight(.semibold)
-                }
-            } else {
-                item(label, color: SN.paper)
-            }
+            item(label, color: SN.paper)
             item(String(localized: "Predictions", comment: "Legend under a tide station's chart: the predicted tide line."),
                  color: SN.graphLine)
         }
@@ -410,7 +397,8 @@ struct LiveLegend: View {
 
     private let source: any LiveSource
     private let overlap: TimeInterval
-    private let recentOnly: Bool
+    enum Scope { case card, stillwellDetail, chsDetail }
+    private let scope: Scope
     private(set) var fetching = false
     /// Oldest first, one per instant, none older than `LivePlan.maxHours`.
     private(set) var readings: [LiveReading] = []
@@ -422,13 +410,13 @@ struct LiveLegend: View {
     private(set) var asked = 0
     private var ended = false
     private var have: LiveHave?
-    private var nextRecentAsk: Date?
+    private var notBefore: Date?
     private var failures = 0
 
-    init(source: any LiveSource, overlap: TimeInterval = 0, recentOnly: Bool = false) {
+    init(source: any LiveSource, overlap: TimeInterval = 0, scope: Scope = .stillwellDetail) {
         self.source = source
         self.overlap = overlap
-        self.recentOnly = recentOnly
+        self.scope = scope
     }
 
     func freshHeight(at now: Date) -> Double? {
@@ -444,7 +432,9 @@ struct LiveLegend: View {
         let now = fixedTime ?? appNow()
         guard !ended else { return nil }
         guard !fetching else { return Self.spacing }
-        let next = recentOnly ? nextRecentAsk : have?.fetchedAt.addingTimeInterval(LivePlan.refresh)
+        if let notBefore, notBefore > now { return max(Self.spacing, notBefore.timeIntervalSince(now)) }
+        let recentOnly = scope == .card
+        let next = have?.fetchedAt.addingTimeInterval(LivePlan.refresh)
         let due = next?.timeIntervalSince(now) ?? 0
         let ask = recentOnly
             ? (due <= 0 ? LiveAsk(from: now.addingTimeInterval(-2 * 3600), to: now) : nil)
@@ -456,27 +446,29 @@ struct LiveLegend: View {
         // A request cut short by leaving says nothing about the gauge; the next visit asks afresh.
         guard !Task.isCancelled else { return nil }
         let answered = fixedTime ?? appNow()
-        if recentOnly { nextRecentAsk = answered + LivePlan.refresh }
+        notBefore = scope == .stillwellDetail ? nil : answered + LivePlan.refresh
         asked += 1
         switch got {
         case .none:
             failures = 0
-            ended = !recentOnly
+            have = nil
+            ended = scope == .stillwellDetail
             readings = []
             attribution = []
             revision += 1
-            return recentOnly ? LivePlan.refresh : nil
+            return ended ? nil : LivePlan.refresh
         case .retry(let delay):
             failures += 1
             guard failures <= LivePlan.retries else { return LivePlan.refresh }
-            nextRecentAsk = answered + delay
+            notBefore = answered + delay
             return delay
         case .failed:
-            // Only Stillwell detail backfills unanswered hours. CHS signals transient errors with a delay.
+            // Only Stillwell detail retries generic failures. CHS signals transient errors with a delay.
             failures += 1
-            return !recentOnly && failures <= LivePlan.retries ? LivePlan.retry : LivePlan.refresh
+            return scope == .stillwellDetail && failures <= LivePlan.retries ? LivePlan.retry : LivePlan.refresh
         case .readings(let got, let lines):
             failures = 0
+            if !recentOnly { notBefore = nil }
             let newest = ask.to == now
             have = LiveHave(from: min(have?.from ?? ask.from, ask.from),
                             to: newest || have == nil ? ask.to : have!.to,

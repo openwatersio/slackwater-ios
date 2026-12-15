@@ -207,11 +207,11 @@ struct StationCardView: View {
             #if DEBUG
             if FixtureLiveSource.enabled {
                 liveReadings = LiveReadingsStore(source: FixtureLiveSource(station: record.engineStation, delay: .seconds(6)),
-                                                recentOnly: true)
+                                                scope: .card)
             }
             #endif
             if liveReadings == nil, !networkKillSwitch {
-                liveReadings = LiveReadingsStore(source: link.appSource, recentOnly: true)
+                liveReadings = LiveReadingsStore(source: link.appSource, scope: .card)
             }
         }
         await liveReadings?.run()

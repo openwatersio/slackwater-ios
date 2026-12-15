@@ -1,8 +1,48 @@
-// Slackwater — GPL v3. Gauge readings as the prediction plus a smoothed gap.
+// Slackwater — GPL v3. Gauge readings as the prediction plus a measured or smoothed gap.
 import XCTest
 @testable import Slackwater
 
 final class LiveLevelsTests: XCTestCase {
+    func testMeasuredCurvePreservesObservationsAndUsesTheSameLevelWhenScrubbing() throws {
+        let readings = [LiveReading(time: at(0), level: 2), LiveReading(time: at(2), level: 4),
+                        LiveReading(time: at(4), level: 1)]
+        let flat: (Date) -> Double? = { _ in 0 }
+        let levels = try XCTUnwrap(LiveLevels(readings: readings, predicted: flat, now: at(6),
+                                              reach: stillwellReach, measured: true))
+        let drawing = LiveDrawing(levels: levels, predicted: flat, samples: [at(1)], revision: 1)
+        XCTAssertEqual(drawing.level(at: at(2)), 4)
+        XCTAssertEqual(drawing.level(at: at(3)), 2.5)
+        XCTAssertEqual(drawing.level(at: at(6)), 1)
+        XCTAssertEqual(levels.level(at: at(6), predicted: flat), 1)
+        XCTAssertNil(drawing.level(at: at(7)))
+        XCTAssertFalse(try XCTUnwrap(drawing.runs.first).heat.isEmpty)
+    }
+
+    func testDelayedCHSReadingDoesNotInventHeatOnARisingTide() throws {
+        let rising: (Date) -> Double? = { $0.timeIntervalSince(self.start) / 3000 }
+        let readings = [LiveReading(time: at(0), level: 0), LiveReading(time: at(10), level: 0.2)]
+        let levels = try XCTUnwrap(LiveLevels(readings: readings, predicted: rising, now: at(54),
+                                              reach: stillwellReach, measured: true))
+        let drawing = LiveDrawing(levels: levels, predicted: rising, samples: [at(20), at(30)], revision: 1)
+        XCTAssertTrue(try XCTUnwrap(drawing.runs.first).heat.isEmpty)
+        XCTAssertEqual(drawing.level(at: at(54)), rising(at(54)))
+        XCTAssertEqual(levels.level(at: at(54), predicted: rising), rising(at(54)))
+        let expired = try XCTUnwrap(LiveLevels(readings: readings, predicted: rising, now: at(55),
+                                               reach: stillwellReach, measured: true))
+        XCTAssertNil(expired.level(at: at(55), predicted: rising))
+        XCTAssertEqual(expired.level(at: at(10), predicted: rising), 0.2)
+    }
+
+    func testCHSUsesOneFreshReadingWithoutBridgingAnOutage() throws {
+        let readings = [LiveReading(time: at(0), level: 2), LiveReading(time: at(2), level: 2),
+                        LiveReading(time: at(40), level: 3)]
+        let levels = try XCTUnwrap(LiveLevels(readings: readings, predicted: predicted, now: at(42),
+                                              reach: stillwellReach, measured: true))
+        XCTAssertNil(levels.level(at: at(3), predicted: predicted))
+        XCTAssertEqual(levels.level(at: at(40), predicted: predicted), 3)
+        XCTAssertEqual(levels.gap(at: at(42)), levels.gap(at: at(40)))
+    }
+
     func testGapHeatStartsAtOneFootAndCapsAtThree() {
         typealias Heat = LiveDrawing.HeatStop
         XCTAssertTrue(Heat.stops([(at(0), -0.30479), (at(1), 0.30479)]).isEmpty)
