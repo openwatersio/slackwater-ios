@@ -19,7 +19,7 @@ final class ListAndFavoritesTests: ScreenshotTestCase {
         XCTAssert(gauge.appears(within: 10))
     }
 
-    func testVictoriaShowsObservationTimeOnlyInDetail() {
+    func testVictoriaShowsLiveLegendWithoutMeasurementCaption() {
         let app = XCUIApplication()
         app.launchEnvironment["TZ"] = "UTC"
         app.launchArguments = testArguments(["-locDenied", "-resetRecents", "-seedFavorites", "chs/07120",
@@ -31,8 +31,6 @@ final class ListAndFavoritesTests: ScreenshotTestCase {
         let reading = list.descendants(matching: .any).matching(identifier: "card-tide-reading")
             .matching(NSPredicate(format: "label ENDSWITH ', live reading'")).firstMatch
         XCTAssert(reading.appears(within: 20))
-        let height = String(reading.label.prefix { !$0.isWhitespace })
-        XCTAssertFalse(height.isEmpty)
         XCTAssertFalse(list.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Measured at'")).firstMatch.exists)
         XCTAssertFalse(list.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Fixture gauge'")).firstMatch.exists)
         save(app, "victoria-live.png")
@@ -43,12 +41,8 @@ final class ListAndFavoritesTests: ScreenshotTestCase {
         let liveLead = app.descendants(matching: .any)
             .matching(NSPredicate(format: "value CONTAINS ', live reading'")).firstMatch
         XCTAssert(liveLead.appears(within: 10))
-        let measured = app.descendants(matching: .any)["detail-measured-height"].firstMatch
-        XCTAssert(measured.appears(within: 5))
-        XCTAssertEqual(measured.label.split(separator: " ").first.map(String.init), height)
-        // The last fixture reading is at 11:48 UTC, twelve minutes before the fixed clock.
-        XCTAssertTrue(measured.label.contains("Measured at 4:48"))
-        XCTAssertTrue(measured.label.contains("AM"))
+        XCTAssertFalse(app.descendants(matching: .any)["detail-measured-height"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Measured at'")).firstMatch.exists)
         save(app, "victoria-live-detail.png")
         let credit = app.staticTexts["detail-live-credit"].firstMatch
         scrollTo(credit, in: app)

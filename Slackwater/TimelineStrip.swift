@@ -1167,8 +1167,9 @@ struct TimelineCanvas: View {
         }
         if front {
             for run in runs {
-                drawLiveRun(ctx, run, front: true)
+                // The dashed prediction must not interrupt the solid stroke where the two agree.
                 drawGhost(ctx, run)
+                drawLiveRun(ctx, run, front: true)
             }
         }
 

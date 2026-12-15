@@ -313,6 +313,33 @@ final class RenderedStripTests: XCTestCase {
     }
 
     @MainActor
+    func testPredictionDashesStayBehindADenseLiveLine() throws {
+        let tz = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let start = Date(timeIntervalSince1970: 1_780_000_000)
+        let end = start.addingTimeInterval(24 * 3600)
+        let now = start.addingTimeInterval(12 * 3600)
+        let times = (0...144).map { start.addingTimeInterval(Double($0) * 600) }
+        let height: (Date) -> Double = { _ in 1 }
+        let data = TimelineData(tz: tz, anchor: start, today: start, start: start, end: end, days: [],
+                                tidePoints: times.map { TidePoint(time: $0, height: height($0)) },
+                                tideRates: times.map { TideRatePoint(time: $0, rate: 0) },
+                                tideExtremes: [], currentPoints: [], currentEvents: [],
+                                snapTimes: [], slackWindows: [])
+        let geo = TimelineGeo(data: data)
+        let readings = (0..<5760).filter { $0 != 720 }.map {
+            LiveReading(time: now - Double($0) * 60, level: 1)
+        }
+        let levels = try XCTUnwrap(LiveLevels(readings: readings, predicted: height, now: now))
+        let drawing = LiveDrawing(levels: levels, predicted: height, samples: times, revision: 0)
+        XCTAssertEqual(drawing.runs.count, 1)
+        let image = try pixels(XCTUnwrap(stripImage(data, now: now, live: drawing)))
+        let y = geo.tideY(1)
+        let columns = Int(data.x(start + 3600))..<Int(data.x(now - 3600))
+        let reds = columns.map { x in rgb(image, x: CGFloat(x), y: y)[0] }
+        XCTAssertGreaterThan(try XCTUnwrap(reds.min()), 230, "Dashes interrupt the white live stroke")
+    }
+
+    @MainActor
     func testTideNowDotAndLiveEndMatchTheirSeries() throws {
         let tz = try XCTUnwrap(TimeZone(identifier: "UTC"))
         let start = Date(timeIntervalSince1970: 1_780_000_000)
@@ -337,9 +364,10 @@ final class RenderedStripTests: XCTestCase {
         }
         func isBlue(_ c: [Int]) -> Bool { c[2] - c[0] > 100 }
 
-        // Quiet since 06:00: a ring at 06:20, where the run stops speaking, and the now dot on the prediction.
+        // Quiet since 06:00: a ring at the final 06:00 reading, and the now dot on the prediction.
         let quiet = try live(untilHour: 6)
         let ringEnd = try XCTUnwrap(quiet.runs.last?.points.last)
+        XCTAssertEqual(ringEnd.time, start + 6 * 3600)
         let q = try pixels(XCTUnwrap(stripImage(data, now: now, live: quiet)))
         let ring = rgb(q, x: data.x(ringEnd.time), y: geo.tideY(ringEnd.level) - CurveStyle.liveEndRadius)
         XCTAssert(ring.allSatisfy { $0 > 200 }, "the quiet gauge's ring is not paper: \(ring)")

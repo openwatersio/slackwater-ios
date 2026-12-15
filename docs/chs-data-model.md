@@ -27,13 +27,13 @@ Both halves of that sentence constrain more work than people expect.
 | Series | What | Used for |
 |---|---|---|
 | `wlp` | water-level predictions, 1-minute native | tide ports — preview samples and full-model fitting on the `ChsTideFit.sampleMinutes` grid SlackwaterIWLS fetches |
-| `wlo` | measured water levels | Premium detail loads up to 96 hours. Cards show the latest measurement. Detail and Home Screen widgets estimate the current height from its offset. |
+| `wlo` | measured water levels | Premium detail loads up to 96 hours. Cards show the latest measurement. Detail and Home Screen widgets estimate the current height from the smoothed offset. |
 | `wcsp1` | current speed predictions | current gates |
 | `wcdp1` | current direction predictions | current gates — projected onto the flood axis |
 | `wcp1-events` | CHS's own published slack/max events | **validation only**, never shipped |
 | `/metadata` | station metadata incl. the flood/ebb axis | the gate's axis, fetched at fit time |
 
-The app and its widgets look up the public tide station code and verify that the IWLS station and observation series match before using a reading. A saved fit for a different IWLS station shows predictions until the station is fitted again. List cards and the detail caption show the published CHS height. Only station detail includes the observation time. The live chart, headline and Home Screen widgets estimate the height after the last observation by adding its offset to the changing prediction. Settings → About → Data & attribution credits the Canadian Hydrographic Service. The app and its widgets accept good and unevaluated rows and skip suspect rows. See the [IWLS quality flag table](https://www.tides.gc.ca/en/web-services-offered-canadian-hydrographic-service) and [CHS data licence](https://www.tides.gc.ca/en/licence-agreement).
+The app and its widgets look up the public tide station code and verify that the IWLS station and observation series match before using a reading. A saved fit for a different IWLS station shows predictions until the station is fitted again. List cards show the published CHS height. The live chart, headline and Home Screen widgets estimate the height after the last observation by adding the latest smoothed offset to the changing prediction. Settings → About → Data & attribution credits the Canadian Hydrographic Service. The app and its widgets accept good and unevaluated rows and skip suspect rows. See the [IWLS quality flag table](https://www.tides.gc.ca/en/web-services-offered-canadian-hydrographic-service) and [CHS data licence](https://www.tides.gc.ca/en/licence-agreement).
 
 For predictions, the phone and watch use the MIT `SlackwaterIWLS` module for station resolution, chunk planning, HTTP pacing and retries, and sample decoding. The shared [IWLS fetching contract](https://github.com/openwatersio/slackwater/blob/main/docs/iwls-fetch.md) and its synthetic fixtures define compatibility across clients. `IwlsFetcher` configures the module’s persistent chunk cache, network kill switch, and UI-test fixtures; `ChsFitService` owns queueing, progress, and model persistence.
 
@@ -51,7 +51,7 @@ All of these are point series at a gauge. None is a field.
 
 This section documents the app's licence architecture. Source: [CHS online design §2](https://github.com/sailingnaturali/slackwater/blob/51648731c02addef265f4839c9632145be962ad0/docs/superpowers/specs/2026-07-21-chs-online-design.md#2-the-licence-architecture), preserved as an immutable citation. Bare `chs-online-design` references are indexed in [the docs README](README.md#archived-source-citations).
 
-Live estimates use the same on-device approach as the fit. The device requests observations directly from CHS, computes the latest offset locally and discards the history when the view closes. Slackwater distributes neither observations nor calculated estimates to other users.
+Live estimates use the same on-device approach as the fit. The device requests observations directly from CHS, smooths the offsets locally and discards the history when the view closes. Slackwater distributes neither observations nor calculated estimates to other users.
 
 Three CHS clauses interact: **clause 3** bars anyone from handing us a finished
 bundle, **clause 4** bars commercial derivatives, and **clause 10** permits the

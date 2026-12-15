@@ -9812,119 +9812,6 @@
         }
       }
     },
-    "Measured at %@" : {
-      "comment" : "Tide detail legend. The time is when the gauge measured the water level, in the station’s time zone.",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Målt kl. %@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gemessen um %@"
-          }
-        },
-        "es-ES" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Medición a las %@"
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mitattu klo %@"
-          }
-        },
-        "fr-CA" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mesure à %@"
-          }
-        },
-        "ga" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tomhaiste ag %@"
-          }
-        },
-        "gd" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Air a thomhas aig %@"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diukur pukul %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Misura delle %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ に観測"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 측정"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Målt kl. %@"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gemeten om %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Medição às %@"
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Medição às %@"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uppmätt kl. %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 测得"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 測得"
-          }
-        }
-      }
-    },
     "Mercury" : {
       "comment" : "Planet name in the timeline sky.",
       "localizations" : {
@@ -71742,115 +71629,115 @@
         }
       }
     },
-    "Station details and Home Screen widgets show smoothed readings from Stillwell. They estimate the current water level from the latest CHS measurement at Canadian stations." : {
+    "Station details and Home Screen widgets show smoothed readings from Stillwell and CHS." : {
       "comment" : "In Settings, explain how the app processes live gauge measurements. Stillwell is a service name.",
       "localizations" : {
         "da" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stationsdetaljer og widgets på hjemmeskærmen viser udglattede målinger fra Stillwell. På canadiske stationer beregnes den aktuelle vandstand ud fra den seneste CHS-måling."
+            "value" : "Stationsdetaljer og widgets på hjemmeskærmen viser udglattede målinger fra Stillwell og CHS."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stationsdetails und Widgets auf dem Home-Bildschirm zeigen geglättete Messwerte von Stillwell. An kanadischen Stationen wird der aktuelle Wasserstand anhand der letzten CHS-Messung geschätzt."
+            "value" : "Stationsdetails und Widgets auf dem Home-Bildschirm zeigen geglättete Messwerte von Stillwell und vom CHS."
           }
         },
         "es-ES" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los detalles de la estación y los widgets de la pantalla de inicio muestran lecturas suavizadas de Stillwell. En las estaciones canadienses se estima el nivel actual del agua a partir de la última medición del CHS."
+            "value" : "Los detalles de la estación y los widgets de la pantalla de inicio muestran lecturas suavizadas de Stillwell y del CHS."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aseman tiedoissa ja Koti-valikon widgeteissä näkyvät Stillwellin tasoitetut mittausarvot. Kanadan asemilla nykyinen vedenkorkeus arvioidaan CHS:n viimeisimmän mittauksen perusteella."
+            "value" : "Aseman tiedoissa ja Koti-valikon widgeteissä näkyvät Stillwellin ja CHS:n tasoitetut mittausarvot."
           }
         },
         "fr-CA" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les détails de la station et les widgets de l’écran d’accueil affichent les mesures lissées de Stillwell. Aux stations canadiennes, le niveau actuel de l’eau est estimé à partir de la dernière mesure du SHC."
+            "value" : "Les détails de la station et les widgets de l’écran d’accueil affichent les mesures lissées de Stillwell et du SHC."
           }
         },
         "ga" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Taispeántar léamha smúdáilte ó Stillwell i sonraí an stáisiúin agus sna giuirléidí an Scáileáin Bhaile. Ag stáisiúin i gCeanada, meastar leibhéal reatha an uisce ón tomhas is déanaí ó CHS."
+            "value" : "Taispeántar léamha smúdáilte ó Stillwell agus ó CHS i sonraí an stáisiúin agus sna giuirléidí an Scáileáin Bhaile."
           }
         },
         "gd" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chithear leughaidhean rèidhichte o Stillwell ann am fiosrachadh an stèisein agus sna widgets na sgrìn-dhachaigh. Aig stèiseanan ann an Canada, thathar a’ meas ìre an uisge an-dràsta bhon tomhas as ùire aig CHS."
+            "value" : "Chithear leughaidhean rèidhichte o Stillwell agus bho CHS ann am fiosrachadh an stèisein agus sna widgets na sgrìn-dhachaigh."
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Detail stasiun dan widget layar utama menampilkan hasil pengukuran dari Stillwell yang telah diperhalus. Di stasiun Kanada, tinggi air saat ini diperkirakan dari pengukuran CHS terbaru."
+            "value" : "Detail stasiun dan widget layar utama menampilkan hasil pengukuran dari Stillwell dan CHS yang telah diperhalus."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I dettagli della stazione e i widget della schermata Home mostrano le letture di Stillwell dopo lo smussamento. Nelle stazioni canadesi il livello attuale dell’acqua viene stimato in base all’ultima misurazione del CHS."
+            "value" : "I dettagli della stazione e i widget della schermata Home mostrano le letture di Stillwell e del CHS dopo lo smussamento."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "観測所の詳細とホーム画面ウィジェットには、Stillwell の観測値を平滑化して表示します。カナダの観測所では、CHS の最新の観測値から現在の水位を推定します。"
+            "value" : "観測所の詳細とホーム画面ウィジェットには、Stillwell と CHS の観測値を平滑化して表示します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "관측소 세부 정보와 홈 화면 위젯에는 Stillwell의 관측값을 평활화하여 표시합니다. 캐나다 관측소에서는 CHS의 최신 측정값을 바탕으로 현재 수위를 추정합니다."
+            "value" : "관측소 세부 정보와 홈 화면 위젯에는 Stillwell과 CHS의 관측값을 평활화하여 표시합니다."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stasjonsdetaljer og widgeter på Hjem-skjermen viser utjevnede målinger fra Stillwell. Ved kanadiske stasjoner anslås nåværende vannstand ut fra den siste CHS-målingen."
+            "value" : "Stasjonsdetaljer og widgeter på Hjem-skjermen viser utjevnede målinger fra Stillwell og CHS."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De stationsdetails en widgets op het beginscherm tonen afgevlakte meetwaarden van Stillwell. Bij Canadese stations wordt de huidige waterstand geschat op basis van de laatste CHS-meting."
+            "value" : "De stationsdetails en widgets op het beginscherm tonen afgevlakte meetwaarden van Stillwell en de CHS."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os detalhes da estação e os widgets da Tela de Início mostram leituras suavizadas do Stillwell. Nas estações canadenses, o nível atual da água é estimado com base na última medição do CHS."
+            "value" : "Os detalhes da estação e os widgets da Tela de Início mostram leituras suavizadas do Stillwell e do CHS."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os detalhes da estação e os widgets do ecrã principal apresentam leituras suavizadas do Stillwell. Nas estações canadianas, o nível atual da água é estimado com base na última medição do CHS."
+            "value" : "Os detalhes da estação e os widgets do ecrã principal apresentam leituras suavizadas do Stillwell e do CHS."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stationsdetaljer och widgetar på hemskärmen visar utjämnade mätvärden från Stillwell. Vid kanadensiska stationer uppskattas det aktuella vattenståndet utifrån den senaste CHS-mätningen."
+            "value" : "Stationsdetaljer och widgetar på hemskärmen visar utjämnade mätvärden från Stillwell och CHS."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "站点详情和主屏幕小组件显示经过平滑处理的 Stillwell 观测值。加拿大站点根据 CHS 的最新观测值估算当前水位。"
+            "value" : "站点详情和主屏幕小组件显示经过平滑处理的 Stillwell 和 CHS 观测值。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "測站詳細資訊和主畫面小工具會顯示經過平滑處理的 Stillwell 觀測值。加拿大測站會根據 CHS 的最新觀測值估算目前水位。"
+            "value" : "測站詳細資訊和主畫面小工具會顯示經過平滑處理的 Stillwell 和 CHS 觀測值。"
           }
         }
       }

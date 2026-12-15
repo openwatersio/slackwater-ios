@@ -1,19 +1,20 @@
-// Slackwater — GPL v3. Gauge readings as the prediction plus a measured or smoothed gap.
+// Slackwater — GPL v3. Gauge readings as the prediction plus a smoothed gap.
 import XCTest
 @testable import Slackwater
 
 final class LiveLevelsTests: XCTestCase {
-    func testMeasuredCurvePreservesObservationsAndUsesTheSameLevelWhenScrubbing() throws {
+    func testSmoothedCurveAndScrubberAgreeAcrossASpike() throws {
         let readings = [LiveReading(time: at(0), level: 2), LiveReading(time: at(2), level: 4),
                         LiveReading(time: at(4), level: 1)]
         let flat: (Date) -> Double? = { _ in 0 }
-        let levels = try XCTUnwrap(LiveLevels(readings: readings, predicted: flat, now: at(6),
-                                              reach: stillwellReach, measured: true))
+        let levels = try XCTUnwrap(LiveLevels(readings: readings, predicted: flat, now: at(6)))
         let drawing = LiveDrawing(levels: levels, predicted: flat, samples: [at(1)], revision: 1)
-        XCTAssertEqual(drawing.level(at: at(2)), 4)
-        XCTAssertEqual(drawing.level(at: at(3)), 2.5)
-        XCTAssertEqual(drawing.level(at: at(6)), 1)
-        XCTAssertEqual(levels.level(at: at(6), predicted: flat), 1)
+        let expected = (2.0 * 43 + 4.0 * 45 + 1.0 * 43) / 131.0
+        XCTAssertEqual(try XCTUnwrap(drawing.level(at: at(2))), expected, accuracy: 1e-9)
+        for m in [2.0, 3, 6] {
+            XCTAssertEqual(try XCTUnwrap(drawing.level(at: at(m))),
+                           try XCTUnwrap(levels.level(at: at(m), predicted: flat)), accuracy: 1e-9)
+        }
         XCTAssertNil(drawing.level(at: at(7)))
         XCTAssertFalse(try XCTUnwrap(drawing.runs.first).heat.isEmpty)
     }
@@ -21,24 +22,21 @@ final class LiveLevelsTests: XCTestCase {
     func testDelayedCHSReadingDoesNotInventHeatOnARisingTide() throws {
         let rising: (Date) -> Double? = { $0.timeIntervalSince(self.start) / 3000 }
         let readings = [LiveReading(time: at(0), level: 0), LiveReading(time: at(10), level: 0.2)]
-        let levels = try XCTUnwrap(LiveLevels(readings: readings, predicted: rising, now: at(54),
-                                              reach: stillwellReach, measured: true))
+        let levels = try XCTUnwrap(LiveLevels(readings: readings, predicted: rising, now: at(54)))
         let drawing = LiveDrawing(levels: levels, predicted: rising, samples: [at(20), at(30)], revision: 1)
         XCTAssertTrue(try XCTUnwrap(drawing.runs.first).heat.isEmpty)
         XCTAssertEqual(drawing.level(at: at(54)), rising(at(54)))
         XCTAssertEqual(levels.level(at: at(54), predicted: rising), rising(at(54)))
-        let expired = try XCTUnwrap(LiveLevels(readings: readings, predicted: rising, now: at(55),
-                                               reach: stillwellReach, measured: true))
+        let expired = try XCTUnwrap(LiveLevels(readings: readings, predicted: rising, now: at(55)))
         XCTAssertNil(expired.level(at: at(55), predicted: rising))
         XCTAssertEqual(expired.level(at: at(10), predicted: rising), 0.2)
     }
 
-    func testCHSUsesOneFreshReadingWithoutBridgingAnOutage() throws {
+    func testOneFreshReadingStartsANewStretchAfterAnOutage() throws {
         let readings = [LiveReading(time: at(0), level: 2), LiveReading(time: at(2), level: 2),
                         LiveReading(time: at(40), level: 3)]
-        let levels = try XCTUnwrap(LiveLevels(readings: readings, predicted: predicted, now: at(42),
-                                              reach: stillwellReach, measured: true))
-        XCTAssertNil(levels.level(at: at(3), predicted: predicted))
+        let levels = try XCTUnwrap(LiveLevels(readings: readings, predicted: predicted, now: at(42)))
+        XCTAssertNil(levels.level(at: at(23), predicted: predicted))
         XCTAssertEqual(levels.level(at: at(40), predicted: predicted), 3)
         XCTAssertEqual(levels.gap(at: at(42)), levels.gap(at: at(40)))
     }
@@ -75,6 +73,27 @@ final class LiveLevelsTests: XCTestCase {
 
     private func at(_ minutes: Double) -> Date { start.addingTimeInterval(minutes * minute) }
 
+    func testMinuteReadingsStayContinuousAcrossARejectedSample() throws {
+        let rows = readings(from: 0, to: 180, step: 1) { $0.isMultiple(of: 2) ? 0.12 : 0.08 }
+            .filter { $0.time != at(90) }
+        let levels = try XCTUnwrap(LiveLevels(readings: rows, predicted: predicted, now: at(182)))
+        let drawing = LiveDrawing(levels: levels, predicted: predicted, samples: [at(90)], revision: 1)
+        XCTAssertEqual(drawing.runs.count, 1)
+        for minute in 60...120 {
+            let time = at(Double(minute))
+            XCTAssertEqual(try XCTUnwrap(drawing.level(at: time)), try XCTUnwrap(predicted(time)) + 0.1,
+                           accuracy: 0.001)
+        }
+    }
+
+    func testNewestEstimateLagsALinearRiseInTheGaugeOffset() throws {
+        let rows = readings(from: 0, to: 45, step: 1) { Double($0) * 0.30 / 45 }
+        let live = try XCTUnwrap(LiveLevels(readings: rows, predicted: predicted, now: at(45)))
+        // The centroid of the final 45 one-minute samples is 44/3 minutes behind the newest one.
+        let expected = 0.30 * (45 - 44.0 / 3) / 45
+        XCTAssertEqual(try XCTUnwrap(live.gap(at: at(45))), expected, accuracy: 1e-9)
+    }
+
     func testAConstantOffsetSurvivesSmoothing() throws {
         let live = try XCTUnwrap(LiveLevels(readings: readings(from: 60, to: 360) { _ in 0.4 },
                                             predicted: predicted, now: at(400)))
@@ -92,28 +111,22 @@ final class LiveLevelsTests: XCTestCase {
         }
     }
 
-    func testHoldsTwentyMinutesPastTheNewestReading() throws {
-        let live = try XCTUnwrap(LiveLevels(readings: readings(from: 60, to: 360) { _ in 0.4 },
-                                            predicted: predicted, now: at(600)))
-        XCTAssertEqual(try XCTUnwrap(live.gap(at: at(379))), try XCTUnwrap(live.gap(at: at(360))))
-        XCTAssertNil(live.gap(at: at(381)))
+    func testExpiredLineEndsAtTheLastReading() throws {
+        let rows = readings(from: 60, to: 360) { _ in 0.4 }
+        let fresh = try XCTUnwrap(LiveLevels(readings: rows, predicted: predicted, now: at(405) - 0.001))
+        XCTAssertNotNil(fresh.gap(at: at(405) - 0.001))
+        let expired = try XCTUnwrap(LiveLevels(readings: rows, predicted: predicted, now: at(405)))
+        let drawing = LiveDrawing(levels: expired, predicted: predicted, samples: [at(375)], revision: 1)
+        XCTAssertEqual(drawing.runs.last?.to, at(360))
+        XCTAssertNil(expired.gap(at: at(361)))
+        XCTAssertNil(drawing.level(at: at(375)))
     }
 
-    func testASourceReachHoldsTheNewestRunLonger() throws {
-        let live = try XCTUnwrap(LiveLevels(readings: readings(from: 60, to: 360) { _ in 0.4 },
-                                            predicted: predicted, now: at(600), reach: 45 * minute))
-        XCTAssertNotNil(live.gap(at: at(404)))
-        XCTAssertNil(live.gap(at: at(406)))
-    }
-
-    func testOnlyTheNewestRunGetsTheReach() throws {
+    func testOnlyTheFreshNewestRunReachesNow() throws {
         let early = readings(from: 60, to: 120) { _ in 0.2 }
         let late = readings(from: 200, to: 300) { _ in 0.2 }
-        let live = try XCTUnwrap(LiveLevels(readings: early + late, predicted: predicted, now: at(600),
-                                            reach: 45 * minute))
-        XCTAssertEqual(live.stretches.count, 2)
-        XCTAssertEqual(live.stretches[0].to, at(140))
-        XCTAssertEqual(live.stretches[1].to, at(345))
+        let live = try XCTUnwrap(LiveLevels(readings: early + late, predicted: predicted, now: at(340)))
+        XCTAssertEqual(live.stretches.map(\.to), [at(120), at(340)])
     }
 
     func testNeverReadsPastNow() throws {
@@ -132,7 +145,7 @@ final class LiveLevelsTests: XCTestCase {
         let second = readings(from: 211, to: 360) { _ in 0.6 }
         let live = try XCTUnwrap(LiveLevels(readings: first + second, predicted: predicted, now: at(400)))
         XCTAssertEqual(live.stretches.count, 2)
-        XCTAssertEqual(live.stretches[0].to, at(200))
+        XCTAssertEqual(live.stretches[0].to, at(180))
         XCTAssertNil(live.gap(at: at(205)))
         XCTAssertEqual(try XCTUnwrap(live.gap(at: at(180))), 0.2, accuracy: 0.01)
         XCTAssertEqual(try XCTUnwrap(live.gap(at: at(211))), 0.6, accuracy: 0.01)
@@ -179,7 +192,7 @@ final class LiveLevelsTests: XCTestCase {
         XCTAssertEqual(live.stretches.first?.from, start)
     }
 
-    func testNeedsTwoReadings() {
+    func testDropsAnIsolatedStaleReading() {
         XCTAssertNil(LiveLevels(readings: [], predicted: predicted, now: at(400)))
         XCTAssertNil(LiveLevels(readings: readings(from: 60, to: 60) { _ in 0.4 }, predicted: predicted, now: at(400)))
     }
@@ -196,12 +209,12 @@ final class LiveLevelsTests: XCTestCase {
     func testTheDrawingReadsTheSameLevelsAndOnlyItsStretches() throws {
         let levels = try XCTUnwrap(LiveLevels(readings: readings(from: 60, to: 180) { _ in 0.2 }
                                                 + readings(from: 220, to: 360) { _ in 0.6 },
-                                              predicted: predicted, now: at(370), reach: 45 * minute))
+                                              predicted: predicted, now: at(370)))
         let samples = stride(from: 0.0, through: 600, by: 10).map(at)
         let drawing = LiveDrawing(levels: levels, predicted: predicted, samples: samples, revision: 1)
         XCTAssertEqual(drawing.runs.count, 2)
         XCTAssertEqual(drawing.runs[1].to, at(370), "the newest run reaches now")
-        for m in [60.0, 125, 200, 230, 365] {
+        for m in [60.0, 125, 180, 230, 365] {
             let exact = try XCTUnwrap(levels.level(at: at(m), predicted: predicted))
             XCTAssertEqual(try XCTUnwrap(drawing.level(at: at(m))), exact, accuracy: 0.01, "at \(m)")
         }
@@ -230,9 +243,9 @@ final class LiveLevelsTests: XCTestCase {
         let samples = stride(from: 0.0, through: 600, by: 10).map(at)
         let times = live.times(in: live.stretches[0], samples: samples)
         XCTAssertEqual(times.first, at(60))
-        XCTAssertEqual(times.last, at(140))
+        XCTAssertEqual(times.last, at(120))
         XCTAssertTrue(times.contains(at(75)))
-        XCTAssertTrue(times.contains(at(130)))
+        XCTAssertTrue(times.contains(at(110)))
         XCTAssertEqual(times, times.sorted())
     }
 }
