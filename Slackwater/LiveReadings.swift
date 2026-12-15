@@ -64,11 +64,8 @@ func liveCredit(attribution: [String]) -> String {
 // MARK: - The request and the checks on its answer
 
 let stillwellBase = URL(string: "https://api.openwaters.io/water-levels")!
-/// How long past its newest reading a Stillwell gauge speaks for: its readings pass through the source,
-/// Stillwell's poller and the API's cache, and often arrive older than `liveFresh`.
-let stillwellReach: TimeInterval = 45 * 60
-/// How late a reading can reach Stillwell and still be worth asking for again.
-let stillwellLate: TimeInterval = 60 * 60
+/// How late a reading can arrive and still be worth asking for again.
+let liveRefreshOverlap: TimeInterval = 60 * 60
 
 /// The gauge's own readings in metres between two moments. Whole minutes, and no end for a span that runs to now:
 /// the API caches by the span asked for, so readers asking the same question in the same minute share one answer.
@@ -310,7 +307,6 @@ struct ChsObservationSource: LiveSource {
 struct WidgetLiveTide {
     let readings: [LiveReading]
     let expiresAt: Date
-    let showsMeasuredLevels: Bool
 
     static func gauge(for record: WidgetRecord?, premium: Bool) -> LiveGauge? {
         guard case .tide(let tide, _)? = record else { return nil }
@@ -323,14 +319,14 @@ struct WidgetLiveTide {
               !attribution.isEmpty else { return nil }
         let throughNow = readings.filter { $0.time <= now }
         guard let newest = throughNow.last else { return nil }
-        let expiresAt = newest.time + stillwellReach
+        let expiresAt = newest.time + liveReadingLifetime
         guard now < expiresAt else { return nil }
-        return Self(readings: throughNow, expiresAt: expiresAt, showsMeasuredLevels: gauge.isCHS)
+        return Self(readings: throughNow, expiresAt: expiresAt)
     }
 
     func levels(at date: Date, predicted: (Date) -> Double?) -> LiveLevels? {
         guard date < expiresAt else { return nil }
-        return LiveLevels(readings: readings, predicted: predicted, now: date, reach: stillwellReach, measured: showsMeasuredLevels)
+        return LiveLevels(readings: readings, predicted: predicted, now: date)
     }
 }
 
@@ -424,7 +420,7 @@ struct LiveLegend: View {
     }
 
     func freshReading(at now: Date) -> LiveReading? {
-        readings.last { (0..<stillwellReach).contains(now.timeIntervalSince($0.time)) }
+        readings.last { (0..<liveReadingLifetime).contains(now.timeIntervalSince($0.time)) }
     }
 
     /// One request, if one is due. Returns the wait before the next step, or nil once there is nothing more to ask this visit.

@@ -295,7 +295,10 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         func prediction(_ time: Date) throws -> Double {
             try XCTUnwrap(record.harmonicStation.heights(from: time, to: time + 1, step: 1).first?.height)
         }
-        let expected = try 0.637 + prediction(now) - prediction(iso("2026-12-11T05:18:00Z"))
+        let first = try 0.641 - prediction(iso("2026-12-11T05:17:00Z"))
+        let last = try 0.637 - prediction(iso("2026-12-11T05:18:00Z"))
+        let expected = try prediction(now) + (first * 44 + last * 45) / 89
+        XCTAssertNotEqual(expected, try prediction(now) + last, accuracy: 0.00001)
         XCTAssertNotEqual(expected, 0.637, accuracy: 0.00001)
         XCTAssertEqual(try XCTUnwrap(card.liveHeight), expected, accuracy: 0.00001)
         XCTAssertEqual(store.freshReading(at: now)?.time, iso("2026-12-11T05:18:00Z"))
@@ -310,6 +313,18 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         )
         XCTAssertNil(legacy)
         XCTAssertEqual(CannedProtocol.seen.map(\.path), ["/api/v1/stations"])
+    }
+
+    func testStillwellWidgetAcceptsOneFreshReadingUntilExpiry() async throws {
+        let now = iso("2026-12-06T21:40:00Z")
+        let record = try XCTUnwrap(TideStationRecord.record(id: TideStationRecord.fridayHarborID))
+        let gauge = try XCTUnwrap(linkedGauge(for: record))
+        let row = LiveReading(time: now - 30 * 60, level: 2)
+        let source = ScriptedSource([.readings([row], attribution: ["Fixture gauge"])])
+        let fetched = await WidgetLiveTide.fetch(.stillwell(gauge), at: now, source: source)
+        let live = try XCTUnwrap(fetched)
+        XCTAssertEqual(live.levels(at: now) { _ in 1 }?.gap(at: now), 1)
+        XCTAssertNil(live.levels(at: row.time + 45 * 60) { _ in 1 })
     }
 
     func testPremiumHomeWidgetUsesStillwellLevelsUntilTheyExpire() async throws {
@@ -334,16 +349,16 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         let predicted: (Date) -> Double? = { time in
             station.heights(from: time, to: time + 1, step: 1).first?.height
         }
-        let levels = try XCTUnwrap(LiveLevels(readings: readings, predicted: predicted, now: now, reach: stillwellReach))
+        let levels = try XCTUnwrap(LiveLevels(readings: readings, predicted: predicted, now: now))
         let card = WidgetCard.build(widget, now: now, live: live)
         XCTAssertEqual(card.liveHeight, levels.level(at: now, predicted: predicted))
         XCTAssertNotNil(card.liveHeight)
         XCTAssertEqual(card.graph?.liveRun.last?.value, card.liveHeight)
 
-        let expiry = try XCTUnwrap(readings.last?.time) + stillwellReach
+        let expiry = try XCTUnwrap(readings.last?.time) + liveReadingLifetime
         XCTAssertEqual(live.expiresAt, expiry)
         let later = now + 1800
-        let expectedLater = LiveLevels(readings: readings, predicted: predicted, now: later, reach: stillwellReach)
+        let expectedLater = LiveLevels(readings: readings, predicted: predicted, now: later)
         XCTAssertEqual(WidgetCard.build(widget, now: later, live: live).liveHeight,
                        expectedLater?.level(at: later, predicted: predicted))
         XCTAssertNil(WidgetCard.build(widget, now: expiry, live: live).liveHeight)
@@ -368,7 +383,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
             .readings(run([5754, 720]), attribution: ["CHS"]),
             .readings(run([0]), attribution: ["CHS"])
         ])
-        let store = LiveReadingsStore(source: source, overlap: stillwellLate, scope: .chsDetail)
+        let store = LiveReadingsStore(source: source, overlap: liveRefreshOverlap, scope: .chsDetail)
         _ = await store.step(now: now)
         XCTAssertEqual(source.asked.first, LiveAsk(from: now - 12 * hour, to: now))
         _ = await store.step(now: now + 2)
@@ -463,7 +478,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         XCTAssertEqual(source.asked.count, 1)
         let next = await store.step(now: now + LivePlan.retry)
         XCTAssertEqual(store.freshHeight(at: now + LivePlan.retry), 2)
-        XCTAssertNil(store.freshReading(at: now + stillwellReach))
+        XCTAssertNil(store.freshReading(at: now + liveReadingLifetime))
         XCTAssertEqual(next, LivePlan.refresh)
         XCTAssertEqual(source.asked.last?.from, now + LivePlan.retry - 2 * hour)
     }

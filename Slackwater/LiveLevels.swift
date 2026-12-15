@@ -1,6 +1,6 @@
 // Slackwater — GPL v3. Gauge readings as the prediction plus a gauge offset, read at any moment they cover.
-// The Stillwell path ports `liveLevels` in @slackwater/react (packages/react/src/utils/live.ts), so the app and
-// slackwater.xyz share the same smoothing model. iOS bridges short holes between readings.
+// The triangular filter matches @slackwater/react. iOS handles outages and isolated readings separately
+// so a line stops at the last observation when the gauge goes quiet (docs/scrubber.md §18).
 import Foundation
 
 /// One gauge reading, in metres above the station's chart datum.
@@ -11,8 +11,8 @@ struct LiveReading: Equatable, Hashable, Sendable {
 
 /// Half-width of the triangular window the gap is smoothed over. A display choice, not fitted to gauge records.
 let liveSmooth: TimeInterval = 45 * 60
-/// How long a stretch can speak for the water past its newest reading.
-let liveFresh: TimeInterval = 20 * 60
+/// Maximum age of a live estimate on cards, widgets and the detail chart.
+let liveReadingLifetime: TimeInterval = 45 * 60
 /// Avoid a brief jump to the prediction during a bounded upstream gap like https://github.com/openwatersio/stillwell/issues/862.
 private let liveBridge: TimeInterval = 30 * 60
 /// Readings closer than this are thinned to one; the smoothing window makes a denser feed no smoother.
@@ -34,10 +34,8 @@ struct LiveLevels: Sendable {
     let stretches: [LiveStretch]
     private let runs: [[Gap]]
 
-    /// Stillwell smoothing needs two readings. A fresh CHS observation can stand alone. `predicted` is the station's prediction, nil where it has none;
-    /// `reach` is how long past its newest reading the gauge speaks for, for a source whose readings arrive late.
-    init?(readings: [LiveReading], predicted: (Date) -> Double?, now: Date, reach: TimeInterval = liveFresh,
-          measured: Bool = false) {
+    /// A fresh reading can start a new stretch on its own. Smoothing never crosses an outage.
+    init?(readings: [LiveReading], predicted: (Date) -> Double?, now: Date) {
         var byTime: [TimeInterval: Double] = [:]
         for r in readings where r.time <= now && r.level.isFinite {
             guard let p = predicted(r.time), p.isFinite else { continue }
@@ -53,14 +51,10 @@ struct LiveLevels: Sendable {
             whole[whole.count - 1].append(p)
         }
         guard let last = sorted.last else { return nil }
-        let tail = reach.isFinite && reach > 0 ? reach : liveFresh
-        let fresh = now.timeIntervalSince1970 < last.t + tail
+        let fresh = now.timeIntervalSince1970 < last.t + liveReadingLifetime
         let prepared = whole.filter { run in
-            run.count > 1 || (measured && fresh && run.last?.t == last.t)
+            run.count > 1 || (fresh && run.last?.t == last.t)
         }.map { run in
-            // CHS keeps each observation's exact offset. Both sources carry the last offset
-            // forward with the tide, so a delayed reading cannot create a false discrepancy.
-            if measured { return run }
             let minute = { (p: Gap) in (p.t / liveThin).rounded(.down) }
             let thinned = run.enumerated().filter { i, p in
                 i == 0 || i == run.count - 1 || minute(p) != minute(run[i - 1])
@@ -71,15 +65,11 @@ struct LiveLevels: Sendable {
 
         stretches = prepared.map { run in
             let newest = run[run.count - 1].t
-            let speaks: TimeInterval
-            if measured {
-                speaks = newest == last.t && fresh ? tail : 0
-            } else {
-                speaks = newest == last.t ? tail : liveFresh
-            }
+            // Only a fresh, current run can estimate Now. End every outage at the last observation.
+            let end = newest == last.t && fresh ? now : Date(timeIntervalSince1970: newest)
             return LiveStretch(from: Date(timeIntervalSince1970: run[0].t),
                                newest: Date(timeIntervalSince1970: newest),
-                               to: min(Date(timeIntervalSince1970: newest + speaks), now),
+                               to: end,
                                times: run.map { Date(timeIntervalSince1970: $0.t) })
         }
         runs = prepared
