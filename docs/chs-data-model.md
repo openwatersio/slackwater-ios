@@ -27,13 +27,13 @@ Both halves of that sentence constrain more work than people expect.
 | Series | What | Used for |
 |---|---|---|
 | `wlp` | water-level predictions, 1-minute native | tide ports — preview samples and full-model fitting on the `ChsTideFit.sampleMinutes` grid SlackwaterIWLS fetches |
-| `wlo` | measured water levels | Premium detail loads up to 96 hours. Cards show the latest measurement. Detail and Home Screen widgets estimate the current height from the smoothed offset. |
+| `wlo` | measured water levels | Premium detail loads up to 96 hours. List cards, station details and Home Screen widgets estimate the current height from the smoothed offset. |
 | `wcsp1` | current speed predictions | current gates |
 | `wcdp1` | current direction predictions | current gates — projected onto the flood axis |
 | `wcp1-events` | CHS's own published slack/max events | **validation only**, never shipped |
 | `/metadata` | station metadata incl. the flood/ebb axis | the gate's axis, fetched at fit time |
 
-The app and its widgets look up the public tide station code and verify that the IWLS station and observation series match before using a reading. A saved fit for a different IWLS station shows predictions until the station is fitted again. List cards show the published CHS height. The live chart, headline and Home Screen widgets estimate the height after the last observation by adding the latest smoothed offset to the changing prediction. Settings → About → Data & attribution credits the Canadian Hydrographic Service. The app and its widgets accept good and unevaluated rows and skip suspect rows. See the [IWLS quality flag table](https://www.tides.gc.ca/en/web-services-offered-canadian-hydrographic-service) and [CHS data licence](https://www.tides.gc.ca/en/licence-agreement).
+The app and its widgets look up the public tide station code and verify that the IWLS station and observation series match before using a reading. A saved fit for a different IWLS station shows predictions until the station is fitted again. List cards, the live chart, the headline and Home Screen widgets estimate the height after the last observation by adding the latest smoothed offset to the changing prediction. Settings → About → Data & attribution credits the Canadian Hydrographic Service. The app and its widgets accept good and unevaluated rows and skip suspect rows. See the [IWLS quality flag table](https://www.tides.gc.ca/en/web-services-offered-canadian-hydrographic-service) and [CHS data licence](https://www.tides.gc.ca/en/licence-agreement).
 
 For predictions, the phone and watch use the MIT `SlackwaterIWLS` module for station resolution, chunk planning, HTTP pacing and retries, and sample decoding. The shared [IWLS fetching contract](https://github.com/openwatersio/slackwater/blob/main/docs/iwls-fetch.md) and its synthetic fixtures define compatibility across clients. `IwlsFetcher` configures the module’s persistent chunk cache, network kill switch, and UI-test fixtures; `ChsFitService` owns queueing, progress, and model persistence.
 

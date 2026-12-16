@@ -80,6 +80,20 @@ struct StationItemCard: View {
     }
 }
 
+extension StationCardGraph {
+    @MainActor
+    func displayedTideGraph(liveEnabled: Bool, store: LiveReadingsStore?, reading: LiveReading?, at time: Date) -> Self {
+        guard !liveRun.isEmpty else { return self }
+        if liveEnabled, let reading, (0..<liveReadingLifetime).contains(time.timeIntervalSince(reading.time)),
+           store?.readings.contains(reading) == true {
+            return self
+        }
+        var prediction = self
+        prediction.liveRun = []
+        return prediction
+    }
+}
+
 struct StationCardView: View {
     let name: String
     let region: String
@@ -100,6 +114,8 @@ struct StationCardView: View {
     @State private var graph: StationCardGraph?
     @State private var calculatedAt: Date?
     @State private var appliedInputKey: String?
+    @State private var appliedRevision = 0
+    @State private var appliedReading: LiveReading?
     @State private var liveReadings: LiveReadingsStore?
     @Environment(\.cardRefreshTime) private var refreshTime
     @Environment(\.scenePhase) private var scenePhase
@@ -164,9 +180,12 @@ struct StationCardView: View {
     }
 
     var body: some View {
-        let liveHeight = liveEnabled ? liveReadings?.freshHeight(at: cardCalculationTime(refreshTime)) : nil
+        let revision = liveReadings?.revision ?? 0
+        let displayed = graph?.displayedTideGraph(liveEnabled: liveEnabled, store: liveReadings,
+                                                  reading: appliedReading, at: cardCalculationTime(refreshTime))
+        let liveHeight = displayed?.liveRun.last?.value
         let fetching = liveEnabled && scenePhase == .active && liveReadings?.fetching == true
-        StationCard(name: name, region: region, km: km, status: status, usableWhileDownloading: preview != nil, statusDetail: statusDetail, downloadProgress: downloadProgress, graph: graph) {
+        StationCard(name: name, region: region, km: km, status: status, usableWhileDownloading: preview != nil, statusDetail: statusDetail, downloadProgress: downloadProgress, graph: displayed) {
             if let state {
                 ConditionsItem(reading: .tide(state, imperial: imperial), liveHeight: liveHeight,
                                showsGauge: chsLive || hasLinkedGauge, showLiveDot: fetching || liveHeight != nil,
@@ -177,21 +196,29 @@ struct StationCardView: View {
             guard liveEnabled, scenePhase == .active, state != nil else { return }
             await followGauge()
         }
-        .task(id: refreshKey) {
+        .task(id: "\(refreshKey)-\(revision)") {
             let now = cardCalculationTime(refreshTime)
             if let preview, preview.coverage?.contains(now) != true {
                 state = nil
                 graph = nil
                 return
             }
-            if appliedInputKey == inputKey, cardCalculationIsCurrent(calculatedAt, refreshTime: refreshTime) { return }
+            if appliedRevision == revision, appliedInputKey == inputKey,
+               cardCalculationIsCurrent(calculatedAt, refreshTime: refreshTime) { return }
             guard let record = await resolve(), !Task.isCancelled else { return }
             let station: any TidePredicting = preview.map { $0 as any TidePredicting } ?? record.engineStation
             let imperial = imperial
+            let reading = liveReadings?.freshReading(at: now)
+            let readings = reading == nil ? [] : liveReadings?.readings ?? []
             guard let result = await cardPrediction({
-                (record.cardState(at: now, station: station),
-                 record.cardGraph(at: now, imperial: imperial, station: station))
+                var chart = record.cardGraph(at: now, imperial: imperial, station: station)
+                if !readings.isEmpty {
+                    chart.liveRun = chart.observationRun(readings, station: station)
+                }
+                return (record.cardState(at: now, station: station), chart)
             }) else { return }
+            appliedReading = reading
+            appliedRevision = revision
             hasLinkedGauge = linkedGauge(for: record) != nil
             state = result.0
             graph = result.1

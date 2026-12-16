@@ -70726,6 +70726,119 @@
         }
       }
     },
+    "Slackwater smooths readings from Stillwell and CHS to estimate tide heights." : {
+      "comment" : "In Settings, explain how the app processes live gauge measurements. Stillwell is a service name.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater udjævner målinger fra Stillwell og CHS for at beregne tidevandshøjder."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater glättet Messwerte von Stillwell und CHS, um die Gezeitenhöhe zu schätzen."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater suaviza las mediciones de Stillwell y CHS para estimar la altura de la marea."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater tasoittaa Stillwellin ja CHS:n mittaustuloksia vuoroveden korkeuden arvioimiseksi."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater lisse les mesures de Stillwell et du SHC pour estimer la hauteur de la marée."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déanann Slackwater léamha ó Stillwell agus CHS a smúdáil chun airde na taoide a mheas."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bidh Slackwater a’ rèidheachadh leughaidhean o Stillwell agus CHS gus tuairmse a dhèanamh air àirde an làin."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater memperhalus hasil pengukuran dari Stillwell dan CHS untuk memperkirakan ketinggian pasang surut."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater attenua le oscillazioni delle misurazioni di Stillwell e del CHS per stimare l’altezza della marea."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater は Stillwell と CHS の観測値を平滑化して潮位を推定します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater는 Stillwell과 CHS의 관측값을 평활화하여 조위를 추정합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater jevner ut målinger fra Stillwell og CHS for å anslå tidevannshøyden."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater vlakt de meetwaarden van Stillwell en CHS af om de getijdenhoogte te schatten."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Slackwater suaviza as medições do Stillwell e do CHS para estimar a altura da maré."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Slackwater suaviza as medições do Stillwell e do CHS para estimar a altura da maré."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater jämnar ut mätvärden från Stillwell och CHS för att uppskatta tidvattenhöjden."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater 对 Stillwell 和 CHS 的观测数据进行平滑处理，以估算潮位。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater 會對 Stillwell 和 CHS 的觀測資料進行平滑處理，以估算潮位。"
+          }
+        }
+      }
+    },
     "Slackwater will stop publishing to this calendar, but calendar access is off, so it can't remove the calendar itself. Delete it by hand in Calendar if you don't want it anymore." : {
       "localizations" : {
         "da" : {
@@ -71625,119 +71738,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "測站詳情"
-          }
-        }
-      }
-    },
-    "Station details and Home Screen widgets show smoothed readings from Stillwell and CHS." : {
-      "comment" : "In Settings, explain how the app processes live gauge measurements. Stillwell is a service name.",
-      "localizations" : {
-        "da" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stationsdetaljer og widgets på hjemmeskærmen viser udglattede målinger fra Stillwell og CHS."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stationsdetails und Widgets auf dem Home-Bildschirm zeigen geglättete Messwerte von Stillwell und vom CHS."
-          }
-        },
-        "es-ES" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los detalles de la estación y los widgets de la pantalla de inicio muestran lecturas suavizadas de Stillwell y del CHS."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aseman tiedoissa ja Koti-valikon widgeteissä näkyvät Stillwellin ja CHS:n tasoitetut mittausarvot."
-          }
-        },
-        "fr-CA" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les détails de la station et les widgets de l’écran d’accueil affichent les mesures lissées de Stillwell et du SHC."
-          }
-        },
-        "ga" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Taispeántar léamha smúdáilte ó Stillwell agus ó CHS i sonraí an stáisiúin agus sna giuirléidí an Scáileáin Bhaile."
-          }
-        },
-        "gd" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chithear leughaidhean rèidhichte o Stillwell agus bho CHS ann am fiosrachadh an stèisein agus sna widgets na sgrìn-dhachaigh."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detail stasiun dan widget layar utama menampilkan hasil pengukuran dari Stillwell dan CHS yang telah diperhalus."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I dettagli della stazione e i widget della schermata Home mostrano le letture di Stillwell e del CHS dopo lo smussamento."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "観測所の詳細とホーム画面ウィジェットには、Stillwell と CHS の観測値を平滑化して表示します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "관측소 세부 정보와 홈 화면 위젯에는 Stillwell과 CHS의 관측값을 평활화하여 표시합니다."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stasjonsdetaljer og widgeter på Hjem-skjermen viser utjevnede målinger fra Stillwell og CHS."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De stationsdetails en widgets op het beginscherm tonen afgevlakte meetwaarden van Stillwell en de CHS."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os detalhes da estação e os widgets da Tela de Início mostram leituras suavizadas do Stillwell e do CHS."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os detalhes da estação e os widgets do ecrã principal apresentam leituras suavizadas do Stillwell e do CHS."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stationsdetaljer och widgetar på hemskärmen visar utjämnade mätvärden från Stillwell och CHS."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "站点详情和主屏幕小组件显示经过平滑处理的 Stillwell 和 CHS 观测值。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "測站詳細資訊和主畫面小工具會顯示經過平滑處理的 Stillwell 和 CHS 觀測值。"
           }
         }
       }

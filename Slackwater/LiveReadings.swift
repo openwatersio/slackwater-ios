@@ -323,11 +323,6 @@ struct WidgetLiveTide {
         guard now < expiresAt else { return nil }
         return Self(readings: throughNow, expiresAt: expiresAt)
     }
-
-    func levels(at date: Date, predicted: (Date) -> Double?) -> LiveLevels? {
-        guard date < expiresAt else { return nil }
-        return LiveLevels(readings: readings, predicted: predicted, now: date)
-    }
 }
 
 extension WidgetCard {
@@ -336,18 +331,25 @@ extension WidgetCard {
         var card = build(record, now: now, stationNamePrefix: stationNamePrefix)
         guard let live, now < live.expiresAt, case .tide(_, let station) = record,
               var graph = card.graph else { return card }
-        let predicted: (Date) -> Double? = { time in
-            station.heights(from: time, to: time + 1, step: 1).first?.height
-        }
-        guard let levels = live.levels(at: now, predicted: predicted),
-              let height = levels.level(at: now, predicted: predicted),
-              let stretch = levels.stretches.last else { return card }
-        graph.liveRun = levels.times(in: stretch, samples: graph.points.map(\.time)).compactMap { time in
-            levels.level(at: time, predicted: predicted).map { .init(time: time, value: $0) }
-        }
+        graph.liveRun = graph.observationRun(live.readings, station: station)
+        guard let height = graph.liveRun.last?.value else { return card }
         card.graph = graph
         card.liveHeight = height
         return card
+    }
+}
+
+extension StationCardGraph {
+    func observationRun(_ readings: [LiveReading], station: any TidePredicting) -> [Point] {
+        let predicted: (Date) -> Double? = { time in
+            station.heights(from: time, to: time + 1, step: 1).first?.height
+        }
+        guard let levels = LiveLevels(readings: readings, predicted: predicted, now: now),
+              let stretch = levels.stretches.last, stretch.to == now else { return [] }
+        let run: [Point] = levels.times(in: stretch, samples: points.map(\.time)).compactMap { time in
+            levels.level(at: time, predicted: predicted).map { .init(time: time, value: $0) }
+        }
+        return run.last?.time == now ? run : []
     }
 }
 
@@ -413,10 +415,6 @@ struct LiveLegend: View {
         self.source = source
         self.overlap = overlap
         self.scope = scope
-    }
-
-    func freshHeight(at now: Date) -> Double? {
-        freshReading(at: now)?.level
     }
 
     func freshReading(at now: Date) -> LiveReading? {
