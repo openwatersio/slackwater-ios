@@ -285,9 +285,9 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         source.session = session
         let store = LiveReadingsStore(source: source, scope: .card)
         _ = await store.step(now: now)
-        XCTAssertEqual(store.freshHeight(at: now), 0.637)
+        XCTAssertEqual(store.freshReading(at: now)?.level, 0.637)
         XCTAssertEqual(store.attribution, ["Canadian Hydrographic Service"])
-        XCTAssertNil(store.freshHeight(at: now.addingTimeInterval(45 * 60)))
+        XCTAssertNil(store.freshReading(at: now.addingTimeInterval(45 * 60)))
 
         let loaded = await WidgetLiveTide.fetch(gauge, at: now, source: ChsObservationSource(gauge: chs, session: session))
         let live = try XCTUnwrap(loaded)
@@ -303,6 +303,22 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         XCTAssertEqual(try XCTUnwrap(card.liveHeight), expected, accuracy: 0.00001)
         XCTAssertEqual(store.freshReading(at: now)?.time, iso("2026-12-11T05:18:00Z"))
         XCTAssertEqual(try XCTUnwrap(card.graph?.liveRun.last?.value), expected, accuracy: 0.00001)
+        var graph = record.cardGraph(at: now, imperial: false, station: record.harmonicStation)
+        graph.liveRun = graph.observationRun(store.readings, station: record.harmonicStation)
+        let reading = store.freshReading(at: now)
+        func displayed(_ enabled: Bool, _ time: Date) -> StationCardGraph {
+            graph.displayedTideGraph(liveEnabled: enabled, store: store, reading: reading, at: time)
+        }
+        let revision = store.revision
+        let visible = displayed(true, now)
+        XCTAssertEqual(try XCTUnwrap(visible.liveRun.last?.value), expected, accuracy: 0.00001)
+        XCTAssertTrue(displayed(false, now).liveRun.isEmpty)
+        let refresh = now + LivePlan.refresh
+        _ = await store.step(now: refresh)
+        XCTAssertGreaterThan(store.revision, revision)
+        XCTAssertEqual(displayed(true, refresh).liveRun.last?.value, visible.liveRun.last?.value)
+        XCTAssertTrue(displayed(true, live.expiresAt).liveRun.isEmpty)
+        XCTAssertFalse(displayed(true, live.expiresAt - 1).liveRun.isEmpty)
         let expired = WidgetCard.build(widget, now: live.expiresAt, live: live)
         XCTAssertNil(expired.liveHeight)
 
@@ -315,6 +331,23 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         XCTAssertEqual(CannedProtocol.seen.map(\.path), ["/api/v1/stations"])
     }
 
+    func testWithdrawnReadingHidesTheLineBeforeRecalculation() async throws {
+        let now = iso("2026-12-06T21:40:00Z")
+        let record = try XCTUnwrap(TideStationRecord.record(id: TideStationRecord.fridayHarborID))
+        let row = LiveReading(time: now - 60, level: 2)
+        let source = ScriptedSource([.readings([row], attribution: ["Fixture gauge"]), .none])
+        let store = LiveReadingsStore(source: source, scope: .card)
+        _ = await store.step(now: now)
+        var graph = record.cardGraph(at: now, imperial: false)
+        graph.liveRun = graph.observationRun(store.readings, station: record.engineStation)
+        XCTAssertFalse(graph.liveRun.isEmpty)
+        let refresh = now + LivePlan.refresh
+        _ = await store.step(now: refresh)
+        XCTAssertTrue(store.readings.isEmpty)
+        let displayed = graph.displayedTideGraph(liveEnabled: true, store: store, reading: row, at: refresh)
+        XCTAssertTrue(displayed.liveRun.isEmpty)
+    }
+
     func testStillwellWidgetAcceptsOneFreshReadingUntilExpiry() async throws {
         let now = iso("2026-12-06T21:40:00Z")
         let record = try XCTUnwrap(TideStationRecord.record(id: TideStationRecord.fridayHarborID))
@@ -323,8 +356,14 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         let source = ScriptedSource([.readings([row], attribution: ["Fixture gauge"])])
         let fetched = await WidgetLiveTide.fetch(.stillwell(gauge), at: now, source: source)
         let live = try XCTUnwrap(fetched)
-        XCTAssertEqual(live.levels(at: now) { _ in 1 }?.gap(at: now), 1)
-        XCTAssertNil(live.levels(at: row.time + 45 * 60) { _ in 1 })
+        let widget = WidgetRecord.tide(record, station: record.engineStation)
+        func predicted(_ time: Date) throws -> Double {
+            try XCTUnwrap(record.engineStation.heights(from: time, to: time + 1, step: 1).first?.height)
+        }
+        let expected = try row.level + predicted(now) - predicted(row.time)
+        XCTAssertEqual(try XCTUnwrap(WidgetCard.build(widget, now: now, live: live).liveHeight),
+                       expected, accuracy: 0.00001)
+        XCTAssertNil(WidgetCard.build(widget, now: row.time + liveReadingLifetime, live: live).liveHeight)
     }
 
     func testPremiumHomeWidgetUsesStillwellLevelsUntilTheyExpire() async throws {
@@ -354,6 +393,15 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         XCTAssertEqual(card.liveHeight, levels.level(at: now, predicted: predicted))
         XCTAssertNotNil(card.liveHeight)
         XCTAssertEqual(card.graph?.liveRun.last?.value, card.liveHeight)
+        let list = record.cardGraph(at: now, imperial: true, station: station)
+        let run = list.observationRun(readings, station: station)
+        XCTAssertGreaterThan(run.count, 1)
+        XCTAssertEqual(run.map(\.time), card.graph?.liveRun.map(\.time))
+        XCTAssertEqual(run.map(\.value), card.graph?.liveRun.map(\.value))
+        XCTAssertTrue(list.observationRun([future], station: station).isEmpty)
+        let expired = [LiveReading(time: now - liveReadingLifetime - 60, level: 2),
+                       LiveReading(time: now - liveReadingLifetime, level: 2)]
+        XCTAssertTrue(list.observationRun(expired, station: station).isEmpty)
 
         let expiry = try XCTUnwrap(readings.last?.time) + liveReadingLifetime
         XCTAssertEqual(live.expiresAt, expiry)
@@ -399,7 +447,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         XCTAssertEqual(store.readings.first?.time, now - 720 * 60)
     }
 
-    func testCardAsksForRecentReadingsAndUsesTheLatestFreshHeight() async {
+    func testCardStoreKeepsTheLatestFreshMeasurement() async {
         let source = ScriptedSource([.readings(run([8], level: 2) + run([2], level: 3) + run([-1], level: 4),
                                                 attribution: ["A"])])
         let store = LiveReadingsStore(source: source, scope: .card)
@@ -407,8 +455,8 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         _ = await store.step(now: now.addingTimeInterval(60))
         XCTAssertEqual(source.asked, [LiveAsk(from: now.addingTimeInterval(-2 * hour), to: now)])
         XCTAssertEqual(wait, LivePlan.refresh)
-        XCTAssertEqual(store.freshHeight(at: now), 3)
-        XCTAssertNil(store.freshHeight(at: now.addingTimeInterval(hour)))
+        XCTAssertEqual(store.freshReading(at: now)?.level, 3)
+        XCTAssertNil(store.freshReading(at: now.addingTimeInterval(hour)))
     }
 
     private func cannedCHS() -> ChsObservationSource {
@@ -477,7 +525,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         _ = await store.step(now: now + 10)
         XCTAssertEqual(source.asked.count, 1)
         let next = await store.step(now: now + LivePlan.retry)
-        XCTAssertEqual(store.freshHeight(at: now + LivePlan.retry), 2)
+        XCTAssertEqual(store.freshReading(at: now + LivePlan.retry)?.level, 2)
         XCTAssertNil(store.freshReading(at: now + liveReadingLifetime))
         XCTAssertEqual(next, LivePlan.refresh)
         XCTAssertEqual(source.asked.last?.from, now + LivePlan.retry - 2 * hour)
