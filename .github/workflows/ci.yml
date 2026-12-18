@@ -401,10 +401,10 @@ jobs:
           # The asset's `digest` in the GitHub releases API for v$SIMSLIM_VERSION.
           echo "a99a1054a672a56ef3ca65865aceaeacc2619ae2f5b759f7721aaa1f957bc059  $RUNNER_TEMP/simslim.tgz" | shasum -a 256 -c
           tar -C "$RUNNER_TEMP/simslim" -xzf "$RUNNER_TEMP/simslim.tgz"
-          # Leaves the device shut down, so this step's boot below stays its first.
-          "$RUNNER_TEMP/simslim/simslim" on "$udid" --profile scripts/simslim-profile.json --preserve-boot-state
+          # Boots the device slim and leaves it booted. --preserve-boot-state would shut it down again
+          # within simslim's fixed 30 s (ShutdownTimeout), which hosted iPad runners can overrun.
+          "$RUNNER_TEMP/simslim/simslim" on "$udid" --profile scripts/simslim-profile.json
           xcrun simctl bootstatus "$udid" -b
-          # status reads only a booted device.
           "$RUNNER_TEMP/simslim/simslim" status "$udid"
           xcrun simctl install "$udid" build/DerivedData/Build/Products/Debug-iphonesimulator/Slackwater.app
           xcrun simctl launch "$udid" io.openwaters.slackwater -noCloudSync -chartPacksOff -currentFillOff -uiTestQuiet -networkKillSwitch \
