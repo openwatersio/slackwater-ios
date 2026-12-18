@@ -49,7 +49,7 @@ final class AppStoreScreenshots: ShotWalk {
         // whatever orientation the last run left it in.
         XCUIDevice.shared.orientation = .portrait
 
-        currentsOnSlack()
+        currentsInSlackWindow()
         tideMidRise()
         scrubbedUnderTheMoon()
         nearbyWithFavorites()
@@ -63,24 +63,40 @@ final class AppStoreScreenshots: ShotWalk {
         freeWidgetPreviews()
     }
 
-    // MARK: - 1. Currents centered on slack
+    // MARK: - 1. Currents inside a slack window
 
-    private func currentsOnSlack() {
-        // Two launches: the first only to read the schedule. `-scrubInstant`
+    private func currentsInSlackWindow() {
+        // Three launches, the first two only to read the station. `-scrubInstant`
         // is a launch argument, so the instant has to be known before the app
-        // starts, and the slack the frame is about is the station's own — a
+        // starts, and the window the frame is about is the station's own — a
         // time written down here would go on producing a frame after the
-        // harmonics moved under it, just not a slack one.
+        // harmonics moved under it, just not one inside a window.
+        //
+        // The schedule names the day's peaks and no slack: a harmonic station
+        // with cross-axis flow never reaches zero, so its slack is the window
+        // under the slack-window speed (current-charts §10). Parked just past
+        // a peak, the pill counts down to that window's opening.
         var app = launchShots(scrubTo: "12:00")
-        openDeceptionPass(app)
-        let slack = scheduleTimes(app, naming: "SLACK").daytime
+        openSanJuanChannel(app)
+        let peak = (scheduleTimes(app, naming: "Flood") + scheduleTimes(app, naming: "Ebb")).sorted().daytime
 
-        app = launchShots(scrubTo: slack)
-        openDeceptionPass(app)
+        app = launchShots(scrubTo: peak.minutesLater(1))
+        openSanJuanChannel(app)
+        settleScrub(app, at: localizedClock(peak.minutesLater(1)))
+        let opening = commentaryPill(app).label
+        guard opening.hasPrefix("Slack window in"), let wait = opening.minutesCounted else {
+            return XCTFail("the pill past the \(peak) peak does not count down to a slack window: \(opening)")
+        }
+        // A quarter hour past the opening is well inside a window that lasts
+        // the better part of an hour at this station's springs.
+        let inside = peak.minutesLater(1 + wait + 15)
+
+        app = launchShots(scrubTo: inside)
+        openSanJuanChannel(app)
         assertCurrentDetailRendered(app)
-        settleScrub(app, at: localizedClock(slack))
-        XCTAssert(leadReading(app).label.localizedCaseInsensitiveContains("slack"),
-                  "the currents frame is not on slack: \(leadReading(app).label)")
+        settleScrub(app, at: localizedClock(inside))
+        XCTAssert(commentaryPill(app).label.hasPrefix("Slack window closes"),
+                  "the currents frame is not inside a slack window: \(commentaryPill(app).label)")
         save(app, "01-currents-slack.png")
     }
 
@@ -101,8 +117,8 @@ final class AppStoreScreenshots: ShotWalk {
         app = launchShots(scrubTo: rising)
         openStation(app, search: "seattle", named: "Seattle")
         settleScrub(app, at: localizedClock(rising))
-        XCTAssert(commentaryPill(app).label.hasPrefix("Rising"),
-                  "the tide frame should be mid-rise, not \(commentaryPill(app).label)")
+        XCTAssert(leadReading(app).label.hasPrefix("Rising"),
+                  "the tide frame should be mid-rise, not \(leadReading(app).label)")
         save(app, "02-tide-rising.png")
     }
 
@@ -191,7 +207,17 @@ final class AppStoreScreenshots: ShotWalk {
         XCTAssert(app.otherElements["premium-preview-print"].appears(within: 10))
         scrollTo(next, in: app, visibleFrame: premiumContentFrame(in: app))
         settleLayout(next)
-        let bounds = premiumContentFrame(in: app)
+        var bounds = premiumContentFrame(in: app)
+        // A swipe lands where it lands, and one that carries the heading under the bar
+        // leaves the first preview cut. Drag the heading back to the top of the content.
+        if heading.frame.minY < bounds.minY + 12 {
+            let start = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: bounds.midX, dy: bounds.midY))
+            let end = start.withOffset(CGVector(dx: 0, dy: bounds.minY + 12 - heading.frame.minY))
+            start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+            settleLayout(next)
+            bounds = premiumContentFrame(in: app)
+        }
         // Measured from the sheet's edge, which is inset from the window on iPad.
         let crop = CGRect(x: heading.frame.minX, y: heading.frame.maxY + 10,
                           width: min(364, bounds.width - 2 * (heading.frame.minX - bounds.minX)),
@@ -213,8 +239,8 @@ final class AppStoreScreenshots: ShotWalk {
         }
     }
 
-    private func openDeceptionPass(_ app: XCUIApplication) {
-        openStation(app, search: "deception", named: "Deception Pass (Narrows)")
+    private func openSanJuanChannel(_ app: XCUIApplication) {
+        openStation(app, search: "san juan channel", named: "San Juan Channel, south entrance")
     }
 
     private func openStation(_ app: XCUIApplication, search: String, named: String) {
@@ -223,8 +249,8 @@ final class AppStoreScreenshots: ShotWalk {
         XCTAssert(leadReading(app).appears(within: 10), "\(named) detail did not render")
     }
 
-    /// Every time on today's schedule whose row names `stop` — "SLACK",
-    /// "HIGH" — as 24-hour "HH:mm". Today's group is the only one expanded on
+    /// Every time on today's schedule whose row names `stop` — "HIGH",
+    /// "Flood" — as 24-hour "HH:mm". Today's group is the only one expanded on
     /// arrival, so these are today's rows and no scrolling is needed to reach
     /// them: the labels are in the tree whether or not the rows are on screen.
     private func scheduleTimes(_ app: XCUIApplication, naming stop: String) -> [String] {
@@ -233,7 +259,8 @@ final class AppStoreScreenshots: ShotWalk {
             .compactMap { row -> String? in
                 (row.value as? String)?.clock24
             }
-        XCTAssertFalse(times.isEmpty, "no \(stop) row on today's schedule")
+        XCTAssertFalse(times.isEmpty, "no \(stop) row on today's schedule: "
+                       + scheduleRows(app).map { "\($0.label) = \(String(describing: $0.value))" }.joined(separator: "; "))
         return times
     }
 
@@ -255,6 +282,25 @@ private extension String {
     var hourMinute: (Int, Int) {
         let parts = split(separator: ":")
         return (Int(parts[0]) ?? 0, Int(parts[1]) ?? 0)
+    }
+
+    /// "13:22" → "13:52" for 30. Same calendar day: every caller steps on
+    /// from a daytime peak by less than a tide.
+    func minutesLater(_ minutes: Int) -> String {
+        let (h, m) = hourMinute
+        let total = min(h * 60 + m + minutes, 23 * 60 + 59)
+        return String(format: "%02d:%02d", total / 60, total % 60)
+    }
+
+    /// "Slack window in 2 hours, 14 minutes" → 134. English, as the walk runs.
+    var minutesCounted: Int? {
+        func count(_ unit: String) -> Int? {
+            guard let match = range(of: "[0-9]+(?= \(unit))", options: .regularExpression) else { return nil }
+            return Int(self[match])
+        }
+        let hours = count("hour"), minutes = count("minute")
+        guard hours != nil || minutes != nil else { return nil }
+        return (hours ?? 0) * 60 + (minutes ?? 0)
     }
 
     /// "13:22" → "10:22". Same calendar day by construction — every caller
