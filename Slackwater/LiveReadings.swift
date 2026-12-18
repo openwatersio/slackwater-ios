@@ -131,6 +131,7 @@ private func readingTime(_ text: String) -> Date? {
 // MARK: - When to ask
 
 enum LivePlan {
+    static let cardWindow: TimeInterval = 2 * 3600
     /// The first request's reach behind now: enough to fill the strip's opening view.
     static let firstHours = 12.0
     /// The furthest behind now the detail ever asks for, and keeps.
@@ -166,6 +167,8 @@ func nextLiveAsk(now: Date, have: LiveHave?, overlap: TimeInterval = 0) -> LiveA
         let from = max(min(now.addingTimeInterval(-LivePlan.refreshHours * hour), have.to.addingTimeInterval(-overlap)), floor)
         return LiveAsk(from: from, to: now)
     }
+    let opening = now - LivePlan.firstHours * hour
+    if have.from.timeIntervalSince(opening) >= 60 { return LiveAsk(from: opening, to: have.from) }
     if have.from.timeIntervalSince(floor) >= 60 { return LiveAsk(from: floor, to: have.from) }
     return nil
 }
@@ -314,7 +317,7 @@ struct WidgetLiveTide {
     }
 
     static func fetch(_ gauge: LiveGauge, at now: Date, source: (any LiveSource)? = nil) async -> Self? {
-        let ask = LiveAsk(from: now - 2 * 3600, to: now)
+        let ask = LiveAsk(from: now - LivePlan.cardWindow, to: now)
         guard case .readings(let readings, let attribution) = await (source ?? gauge.widgetSource).ask(ask),
               !attribution.isEmpty else { return nil }
         let throughNow = readings.filter { $0.time <= now }
@@ -386,8 +389,50 @@ struct LiveLegend: View {
 
 // MARK: - Carrying the plan out
 
-/// One tide station's live readings. `step` makes one request and says how long to wait before the next.
-@MainActor @Observable final class LiveReadingsStore {
+/// Keep recent gauges across navigation. Views own the polling tasks, so idle stores do no work.
+@MainActor final class LiveReadingsCache {
+    static let shared = LiveReadingsCache()
+    private struct Entry {
+        let gauge: LiveGauge
+        weak var data: GaugeReadings?
+    }
+
+    // Views can keep a gauge alive after it leaves the recent set.
+    private var entries: [Entry] = []
+    private var recent: [GaugeReadings] = []
+
+    func store(for gauge: LiveGauge, source: @autoclosure () -> any LiveSource, card: Bool = false) -> LiveReadingsStore {
+        entries.removeAll { $0.data == nil }
+        let data: GaugeReadings
+        if let existing = entries.first(where: { $0.gauge == gauge })?.data {
+            data = existing
+            recent.removeAll { $0 === existing }
+        } else {
+            data = GaugeReadings()
+            entries.append(Entry(gauge: gauge, data: data))
+        }
+        if recent.count >= 32 { recent.removeFirst() }
+        recent.append(data)
+        return LiveReadingsStore(source: source(), overlap: liveRefreshOverlap,
+                                 scope: card ? .card : (gauge.isCHS ? .chsDetail : .stillwellDetail),
+                                 data: data, isCHS: gauge.isCHS)
+    }
+}
+
+@MainActor @Observable final class GaugeReadings {
+    var fetching = false
+    var readings: [LiveReading] = []
+    var attribution: [String] = []
+    var revision = 0
+    var asked = 0
+    var have: LiveHave?
+    var notBefore: Date?
+    var cardNotBefore: Date?
+    var failures = 0
+}
+
+/// Each visit owns its polling loop and terminal state. Requests and provider deadlines span visits.
+@MainActor final class LiveReadingsStore {
     /// The pause between one answer and the next request.
     nonisolated static let spacing: TimeInterval = 2
     /// How long one request may take.
@@ -397,21 +442,22 @@ struct LiveLegend: View {
     private let overlap: TimeInterval
     enum Scope { case card, stillwellDetail, chsDetail }
     private let scope: Scope
-    private(set) var fetching = false
-    /// Oldest first, one per instant, none older than `LivePlan.maxHours`.
-    private(set) var readings: [LiveReading] = []
-    /// Every credit line the answers in hand carried, each once, in the order they came.
-    private(set) var attribution: [String] = []
-    /// Bumped with every change to `readings`, so a drawing keyed on it redraws only then.
-    private(set) var revision = 0
-    /// Bumped when a request comes back, answered or not: the detail's clock moves on with it either way.
-    private(set) var asked = 0
+    private let shared: Bool
+    private let data: GaugeReadings
+    private let isCHS: Bool
     private var ended = false
-    private var have: LiveHave?
-    private var notBefore: Date?
-    private var failures = 0
 
-    init(source: any LiveSource, overlap: TimeInterval = 0, scope: Scope = .stillwellDetail) {
+    var fetching: Bool { data.fetching }
+    var readings: [LiveReading] { data.readings }
+    var attribution: [String] { data.attribution }
+    var revision: Int { data.revision }
+    var asked: Int { data.asked }
+
+    init(source: any LiveSource, overlap: TimeInterval = 0, scope: Scope = .stillwellDetail,
+         data: GaugeReadings? = nil, isCHS: Bool = false) {
+        shared = data != nil
+        self.data = data ?? GaugeReadings()
+        self.isCHS = isCHS || scope == .chsDetail
         self.source = source
         self.overlap = overlap
         self.scope = scope
@@ -426,55 +472,68 @@ struct LiveLegend: View {
         let now = fixedTime ?? appNow()
         guard !ended else { return nil }
         guard !fetching else { return Self.spacing }
-        if let notBefore, notBefore > now { return max(Self.spacing, notBefore.timeIntervalSince(now)) }
+        let deadline = max(data.notBefore ?? .distantPast, scope == .card ? data.cardNotBefore ?? .distantPast : .distantPast)
+        if deadline > now { return max(Self.spacing, deadline.timeIntervalSince(now)) }
+        var have = data.have
         let recentOnly = scope == .card
         let next = have?.fetchedAt.addingTimeInterval(LivePlan.refresh)
         let due = next?.timeIntervalSince(now) ?? 0
         let ask = recentOnly
-            ? (due <= 0 ? LiveAsk(from: now.addingTimeInterval(-2 * 3600), to: now) : nil)
+            ? (due <= 0 ? LiveAsk(from: now - LivePlan.cardWindow, to: now) : nil)
             : nextLiveAsk(now: now, have: have, overlap: overlap)
         guard let ask else { return due > 0 ? max(due, Self.spacing) : LivePlan.refresh }
-        fetching = true
-        defer { fetching = false }
+        data.fetching = true
+        defer { data.fetching = false }
         let got = await source.ask(ask)
         // A request cut short by leaving says nothing about the gauge; the next visit asks afresh.
         guard !Task.isCancelled else { return nil }
         let answered = fixedTime ?? appNow()
-        notBefore = scope == .stillwellDetail ? nil : answered + LivePlan.refresh
-        asked += 1
+        // A standalone loop already sleeps between requests, even with a frozen fixture clock.
+        data.notBefore = shared ? answered + Self.spacing : nil
+        data.asked += 1
         switch got {
         case .none:
-            failures = 0
-            have = nil
+            data.failures = 0
+            data.have = nil
             ended = scope == .stillwellDetail
-            readings = []
-            attribution = []
-            revision += 1
+            data.cardNotBefore = answered + LivePlan.refresh
+            if isCHS { data.notBefore = data.cardNotBefore }
+            data.readings = []
+            data.attribution = []
+            data.revision += 1
             return ended ? nil : LivePlan.refresh
         case .retry(let delay):
-            failures += 1
-            guard failures <= LivePlan.retries else { return LivePlan.refresh }
-            notBefore = answered + delay
-            return delay
+            data.failures += 1
+            let wait = data.failures <= LivePlan.retries ? delay : LivePlan.refresh
+            data.notBefore = answered + wait
+            return wait
         case .failed:
-            // Only Stillwell detail retries generic failures. CHS signals transient errors with a delay.
-            failures += 1
-            return scope == .stillwellDetail && failures <= LivePlan.retries ? LivePlan.retry : LivePlan.refresh
+            if recentOnly && !isCHS {
+                data.cardNotBefore = answered + LivePlan.refresh
+                return LivePlan.refresh
+            }
+            data.failures += 1
+            let wait = scope == .stillwellDetail && data.failures <= LivePlan.retries ? LivePlan.retry : LivePlan.refresh
+            data.notBefore = answered + wait
+            return wait
         case .readings(let got, let lines):
-            failures = 0
-            if !recentOnly { notBefore = nil }
+            data.failures = 0
+            data.cardNotBefore = nil
+            // A card refresh after a long absence leaves a gap. Only claim contiguous coverage.
+            if let previous = have, ask.from > previous.to { have = nil }
             let newest = ask.to == now
             have = LiveHave(from: min(have?.from ?? ask.from, ask.from),
                             to: newest || have == nil ? ask.to : have!.to,
                             fetchedAt: newest || have == nil ? now : have!.fetchedAt)
+            data.have = have
             // The answer stands for its whole span, so a reading the source no longer returns there is let go.
-            let oldest = recentOnly ? ask.from : now.addingTimeInterval(-LivePlan.maxHours * 3600)
+            let oldest = max(have?.from ?? ask.from, now.addingTimeInterval(-LivePlan.maxHours * 3600))
             let outside = readings.filter { $0.time >= oldest && ($0.time < ask.from || $0.time > ask.to) }
             var byTime: [Date: LiveReading] = [:]
             for r in outside + got where r.time >= oldest { byTime[r.time] = r }
-            readings = byTime.values.sorted { $0.time < $1.time }
-            for line in lines where !attribution.contains(line) { attribution.append(line) }
-            revision += 1
+            data.readings = byTime.values.sorted { $0.time < $1.time }
+            for line in lines where !attribution.contains(line) { data.attribution.append(line) }
+            data.revision += 1
             return recentOnly ? LivePlan.refresh : Self.spacing
         }
     }
