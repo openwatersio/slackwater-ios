@@ -337,6 +337,9 @@ jobs:
             skip: SlackwaterUITests/PremiumSheetTests,SlackwaterUITests/AlertLineUITests,SlackwaterUITests/AccessibilityAuditTests,SlackwaterUITests/TourUITests,SlackwaterUITests/OfflineCoverageTests,SlackwaterUITests/ListAndFavoritesTests,SlackwaterUITests/DeepLinkUITests,SlackwaterUITests/MapSearchAndNavigationTests,SlackwaterUITests/OfflineTransitionTests,SlackwaterUITests/DetailAndScrubTests,SlackwaterUITests/SettingsLayoutTests/testHeightDefaultsUseRegionAndPreserveAnExplicitChoice,SlackwaterUITests/SettingsLayoutTests/testSettingsInSpanish,SlackwaterUITests/SettingsLayoutTests/testMacSettingsShowsDesktopWidgets,SlackwaterUITests/SettingsLayoutTests/testSlackWindowPreviewChangesWithComfortCurrent,SlackwaterUITests/SettingsLayoutTests/testMacWidgetInstructionsInFrenchAndSpanish,SlackwaterUITests/SettingsLayoutTests/testWidgetsAndAboutAreInSettings,SlackwaterUITests/SettingsLayoutTests/testTVSettingsOmitsWidgetInstructions,SlackwaterUITests/SettingsLayoutTests/testSettingsInFrench,SlackwaterUITests/SettingsLayoutTests/testPremiumSupporterSeesTheirStatusInTheFooterAndSheet,SlackwaterUITests/PrintableTablesUITests/testAFreeUserGetsThePremiumSheet,SlackwaterUITests/PrintableTablesUITests/testAnOnlineGateMonthSaysWhatIsCovered,SlackwaterUITests/PrintableTablesUITests/testAnOnlineGateWithNothingStoredHasNoRow,SlackwaterUITests/PrintableTablesUITests/testPremiumOpensTheWeekAndMonthAndOffersPrintAndSave,SlackwaterUITests/PrintableTablesUITests/testTheDetailShareButtonStillSendsTheLink,SlackwaterUITests/PrintableTablesUITests/testTheRowClosesTheCurrentAndDerivedGateSchedules,SlackwaterUITests/SettingsLayoutTests/testPremiumMessagesOpenTheSupportSheetAndReturnToTheirPage
     steps:
       - uses: actions/checkout@v7.0.1
+        # Nothing here uses git again, and the job runs a third-party binary (simslim).
+        with:
+          persist-credentials: false
 
       - uses: actions/download-artifact@v8.0.2
         with:
@@ -391,7 +394,18 @@ jobs:
           udid=$(xcrun simctl list devices "iOS $SLACKWATER_SIM_OS" available | grep -F "$DEVICE (" | tail -1 \
             | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
           [ -n "$udid" ] || { echo "no simulator named '$DEVICE' on iOS $SLACKWATER_SIM_OS" >&2; exit 1; }
+          # simslim switches off the simulator daemons the tests don't use (scripts/simslim-profile.json).
+          mkdir -p "$RUNNER_TEMP/simslim"
+          curl -fsSL --retry 3 --retry-all-errors -o "$RUNNER_TEMP/simslim.tgz" \
+            "https://github.com/MobAI-App/simslim/releases/download/v$SIMSLIM_VERSION/simslim-v$SIMSLIM_VERSION-macos-arm64.tar.gz"
+          # The asset's `digest` in the GitHub releases API for v$SIMSLIM_VERSION.
+          echo "a99a1054a672a56ef3ca65865aceaeacc2619ae2f5b759f7721aaa1f957bc059  $RUNNER_TEMP/simslim.tgz" | shasum -a 256 -c
+          tar -C "$RUNNER_TEMP/simslim" -xzf "$RUNNER_TEMP/simslim.tgz"
+          # Leaves the device shut down, so this step's boot below stays its first.
+          "$RUNNER_TEMP/simslim/simslim" on "$udid" --profile scripts/simslim-profile.json --preserve-boot-state
           xcrun simctl bootstatus "$udid" -b
+          # status reads only a booted device.
+          "$RUNNER_TEMP/simslim/simslim" status "$udid"
           xcrun simctl install "$udid" build/DerivedData/Build/Products/Debug-iphonesimulator/Slackwater.app
           xcrun simctl launch "$udid" io.openwaters.slackwater -noCloudSync -chartPacksOff -currentFillOff -uiTestQuiet -networkKillSwitch \
             -seedLocationAsk -seedTour
@@ -401,11 +415,16 @@ jobs:
         env:
           DEVICE: ${{ matrix.device }}
           SLACKWATER_SIM_OS: ${{ env.CI_SIM_OS }}
+          # Changing it changes the checksum above.
+          SIMSLIM_VERSION: 0.17.0
+          # simslim's README: hosted runners can exceed its default 10-minute boot wait.
+          SIMSLIM_BOOT_TIMEOUT: 15m
 
       # SLACKWATER_SIMS must name ONE device — it overrides the script's
       # fast/full device list outright.
-      # SLACKWATER_WORKERS is a memory budget: a booted simulator clone costs
-      # ~2.2 GB and hosted arm runners have ~7 GB RAM, so one worker. If the
+      # SLACKWATER_WORKERS is one: two slimmed clones fit the runner's ~7 GB,
+      # but UI queries and launches then time out in most
+      # shards (run 50085605370, attempt 3). If the
       # image's default Xcode ever drifts from what the project needs, pin
       # DEVELOPER_DIR here and in the build job.
       # SLACKWATER_PERF_SCALE widens two things calibrated on the Mac Studio:
