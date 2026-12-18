@@ -108,6 +108,11 @@ final class LivePlanTests: XCTestCase {
         XCTAssertEqual(nextLiveAsk(now: now, have: nil), LiveAsk(from: now.addingTimeInterval(-12 * hour), to: now))
     }
 
+    func testSubminuteOpeningGapIsIncludedInTheFullBackfill() {
+        let have = LiveHave(from: now - 12 * hour + 0.5, to: now, fetchedAt: now)
+        XCTAssertEqual(nextLiveAsk(now: now, have: have), LiveAsk(from: now - 96 * hour, to: have.from))
+    }
+
     func testThenBackToNinetySixHours() {
         let have = LiveHave(from: now.addingTimeInterval(-12 * hour), to: now, fetchedAt: now)
         XCTAssertEqual(nextLiveAsk(now: now.addingTimeInterval(5), have: have),
@@ -424,6 +429,112 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         minutesAgo.map { LiveReading(time: (base ?? now).addingTimeInterval(-$0 * 60), level: level) }
     }
 
+    func testDetailUsesCardReadingsAndOnlyRequestsMissingHistory() async {
+        let cache = LiveReadingsCache()
+        let gauge = LiveGauge.stillwell(.init(gauge: "A", tideStation: "B", chartDatum: "MLLW"))
+        let source = ScriptedSource([.readings(run([2]), attribution: ["A"]),
+                                     .readings(run([710]), attribution: ["A"]), .readings([], attribution: ["A"])])
+        let card = cache.store(for: gauge, source: source, card: true)
+        _ = await card.step(now: now)
+        let detail = cache.store(for: gauge, source: source)
+        XCTAssertEqual(detail.readings, run([2]))
+        XCTAssertEqual(detail.attribution, ["A"])
+        _ = await detail.step(now: now + 5)
+        XCTAssertEqual(source.asked, [LiveAsk(from: now - 2 * hour, to: now),
+                                      LiveAsk(from: now + 5 - 12 * hour, to: now - 2 * hour)])
+        _ = await card.step(now: now + 10)
+        _ = await detail.step(now: now + 15)
+        XCTAssertEqual(source.asked.last, LiveAsk(from: now + 15 - 96 * hour, to: now + 5 - 12 * hour))
+        XCTAssertEqual(detail.readings, run([710, 2]))
+    }
+
+    func testCardFailureDoesNotBlockDetailAndOfflineDetailDoesNotEndCard() async {
+        let cache = LiveReadingsCache()
+        let gauge = LiveGauge.stillwell(.init(gauge: "A", tideStation: "B", chartDatum: "MLLW"))
+        let source = ScriptedSource([.failed, .none, .readings(run([0]), attribution: ["A"])])
+        let card = cache.store(for: gauge, source: source, card: true)
+        let detail = cache.store(for: gauge, source: source)
+        _ = await card.step(now: now)
+        _ = await detail.step(now: now + 1)
+        XCTAssertEqual(source.asked.count, 1)
+        let ended = await detail.step(now: now + 2)
+        XCTAssertNil(ended)
+        _ = await card.step(now: now + 602)
+        XCTAssertEqual(source.asked.count, 3)
+        XCTAssertEqual(card.readings, run([0]))
+    }
+
+    func testDetailWaitsForInFlightCardRequest() async {
+        struct PausedSource: LiveSource {
+            let started = AsyncStream<Void>.makeStream()
+            let release = AsyncStream<Void>.makeStream()
+            func ask(_ ask: LiveAsk) async -> LiveAnswer {
+                started.continuation.finish()
+                for await _ in release.stream {}
+                return .readings([], attribution: ["A"])
+            }
+        }
+        let cache = LiveReadingsCache()
+        let gauge = LiveGauge.stillwell(.init(gauge: "A", tideStation: "B", chartDatum: "MLLW"))
+        let paused = PausedSource()
+        let other = ScriptedSource([])
+        let card = cache.store(for: gauge, source: paused, card: true)
+        let detail = cache.store(for: gauge, source: other)
+        let request = Task { await card.step(now: self.now) }
+        for await _ in paused.started.stream {}
+        let delay = await detail.step(now: now)
+        paused.release.continuation.finish()
+        _ = await request.value
+        XCTAssertEqual(delay, LiveReadingsStore.spacing)
+        XCTAssertTrue(other.asked.isEmpty)
+        XCTAssertEqual(detail.asked, 1)
+    }
+
+    func testPermanentCHSCardFailureAlsoDelaysDetail() async {
+        let cache = LiveReadingsCache()
+        let gauge = LiveGauge.chs(.init(stationCode: "07120", fittedStationID: "A"))
+        let source = ScriptedSource([.failed])
+        let card = cache.store(for: gauge, source: source, card: true)
+        _ = await card.step(now: now)
+        let detail = cache.store(for: gauge, source: source)
+        let wait = await detail.step(now: now + 60)
+        XCTAssertEqual(wait, LivePlan.refresh - 60)
+        XCTAssertEqual(source.asked.count, 1)
+    }
+
+    func testActiveGaugeKeepsRetryDeadlineAcrossEviction() async {
+        let cache = LiveReadingsCache()
+        let gauge = LiveGauge.chs(.init(stationCode: "07120", fittedStationID: "A"))
+        let source = ScriptedSource([.retry(after: 300)])
+        let detail = cache.store(for: gauge, source: source)
+        _ = await detail.step(now: now)
+        for i in 0..<33 {
+            _ = cache.store(for: .chs(.init(stationCode: "other", fittedStationID: String(i))), source: source)
+        }
+        let card = cache.store(for: gauge, source: source, card: true)
+        let delay = await card.step(now: now + 60)
+        XCTAssertEqual(delay, 240)
+        XCTAssertEqual(source.asked.count, 1)
+        XCTAssertEqual(detail.asked, 1)
+    }
+
+    func testDetailFailureDelaysCardAndGapRestartsCoverage() async {
+        let cache = LiveReadingsCache()
+        let gauge = LiveGauge.stillwell(.init(gauge: "A", tideStation: "B", chartDatum: "MLLW"))
+        let source = ScriptedSource([.failed, .readings(run([2]), attribution: ["A"]),
+                                     .readings(run([0], from: now + 3 * hour), attribution: ["A"])])
+        let card = cache.store(for: gauge, source: source, card: true)
+        let detail = cache.store(for: gauge, source: source)
+        _ = await detail.step(now: now)
+        let delay = await card.step(now: now + 5)
+        XCTAssertEqual(delay, 55)
+        _ = await card.step(now: now + 60)
+        _ = await card.step(now: now + 3 * hour)
+        XCTAssertEqual(detail.readings, run([0], from: now + 3 * hour))
+        _ = await detail.step(now: now + 3 * hour + 2)
+        XCTAssertEqual(source.asked.last?.to, now + hour)
+    }
+
     func testCHSDetailBackfillsFourDaysAndRespectsRetryAfterAcrossResumes() async {
         let source = ScriptedSource([
             .readings(run([720, 2]), attribution: ["CHS"]),
@@ -482,7 +593,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
     }
 
     func testCHSMeasuresTheCappedRetryDelayFromTheResponse() async {
-        let store = LiveReadingsStore(source: cannedCHS(), scope: .card)
+        let store = LiveReadingsStore(source: cannedCHS(), scope: .card, isCHS: true)
         var responded = Date.distantPast
         CannedProtocol.retryAfter = "1200"
         CannedProtocol.answer = { _ in
@@ -497,7 +608,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
     }
 
     func testCHSRespectsRetryAfterAndOnlyRetriesTransientFailures() async {
-        let store = LiveReadingsStore(source: cannedCHS(), scope: .card)
+        let store = LiveReadingsStore(source: cannedCHS(), scope: .card, isCHS: true)
         CannedProtocol.seen = []
         CannedProtocol.retryAfter = "300"
         CannedProtocol.status = 429
@@ -563,6 +674,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         XCTAssertEqual(store.attribution, ["A"])
         XCTAssertEqual(wait, LiveReadingsStore.spacing)
 
+        // The fixture clock can stay fixed while the polling loop sleeps.
         _ = await store.step(now: now)
         XCTAssertEqual(source.asked.last?.to, now.addingTimeInterval(-12 * hour))
         XCTAssertEqual(store.readings.map(\.time), run([800, 795, 10, 5]).map(\.time))
@@ -573,7 +685,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         let source = ScriptedSource([.readings(run([10]), attribution: ["A"]), .readings([], attribution: [])])
         let store = LiveReadingsStore(source: source)
         _ = await store.step(now: now)
-        _ = await store.step(now: now)
+        _ = await store.step(now: now + 2)
         let wait = await store.step(now: now.addingTimeInterval(60))
         XCTAssertEqual(source.asked.count, 2)
         XCTAssertEqual(wait, LivePlan.refresh - 60)
@@ -585,7 +697,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
                                      .readings(run([20, 0], level: 2), attribution: ["A"])])
         let store = LiveReadingsStore(source: source, overlap: hour)
         _ = await store.step(now: now)
-        _ = await store.step(now: now)
+        _ = await store.step(now: now + 2)
         _ = await store.step(now: now.addingTimeInterval(11 * 60))
         XCTAssertEqual(source.asked.last, LiveAsk(from: now.addingTimeInterval(-hour), to: now.addingTimeInterval(11 * 60)))
         XCTAssertEqual(store.readings, run([20, 0], level: 2))
@@ -595,7 +707,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         let source = ScriptedSource([.readings(run([10, 5]), attribution: ["A"]), .none])
         let store = LiveReadingsStore(source: source)
         _ = await store.step(now: now)
-        let wait = await store.step(now: now)
+        let wait = await store.step(now: now + 2)
         XCTAssertNil(wait)
         XCTAssertTrue(store.readings.isEmpty)
         XCTAssertTrue(store.attribution.isEmpty)
@@ -608,9 +720,9 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         let source = ScriptedSource([.failed, .failed, .failed, .failed])
         let store = LiveReadingsStore(source: source)
         var waits: [TimeInterval?] = []
-        for _ in 0..<4 { waits.append(await store.step(now: now)) }
+        for i in 0..<4 { waits.append(await store.step(now: now + Double(i) * LivePlan.retry)) }
         XCTAssertEqual(waits, [LivePlan.retry, LivePlan.retry, LivePlan.retry, LivePlan.refresh])
-        XCTAssertEqual(Set(source.asked).count, 1, "the same hours are asked again")
+        XCTAssertEqual(source.asked.map { $0.to.timeIntervalSince($0.from) }, Array(repeating: 12 * hour, count: 4))
     }
 
     func testEveryRequestThatComesBackIsCountedAnsweredOrNot() async {
@@ -618,7 +730,7 @@ private final class ScriptedSource: LiveSource, @unchecked Sendable {
         _ = await store.step(now: now)
         XCTAssertEqual(store.asked, 1)
         XCTAssertEqual(store.revision, 0)
-        _ = await store.step(now: now)
+        _ = await store.step(now: now + LivePlan.retry)
         XCTAssertEqual(store.asked, 2)
         XCTAssertEqual(store.revision, 1)
     }

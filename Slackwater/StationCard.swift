@@ -209,7 +209,7 @@ struct StationCardView: View {
             let station: any TidePredicting = preview.map { $0 as any TidePredicting } ?? record.engineStation
             let imperial = imperial
             let reading = liveReadings?.freshReading(at: now)
-            let readings = reading == nil ? [] : liveReadings?.readings ?? []
+            let readings = reading == nil ? [] : liveReadings?.readings.filter { $0.time >= now - LivePlan.cardWindow } ?? []
             guard let result = await cardPrediction({
                 var chart = record.cardGraph(at: now, imperial: imperial, station: station)
                 if !readings.isEmpty {
@@ -238,7 +238,7 @@ struct StationCardView: View {
             }
             #endif
             if liveReadings == nil, !networkKillSwitch {
-                liveReadings = LiveReadingsStore(source: link.appSource, scope: .card)
+                liveReadings = LiveReadingsCache.shared.store(for: link, source: link.appSource, card: true)
             }
         }
         await liveReadings?.run()

@@ -478,20 +478,22 @@ struct TideDetailView: View {
         }
         guard let link = currentGauge, scenePhase == .active else { return }
         if gauge == nil {
-            guard let source = liveSource(link) else { return }
-            gauge = LiveReadingsStore(source: source, overlap: liveRefreshOverlap,
-                                      scope: link.isCHS ? .chsDetail : .stillwellDetail)
+            guard let store = liveStore(link) else { return }
+            gauge = store
         }
         // Predictions first: the strip's opening frames are drawn before any reading is asked for.
         guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
         await gauge?.run()
     }
 
-    private func liveSource(_ link: LiveGauge) -> (any LiveSource)? {
+    private func liveStore(_ link: LiveGauge) -> LiveReadingsStore? {
         #if DEBUG
-        if FixtureLiveSource.enabled { return FixtureLiveSource(station: record.engineStation) }
+        if FixtureLiveSource.enabled {
+            return LiveReadingsStore(source: FixtureLiveSource(station: record.engineStation), overlap: liveRefreshOverlap,
+                                     scope: link.isCHS ? .chsDetail : .stillwellDetail)
+        }
         #endif
-        return networkKillSwitch ? nil : link.appSource
+        return networkKillSwitch ? nil : LiveReadingsCache.shared.store(for: link, source: link.appSource)
     }
 
     /// A request came back, answered or not: carry a reader resting at now forward, so a gauge that has gone
