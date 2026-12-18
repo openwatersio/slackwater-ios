@@ -2,13 +2,14 @@
 import SwiftUI
 
 enum PremiumFeature: String, CaseIterable, Identifiable {
-    case print, alerts, calendars, lockScreen, watch, sky
+    case print, live, alerts, calendars, lockScreen, watch, sky
 
     var id: String { rawValue }
 
     var title: LocalizedStringKey {
         switch self {
         case .print: "Print your week"
+        case .live: "Live readings"
         case .alerts: "Alerts"
         case .calendars: "Calendars"
         case .lockScreen: "Lock screen"
@@ -20,6 +21,7 @@ enum PremiumFeature: String, CaseIterable, Identifiable {
     var detail: LocalizedStringResource {
         switch self {
         case .print: "A week of tides and currents on paper or as a PDF, for the boat, the dock or the fridge."
+        case .live: LocalizedStringResource("What a nearby gauge is measuring now, drawn beside the prediction.", comment: "Premium feature description. A tide gauge's live water level is drawn on the tide chart next to the predicted tide.")
         case .alerts: "A reminder before the slack or tide you're waiting for, right on your lock screen."
         case .calendars: "Tides and slack windows in your calendar, next to your plans."
         case .lockScreen: "The next tide without unlocking your phone."
@@ -31,6 +33,7 @@ enum PremiumFeature: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .print: "printer"
+        case .live: "dot.radiowaves.left.and.right"
         case .alerts: "bell"
         case .calendars: "calendar"
         case .lockScreen: "lock.iphone"
@@ -43,6 +46,7 @@ enum PremiumFeature: String, CaseIterable, Identifiable {
     var tableLabel: LocalizedStringKey {
         switch self {
         case .print: "Print and PDF"
+        case .live: "Live readings"
         case .alerts: "Alerts"
         case .calendars: "Calendars"
         case .lockScreen: "Lock screen widgets"

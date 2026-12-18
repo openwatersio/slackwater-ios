@@ -996,7 +996,7 @@ class ShotWalk: ScreenshotTestCase {
     func launchShots(_ extra: [String] = [], scrubTo time: String? = nil,
                      epoch: String? = nil, instant: String? = nil) -> XCUIApplication {
         var args = ["-seedLocationAsk", "-seedTour", "-resetRecents", "-noCloudSync",
-                    "-resetUnits", "-resetComfortCurrent", "-resetSkyBodies",
+                    "-resetUnits", "-resetComfortCurrent", "-resetSkyBodies", "-resetSeriesFilter",
                     "-seedFavorites", seededFavorites,
                     "-nowEpoch", epoch ?? shotEpoch] + fix + extra
         if let instant {

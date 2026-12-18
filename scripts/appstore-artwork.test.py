@@ -36,11 +36,11 @@ class ArtworkChecks(unittest.TestCase):
             self.assertIn("Missing capture", result.stderr)
             self.assertFalse(output.exists())
 
-    def test_exports_six_opaque_frames_and_rejects_overwrite_and_mixed_sizes(self):
+    def test_exports_seven_opaque_frames_and_rejects_overwrite_and_mixed_sizes(self):
         with tempfile.TemporaryDirectory() as directory:
             raw = pathlib.Path(directory)
             names = ["01-currents-slack.png", "02-tide-rising.png", "03-scrubber.png",
-                     "04-nearby.png", "05-map.png"]
+                     "04-nearby.png", "05-map.png", "06-live.png"]
             for name in names:
                 self.fixture(raw / name, 1206, 2622)
             self.fixture(raw / "widgets.png", 1000, 1020)
@@ -50,8 +50,9 @@ class ArtworkChecks(unittest.TestCase):
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             files = sorted(output.glob("*.png"))
-            self.assertEqual(len(files), 6)
-            self.assertEqual(files[2].name, "03-widgets-watch.png")
+            self.assertEqual(len(files), 7)
+            self.assertEqual(files[2].name, "03-live.png")
+            self.assertEqual(files[3].name, "04-widgets-watch.png")
             for path in files:
                 data = path.read_bytes()
                 self.assertEqual(struct.unpack(">II", data[16:24]), (1206, 2622))

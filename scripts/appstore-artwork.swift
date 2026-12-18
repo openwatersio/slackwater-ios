@@ -87,13 +87,13 @@ do {
     guard args.count == 4 else { try fail("Usage: swift scripts/appstore-artwork.swift <raw-phone-or-ipad-dir> <raw-watch-dir> <new-output-dir>") }
     let raw = URL(fileURLWithPath: args[1]), watch = URL(fileURLWithPath: args[2])
     let output = URL(fileURLWithPath: args[3])
-    let names = ["01-currents-slack.png", "02-tide-rising.png", "03-scrubber.png", "04-nearby.png", "05-map.png", "widgets.png"]
+    let names = ["01-currents-slack.png", "02-tide-rising.png", "03-scrubber.png", "04-nearby.png", "05-map.png", "06-live.png", "widgets.png"]
     let captures = try names.map { try load(raw.appendingPathComponent($0)) }
     let wrist = try load(watch.appendingPathComponent("02-tide.png"))
     let width = captures[0].width, height = captures[0].height
     let accepted = [(1206, 2622), (1179, 2556), (1320, 2868), (1290, 2796), (1260, 2736), (2064, 2752), (2048, 2732)]
     guard accepted.contains(where: { $0 == width && $1 == height }) else { try fail("Unsupported portrait capture size: \(width)x\(height)") }
-    guard captures.prefix(5).allSatisfy({ $0.width == width && $0.height == height }) else {
+    guard captures.prefix(6).allSatisfy({ $0.width == width && $0.height == height }) else {
         try fail("Phone or iPad captures have mixed dimensions")
     }
     guard [(422, 514), (410, 502)].contains(where: { $0 == wrist.width && $1 == wrist.height }) else {
@@ -103,17 +103,18 @@ do {
     let frames: [(String, String, String, [CGImage])] = [
         ("01-currents.png", "Find the next\nslack window.", "Current predictions · US & Canada", [captures[0]]),
         ("02-tides.png", "Tides worldwide.\nWithout signal.", "Free predictions · Every date", [captures[1]]),
-        ("03-widgets-watch.png", "The tide,\nat a glance.", "Free home-screen widgets\nFree Watch app. No phone needed.", [captures[5], wrist]),
-        ("04-night.png", "Move through\nthe day and night.", "Sun, moon and tides on one timeline", [captures[2]]),
-        ("05-nearby.png", "Your places.\nOne quick look.", "Tides and currents near you", [captures[3]]),
-        ("06-map.png", "Find your\nnext place.", "Tides worldwide · Currents in US & Canada", [captures[4]]),
+        ("03-live.png", "See the water,\nlive.", "Live gauge readings beside the prediction\nWith Slackwater Premium", [captures[5]]),
+        ("04-widgets-watch.png", "The tide,\nat a glance.", "Free home-screen widgets\nFree Watch app. No phone needed.", [captures[6], wrist]),
+        ("05-night.png", "Move through\nthe day and night.", "Sun, moon and tides on one timeline", [captures[2]]),
+        ("06-nearby.png", "Your places.\nOne quick look.", "Tides and currents near you", [captures[3]]),
+        ("07-map.png", "Find your\nnext place.", "Tides worldwide · Currents in US & Canada", [captures[4]]),
     ]
     try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
     for (name, title, subtitle, images) in frames {
         try render(width: width, height: height, title: title, subtitle: subtitle,
                    images: images, output: output.appendingPathComponent(name))
     }
-    print("Exported six \(width)x\(height) screenshots to \(output.path)")
+    print("Exported seven \(width)x\(height) screenshots to \(output.path)")
 } catch {
     fputs("\(error.localizedDescription)\n", stderr)
     exit(1)

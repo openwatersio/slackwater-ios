@@ -8,7 +8,7 @@
 #   ./scripts/screenshots.sh
 #   for f in $SHOT_DIR/*.png; do cwebp -q 85 -resize 780 0 $f -o .../public/shots/${f:t:r}.webp; done
 #
-# The App Store sets (SlackwaterUITests/AppStoreScreenshots.swift, #4) — five
+# The App Store sets (SlackwaterUITests/AppStoreScreenshots.swift, #4) — six
 # numbered frames and a free-widget crop per size. Caption the raw captures
 # with scripts/appstore-artwork.swift before uploading (docs/appstore.md).
 # App Store Connect
