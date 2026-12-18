@@ -1,4 +1,4 @@
-// Slackwater — GPL v3. The App Store sets (#4): five frames, shot once per
+// Slackwater — GPL v3. The App Store sets (#4): six frames, shot once per
 // device size App Store Connect requires. Same generator mechanism as
 // WebsiteScreenshots — gated on SLACKWATER_SHOTS, driven by
 // scripts/screenshots.sh, which pins the simulator, the 9:41 status bar and
@@ -12,8 +12,10 @@
 // it. Frames are numbered because App Store Connect orders an upload by
 // filename.
 //
-// Only the free widget previews are cropped from the Premium sheet; no paid feature
-// or navigation use may be implied by the exported artwork.
+// Only the free widget previews are cropped from the Premium sheet. The live
+// readings frame is the one paid feature in the set, and its exported caption
+// says Premium; no other frame may show a paid feature, and none may imply
+// navigation use.
 import XCTest
 
 final class AppStoreScreenshots: ShotWalk {
@@ -52,6 +54,7 @@ final class AppStoreScreenshots: ShotWalk {
         scrubbedUnderTheMoon()
         nearbyWithFavorites()
         mapAtRegionalScale()
+        liveReadingsBesideThePrediction()
     }
 
     func testFreeWidgetPreviews() throws {
@@ -154,6 +157,20 @@ final class AppStoreScreenshots: ShotWalk {
         XCTAssert(app.otherElements["map-canvas"].firstMatch.appears(within: 10))
         sleep(5)  // nothing the map draws reaches the accessibility tree
         save(app, "05-map.png")
+    }
+
+    // MARK: - 6. Live readings (Premium)
+
+    private func liveReadingsBesideThePrediction() {
+        // The fixture gauge reads above the prediction, so the white line and
+        // the shaded gap are both on screen. Numbered last so the five free
+        // captures keep their names; the exporter places it after the tides.
+        let app = launchShots(["-seedPremium", "-liveFixture"])
+        openFridayHarbor(app)
+        XCTAssert(app.descendants(matching: .any)["detail-live-legend"].firstMatch.appears(within: 20),
+                  "the live line never drew")
+        settleLayout(app.descendants(matching: .any)["detail-live-legend"].firstMatch)
+        save(app, "06-live.png")
     }
 
     // MARK: - Helpers

@@ -91,7 +91,7 @@ final class PremiumSheetTests: ScreenshotTestCase {
         // The whole table can sit taller than the space above the pinned button; its last row can't.
         scrollTo(table.descendants(matching: .any)["Sky controls"].firstMatch, in: app)
         for label in ["Every tide and current, every date, offline", "Home screen widgets", "The watch app",
-                      "Print and PDF", "Alerts", "Calendars", "Lock screen widgets", "Watch complications", "Sky controls"] {
+                      "Print and PDF", "Live readings", "Alerts", "Calendars", "Lock screen widgets", "Watch complications", "Sky controls"] {
             XCTAssert(table.descendants(matching: .any)
                 .matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch.exists, label)
         }
@@ -106,7 +106,7 @@ final class PremiumSheetTests: ScreenshotTestCase {
 
     func testSwipesThroughEveryCard() {
         let app = launch("-locDenied", "-seedPremiumSheet")
-        for feature in ["print", "alerts", "calendars", "lockScreen", "watch", "sky"] {
+        for feature in ["print", "live", "alerts", "calendars", "lockScreen", "watch", "sky"] {
             let card = element(app, "premium-card-\(feature)")
             XCTAssert(waitFor(card, "isHittable == true"), feature)
             XCTAssert(element(app, "premium-preview-\(feature)").appears(within: 10), feature)

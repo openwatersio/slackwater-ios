@@ -21301,6 +21301,119 @@
         }
       }
     },
+    "What a nearby gauge is measuring now, drawn beside the prediction." : {
+      "comment" : "Premium feature description. A tide gauge's live water level is drawn on the tide chart next to the predicted tide.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det en vandstandsmåler i nærheden måler lige nu, tegnet ved siden af prognosen."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was ein Pegel in der Nähe gerade misst, neben der Vorhersage eingezeichnet."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que mide ahora un mareógrafo cercano, dibujado junto a la predicción."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lähellä olevan vedenkorkeusmittarin tämänhetkinen lukema ennusteen rinnalle piirrettynä."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qu’un marégraphe à proximité mesure en ce moment, tracé à côté de la prévision."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An méid atá á thomhas ag tomhsaire in aice láimhe faoi láthair, tarraingthe taobh leis an tuar."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na tha inneal-tomhais faisg ort a’ tomhas an-dràsta, air a tharraing ri taobh an ro-innse."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasil pengukuran alat ukur pasang surut terdekat saat ini, digambar di samping prediksi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ciò che un mareografo vicino sta misurando ora, tracciato accanto alla previsione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "近くの潮位計が今測っている水位を、予測と並べて表示します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가까운 조위계가 지금 측정 중인 수위를 예측과 나란히 그려 줍니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det en måler i nærheten måler akkurat nå, tegnet ved siden av prognosen."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wat een waterstandmeter in de buurt nu meet, naast de voorspelling getekend."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que um marégrafo próximo está medindo agora, desenhado ao lado da previsão."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que um marégrafo próximo está a medir agora, desenhado ao lado da previsão."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det en vattenståndsmätare i närheten mäter just nu, ritat bredvid prognosen."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附近潮位计当前的实测水位，与预测并排绘制。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附近潮位計目前的實測水位，與預測並列繪製。"
+          }
+        }
+      }
+    },
     "When this gate runs hardest" : {
       "comment" : "Current sheet section: the months this gate sees its strongest water.",
       "localizations" : {

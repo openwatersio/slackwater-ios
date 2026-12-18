@@ -200,7 +200,7 @@ final class AccessibilityAuditTests: ScreenshotTestCase {
         try audit(app, "premium sheet", premiumContent: content)
         scrollTo(app.staticTexts["Sky controls"].firstMatch, in: app, visibleFrame: content)
         let table = app.otherElements["premium-table"].firstMatch
-        for label in ["Print and PDF", "Alerts", "Calendars", "Lock screen widgets", "Watch complications", "Sky controls"] {
+        for label in ["Print and PDF", "Live readings", "Alerts", "Calendars", "Lock screen widgets", "Watch complications", "Sky controls"] {
             let row = table.staticTexts[label].firstMatch
             if !content.contains(row.frame) { scrollTo(row, in: app, visibleFrame: content) }
             XCTAssertGreaterThanOrEqual(try XCTUnwrap(renderedContrast(row)), 4.5, label)

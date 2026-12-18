@@ -30,7 +30,7 @@ struct PremiumFeaturePreview: View {
     @State private var example: (snapshot: WidgetSnapshot, graph: StationCardGraph,
                                  complication: ComplicationReading?,
                                  strip: (data: TimelineData, sky: SkyState, at: Date)?,
-                                 page: PrintablePage?)?
+                                 page: PrintablePage?, live: StationCardGraph?)?
 
     var body: some View {
         VStack {
@@ -38,6 +38,13 @@ struct PremiumFeaturePreview: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if feature == .print {
                         if let page = example.page { PrintedWeekExample(page: page) }
+                    } else if feature == .live {
+                        if let live = example.live {
+                            Text(verbatim: example.snapshot.stationName)
+                                .font(.subheadline.weight(.semibold))
+                            live.frame(height: 96)
+                            LiveLegend()
+                        }
                     } else if feature == .lockScreen {
                         if let next = example.snapshot.next {
                             Label {
@@ -142,10 +149,14 @@ struct PremiumFeaturePreview: View {
                                          timelines: printTimelines(config.source, range: range, tz: info.tz, now: now),
                                          printedAt: now)
                 }
+                var live: StationCardGraph?
+                if feature == .live, case .tide(let info, let predictor) = record {
+                    live = info.cardGraph(at: now, imperial: heightUnits() != "metric").withExampleLiveRun(predictor)
+                }
                 return (WidgetSnapshot.build(station, now: now),
                         record.accessoryGraph(at: now),
                         ComplicationReading.build(station, now: now),
-                        strip, page)
+                        strip, page, live)
             }.value
         }
     }
@@ -158,6 +169,22 @@ struct PremiumFeaturePreview: View {
             Text(caption).font(.caption)
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+extension StationCardGraph {
+    /// The sheet's example of a live line: the last two hours of the prediction, raised by a fixed
+    /// offset and ending at now. It is an illustration, never a gauge's reading.
+    func withExampleLiveRun(_ station: any TidePredicting, offset: Double = 0.2) -> Self {
+        var graph = self
+        let start = now.addingTimeInterval(-LivePlan.cardWindow)
+        var run = station.heights(from: start, to: now, step: Self.sampleStep)
+            .map { Point(time: $0.time, value: $0.height + offset) }
+        if run.last?.time != now, let height = station.heights(from: now, to: now + 1, step: 1).first?.height {
+            run.append(Point(time: now, value: height + offset))
+        }
+        graph.liveRun = run
+        return graph
     }
 }
 
