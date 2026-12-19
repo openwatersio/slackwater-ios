@@ -801,14 +801,11 @@ import notify
 
     func save(_ app: XCUIApplication, _ name: String) {
         // The screen the app is on, not `XCUIScreen.main`: on an unfolded
-        // iPhone Duo, main is the dark cover screen.
+        // iPhone Duo, main is the dark cover screen, and the simulator fails
+        // the test when asked to capture it while inactive. The app's own
+        // screenshot captures only the screen it is on.
         let window = app.windows.firstMatch.frame.size
-        let shots = XCUIScreen.screens.map { $0.screenshot() }
-        let shot = shots.first { shot in
-            let size = shot.image.size
-            return abs(min(size.width, size.height) - min(window.width, window.height)) < 1
-                && abs(max(size.width, size.height) - max(window.width, window.height)) < 1
-        } ?? XCUIScreen.main.screenshot()
+        let shot = XCUIScreen.screens.count > 1 ? app.screenshot() : XCUIScreen.main.screenshot()
         let image = shot.image
         let pixels = { (s: CGSize) in CGSize(width: (s.width * image.scale).rounded(), height: (s.height * image.scale).rounded()) }
         guard pixels(image.size) != pixels(window) else {

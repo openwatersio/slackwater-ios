@@ -120,4 +120,59 @@ final class WebsiteScreenshots: ShotWalk {
         _ = settled { app.staticTexts.count }
         save(app, "tides-lowest-range.png")
     }
+
+    /// The home page's golden-hour section: Friday Harbor's Sun activity
+    /// sheet with the evening's golden and blue hours, then a Premium alert
+    /// limited to the golden hour. Its own test so it can be shot alone:
+    /// WALK=WebsiteScreenshots/testSunHoursShots.
+    func testSunHoursShots() throws {
+        try skipUnlessShooting()
+
+        var app = launchShots()
+        openFridayHarbor(app)
+        let card = app.buttons["sun-card-details"].firstMatch
+        scrollTo(card, in: app)
+        let title = app.navigationBars["Sun activity"]
+        for _ in 0..<3 where !title.exists {
+            if card.exists, card.isHittable { card.tap() }
+            _ = title.appears(within: 5)
+        }
+        XCTAssert(title.exists, "the Sun card did not open its sheet")
+        // Raise the sheet and bring the evening's golden and blue hour rows on
+        // screen; at half height it opens on the morning.
+        let golden = app.descendants(matching: .any)["sun-event-eveningGoldenStart"].firstMatch
+        let blueEnd = app.descendants(matching: .any)["sun-event-eveningBlueEnd"].firstMatch
+        XCTAssert(golden.appears(within: 5), "no evening golden hour row")
+        let screen = app.windows.firstMatch
+        func drag(from: CGFloat, to: CGFloat) {
+            screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+                .press(forDuration: 0.1,
+                       thenDragTo: screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
+        }
+        drag(from: title.frame.midY / screen.frame.height, to: 0.08)
+        for _ in 0..<6 where !(blueEnd.exists && blueEnd.isHittable) {
+            drag(from: 0.75, to: 0.5)
+        }
+        XCTAssert(golden.isHittable && blueEnd.isHittable, "the evening rows are not both on screen")
+        _ = settled { app.staticTexts.count }
+        save(app, "sun-hours.png")
+
+        // The alert sheet's Sun menu, set to the golden hour. Without the
+        // sentence field, which the site doesn't describe until it has a
+        // device pass (#772).
+        app = launchShots(["-seedPremium", "-resetAlerts", "-alertSentenceUnavailable"])
+        openFridayHarbor(app)
+        openAlertSheet(app)
+        let sun = app.descendants(matching: .any)["alert-sheet-sun"].firstMatch
+        XCTAssert(sun.appears(within: 5), "no Sun menu in the alert sheet")
+        if !sun.isHittable { sun.swipeUp() }
+        sun.tap()
+        let choice = app.buttons["Golden hour"].firstMatch
+        XCTAssert(choice.appears(within: 5), "the Sun menu has no Golden hour choice")
+        choice.tap()
+        XCTAssert(waitFor(sun, "label CONTAINS 'Golden hour' OR value CONTAINS 'Golden hour'"),
+                  "the Sun menu did not take Golden hour: \(sun.label)")
+        _ = settled { app.staticTexts.count }
+        save(app, "alert-golden-hour.png")
+    }
 }
