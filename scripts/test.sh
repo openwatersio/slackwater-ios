@@ -254,7 +254,7 @@ for i in {1..$#sims}; do
   # has seven UI classes and xcodebuild distributes whole classes, so the
   # longest (DetailAndScrub) bounds the run past that, and every erased clone's
   # first boot spends ~10 cores on iOS widget rendering for a minute. The
-  # hosted CI path sets SLACKWATER_WORKERS=1 — a hosted arm runner has ~7 GB.
+  # hosted CI path sets SLACKWATER_WORKERS itself; the app job in ci.yml says why.
   workers=$(( $(sysctl -n hw.memsize) / 8589934592 ))
   (( workers < 2 )) && workers=2
   (( workers > 4 )) && workers=4

@@ -1,0 +1,6 @@
+{
+  "name": "slackwater-tests",
+  "description": "Slackwater XCUITest runs: StoreKit config needs store; EventKit needs calaccessd",
+  "except": ["store"],
+  "keep": ["com.apple.calaccessd"]
+}
