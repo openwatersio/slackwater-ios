@@ -292,6 +292,20 @@ Debug-on-simulator and Release-archive differ in signing, entitlements, StoreKit
 - App Groups are not in the App Store Connect API (`/v1/appGroups` is a 404). Creating one is developer.apple.com UI work; budget a human for it.
 - **The widget's station picker never applies in the simulator.** linkd cannot read a simulator process's team id, so the App Intents runtime logs "StationChoice is not a registered AppEntity identifier" and resolves the configured station to nil — every widget shows the default station. Re-signing the simulator build with a real identity does not help. Verify the picker on a device.
 
+### App Store Connect API key
+
+`scripts/asc.mjs` and the release scripts sign their App Store Connect requests with the team's API key, read from `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY` (the `.p8` contents). Keep your copy in Apple's default location, `~/.appstoreconnect/private_keys/`, where every developer and agent looks for it. Store the key as `AuthKey_<key id>.p8`, and the key and issuer ids in files named `ASC_KEY_ID` and `ASC_ISSUER_ID`. Keep the `.p8` readable only by you (`chmod 600`).
+
+Export the three values from there before running a script:
+
+```sh
+k=~/.appstoreconnect/private_keys
+export ASC_KEY_ID=$(tr -d '[:space:]' < $k/ASC_KEY_ID) ASC_ISSUER_ID=$(tr -d '[:space:]' < $k/ASC_ISSUER_ID)
+export ASC_KEY="$(cat $k/AuthKey_$ASC_KEY_ID.p8)"
+```
+
+CI uses the same key from the `testflight` environment secrets ([TestFlight](docs/testflight.md)).
+
 ### GitHub release title and notes
 
 Nightly builds are GitHub prereleases and stay marked that way. The hourly [App Store release sync](docs/appstore.md#automatic-github-releases) publishes missing stable `v<version>` releases from 1.15.0 onward once Apple reports them submitted for review, at the exact attached build's Nightly commit. The release appears on [openwaters.io/updates](https://openwaters.io/updates/). The `post-release` skill covers the remaining coordination. Write the title and notes for people using the app, following the [org guidance on release notes](https://github.com/openwatersio/.github/blob/main/docs/agents/releases.md#release-notes).

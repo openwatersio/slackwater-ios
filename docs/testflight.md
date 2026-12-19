@@ -23,7 +23,7 @@ Set the `NIGHTLY_RELEASE_TOKEN` secret in the repository's `testflight` environm
 
 ## One-time setup
 
-Run from a checkout with the ASC key exported (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY`). `op run` works well for keeping them in 1Password.
+Run from a checkout with the ASC key exported (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY`). [CONTRIBUTING](../CONTRIBUTING.md#app-store-connect-api-key) says where the key lives and how to export it.
 
 1. **App IDs, capabilities, and the App Group.** Open `Slackwater.xcodeproj` signed into the team and build the `Slackwater` and `SlackwaterWatch` Debug schemes to their respective devices. Automatic signing registers all four bundle IDs and enables the capabilities in their entitlements files. Confirm on developer.apple.com → Identifiers that all four IDs list the capabilities in the table above and belong to `group.io.openwaters.slackwater`. Verify the watch app's iCloud key-value storage entitlement names the phone's store, `$(TeamIdentifierPrefix)io.openwaters.slackwater`, before creating profiles.
 2. **App record.** App Store Connect → Apps → New App, bundle ID `io.openwaters.slackwater`. Records can't be created through the public API.
