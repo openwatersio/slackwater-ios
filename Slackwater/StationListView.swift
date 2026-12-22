@@ -846,7 +846,7 @@ struct StationListView: View {
         // persists: a chip left on would make every later launch download
         // currents only. Worse, with no hero (`fix == nil`) `capture` keys
         // novelty on the id set, so a chip tap would re-capture and reset
-        // `downloadOfferAnswered` — a filter undoing a "Not now", which is exactly
+        // the session answer — a filter undoing a "Not now", which is exactly
         // the flap the latch exists to prevent. Unfiltered, the chips cannot
         // reach it. Second pass only when a chip is on: with no filter
         // `nearIds` IS `places.shownIds` and `groups` is already the answer.
@@ -854,19 +854,20 @@ struct StationListView: View {
             : ListGroups(heroIds: heroIds, favoriteIds: favoriteIds,
                          recentIds: recents.ids, rankedIds: places.shownIds,
                          nearCount: nearCount)
-        // A first fix can promote the first nearby row without changing the combined IDs.
-        let cohortIds = [cohortGroups.heroIds, cohortGroups.nearMe]
+        let downloads = DownloadListContext(groups: cohortGroups, ranked: ranked, hasFix: fix != nil)
+        let nearestID = downloads.nearestID
         // The strip renders a zero-height row rather than EmptyView
         // precisely so this modifier has somewhere to live (DownloadStrip).
         DownloadStrip(
             state: downloadStripState(cohort: chs.cohort, queue: chs.queue,
-                                      online: chs.onlineDownloads, tier: chs.tier, declined: chs.downloadOfferAnswered,
+                                      online: chs.onlineDownloads, tier: chs.tier,
+                                      declined: chs.suppressDownloadOffer(nearestID: nearestID, authorized: loc.authorized),
                                       remaining: chs.remainingBeyondCohort),
             onOpen: { showDownloads = true },
             onAccept: {
-                if let next = chs.tier.next { ChsFitService.shared.accept(next) }
+                if let next = chs.tier.next { ChsFitService.shared.accept(next, nearestID: nearestID) }
             },
-            onDecline: { ChsFitService.shared.recordDownloadAnswer() })
+            onDecline: { ChsFitService.shared.recordDownloadAnswer(nearestID: nearestID) })
             // On CHANGE, not on every body evaluation. Dispatching the
             // capture from inside the builder ran it on every render, and a
             // render happens on every queue tick — so a capture could land
@@ -880,8 +881,8 @@ struct StationListView: View {
             // place is new), so this is not a correctness change — it is the
             // difference between asking it constantly and asking it when the
             // answer can differ.
-            .onChange(of: cohortIds, initial: true) { _, ids in
-                ChsFitService.shared.captureCohort(ids: ids.flatMap { $0 }, heroID: cohortGroups.heroIds.first)
+            .onChange(of: downloads, initial: true) { _, context in
+                ChsFitService.shared.captureCohort(ids: context.ids, heroID: context.heroID)
             }
 
         // My Location slot: the hero tile, its locating state, the amber
@@ -1559,5 +1560,19 @@ struct RemovedStationCopy {
     /// Where the removed station was, else `fallback`.
     func origin(fallback: (lat: Double, lon: Double)) -> (lat: Double, lon: Double) {
         position ?? fallback
+    }
+}
+
+/// A first fix can promote a nearby row without changing the combined IDs.
+/// The offer follows the physical station even when the list shows a namesake.
+struct DownloadListContext: Equatable {
+    let ids: [String]
+    let heroID: String?
+    let nearestID: String?
+
+    init(groups: ListGroups, ranked: [StationItem], hasFix: Bool) {
+        ids = groups.heroIds + groups.nearMe
+        heroID = groups.heroIds.first
+        nearestID = hasFix ? ranked.first?.id : nil
     }
 }

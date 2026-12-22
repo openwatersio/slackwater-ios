@@ -200,8 +200,8 @@ final class ChsFitService: ObservableObject {
     private var tierJobs: [DownloadTier: [ChsJob]] = [:]
     private var tierOnlineGates: [DownloadTier: [ChsCurrentGateInfo]] = [:]
     @Published private(set) var cohort = DownloadCohort()
-    /// A place can have an answer even when more stations become available.
-    @Published private(set) var downloadOfferAnswered = false
+    @Published private var answeredAreas: Set<String> = []
+    @Published private var answeredWithoutLocation = false
     /// How many stations the next tier would add — the offer's number. Kept
     /// as a stored value recomputed at the end of `adopt()` and in
     /// `captureCohort()`, not a computed property: a view observes this
@@ -317,6 +317,12 @@ final class ChsFitService: ObservableObject {
         tier = AppGroup.defaults.string(forKey: AppGroup.downloadTierKey)
             .flatMap(DownloadTier.init(rawValue:)) ?? .inView
         allCurrentsSelected = AppGroup.defaults.bool(forKey: AppGroup.downloadAllCurrentsKey)
+        let savedAreas = AppGroup.defaults.stringArray(forKey: AppGroup.answeredDownloadAreasKey) ?? []
+        let areas = StationSuccessors.remap(savedAreas)
+        answeredAreas = Set(areas)
+        if areas != savedAreas {
+            AppGroup.defaults.set(areas, forKey: AppGroup.answeredDownloadAreasKey)
+        }
         let cancelled = AppGroup.defaults.stringArray(forKey: AppGroup.cancelledDownloadsKey) ?? []
         let requested = AppGroup.defaults.stringArray(forKey: AppGroup.requestedDownloadsKey) ?? []
         cancelledDownloads = Set(StationSuccessors.remap(cancelled, in: StationSuccessors.bundled))
@@ -528,7 +534,7 @@ final class ChsFitService: ObservableObject {
         let onlineIDs = Set(ChsCurrentGateInfo.all.filter(\.isOnline).map(\.id))
         let chsIDs = ids.filter { Self.candidateIDs.contains($0) || onlineIDs.contains($0) }
         guard cohort.capture(ids: chsIDs, heroID: heroID) else { return }
-        downloadOfferAnswered = heroID.map { answeredAreas.contains($0) } ?? false
+        answeredWithoutLocation = false
         if let origin = onlineOrigin {
             adopt(lat: origin.lat, lon: origin.lon)
         } else {
@@ -540,10 +546,10 @@ final class ChsFitService: ObservableObject {
     }
 
     // iOS requires a foreground user action before submitting continued background work.
-    func accept(_ newTier: DownloadTier) {
+    func accept(_ newTier: DownloadTier, nearestID: String? = nil) {
         guard newTier != tier else { return }
         let widened = Self.widens(from: tier, to: newTier)
-        recordDownloadAnswer()
+        recordDownloadAnswer(nearestID: nearestID)
         tier = newTier
         AppGroup.defaults.set(newTier.rawValue, forKey: AppGroup.downloadTierKey)
         if let origin = onlineOrigin { adopt(lat: origin.lat, lon: origin.lon) }
@@ -622,17 +628,19 @@ final class ChsFitService: ObservableObject {
         }
     }
 
-    private var answeredAreas: [String] {
-        AppGroup.defaults.stringArray(forKey: AppGroup.answeredDownloadAreasKey) ?? []
+    func suppressDownloadOffer(nearestID: String?, authorized: Bool) -> Bool {
+        // While waiting for a fix the list may rank around a recent station.
+        guard let nearestID else { return authorized || answeredWithoutLocation }
+        return answeredAreas.contains(nearestID)
     }
 
-    func recordDownloadAnswer() {
-        downloadOfferAnswered = true
-        // Without a location, favorites and recents cannot identify an area.
-        guard let id = cohort.heroID else { return }
-        let areas = answeredAreas
-        guard !areas.contains(id) else { return }
-        AppGroup.defaults.set(areas + [id], forKey: AppGroup.answeredDownloadAreasKey)
+    func recordDownloadAnswer(nearestID: String?) {
+        guard let nearestID else {
+            answeredWithoutLocation = true
+            return
+        }
+        guard answeredAreas.insert(nearestID).inserted else { return }
+        AppGroup.defaults.set(answeredAreas.sorted(), forKey: AppGroup.answeredDownloadAreasKey)
     }
 
     func estimatedSeconds(for choice: DownloadTier) -> Double {

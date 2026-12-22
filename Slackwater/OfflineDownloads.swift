@@ -394,6 +394,13 @@ struct OfflineManagerList: View {
 
     // MARK: Tiers
 
+    // Downloads can open from a detail screen while the list is offscreen.
+    private var nearestStationID: String? {
+        let location = LocationService.shared
+        guard location.authorized, let fix = location.location else { return nil }
+        return RankedStations.near(lat: fix.coordinate.latitude, lon: fix.coordinate.longitude).ranked.first?.id
+    }
+
     @ViewBuilder private var tierSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Canadian tides and currents").font(.headline)
@@ -412,12 +419,12 @@ struct OfflineManagerList: View {
             downloadChoice("Within 25 km", selected: service.tier != .inView,
                            seconds: service.estimatedSeconds(for: .nearby),
                            id: "download-tier-nearby-accept") {
-                service.accept(service.tier == .inView ? .nearby : .inView)
+                service.accept(service.tier == .inView ? .nearby : .inView, nearestID: nearestStationID)
             }
             downloadChoice("Within 150 km", selected: service.tier == .everything,
                            seconds: service.estimatedSeconds(for: .everything),
                            id: "download-tier-everything-toggle") {
-                service.accept(service.tier == .everything ? .nearby : .everything)
+                service.accept(service.tier == .everything ? .nearby : .everything, nearestID: nearestStationID)
             }
             downloadChoice("All current stations", selected: service.allCurrentsSelected,
                            seconds: service.allCurrentsSeconds,

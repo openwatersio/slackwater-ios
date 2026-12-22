@@ -186,7 +186,6 @@ final class ChsQueueTests: XCTestCase {
         service.accept(.inView)
         XCTAssertFalse(service.isFetchingOnline(key("chs-gabriola-passage")), "unchecking 25 km must not restore an unseen gate 82 km away")
         XCTAssertTrue(service.isFetchingOnline(key("chs-tillicum-bridge")), "the online gate shown on the list remains automatic")
-        XCTAssertTrue(service.downloadOfferAnswered, "turning a radius off must not immediately offer it again")
     }
 
     @MainActor
@@ -223,22 +222,90 @@ final class ChsQueueTests: XCTestCase {
         let victoria = key("chs-victoria"), halifax = key("chs-halifax")
         let service = ChsFitService()
         service.captureCohort(ids: [victoria], heroID: victoria)
-        XCTAssertFalse(service.downloadOfferAnswered)
-        service.recordDownloadAnswer()
+        XCTAssertFalse(service.suppressDownloadOffer(nearestID: victoria, authorized: true))
+        service.recordDownloadAnswer(nearestID: victoria)
         service.captureCohort(ids: [halifax], heroID: halifax)
-        XCTAssertFalse(service.downloadOfferAnswered)
-        service.accept(.nearby)
-        XCTAssertTrue(service.downloadOfferAnswered)
+        XCTAssertFalse(service.suppressDownloadOffer(nearestID: halifax, authorized: true))
+        service.accept(.nearby, nearestID: halifax)
+        XCTAssertTrue(service.suppressDownloadOffer(nearestID: halifax, authorized: true))
         service.captureCohort(ids: [victoria], heroID: victoria)
-        XCTAssertTrue(service.downloadOfferAnswered)
+        XCTAssertTrue(service.suppressDownloadOffer(nearestID: victoria, authorized: true))
 
         let relaunched = ChsFitService()
         for id in [halifax, victoria] {
             relaunched.captureCohort(ids: [id, key("chs-nanaimo-harbour")], heroID: id)
-            XCTAssertTrue(relaunched.downloadOfferAnswered)
+            XCTAssertTrue(relaunched.suppressDownloadOffer(nearestID: id, authorized: true))
         }
-        relaunched.captureCohort(ids: [victoria], heroID: nil)
-        XCTAssertFalse(relaunched.downloadOfferAnswered)
+    }
+
+    @MainActor
+    func testFirstFixRestoresRemappedAnswerWithoutOfferingWhileLocating() throws {
+        let markers = savedDownloadMarkers()
+        defer { restoreDownloadMarkers(markers) }
+        let victoria = key("chs-victoria")
+        AppGroup.defaults.set(["chs-victoria", victoria], forKey: AppGroup.answeredDownloadAreasKey)
+        let service = ChsFitService()
+        XCTAssertEqual(AppGroup.defaults.stringArray(forKey: AppGroup.answeredDownloadAreasKey), [victoria])
+        let ranked = [try XCTUnwrap(StationItem.byId[victoria])]
+        func context(hasFix: Bool) -> DownloadListContext {
+            let groups = ListGroups(heroIds: hasFix ? [victoria] : [], favoriteIds: [],
+                                    recentIds: [victoria], rankedIds: [victoria], nearCount: 5)
+            return DownloadListContext(groups: groups, ranked: ranked, hasFix: hasFix)
+        }
+        let before = context(hasFix: false), after = context(hasFix: true)
+        XCTAssertEqual(before.ids, after.ids)
+        XCTAssertNotEqual(before, after)
+        XCTAssertNil(before.nearestID)
+        XCTAssertEqual(after.nearestID, victoria)
+        service.captureCohort(ids: before.ids, heroID: before.heroID)
+        XCTAssertTrue(service.suppressDownloadOffer(nearestID: before.nearestID, authorized: true))
+        XCTAssertFalse(service.suppressDownloadOffer(nearestID: nil, authorized: false))
+        service.recordDownloadAnswer(nearestID: nil)
+        XCTAssertTrue(service.suppressDownloadOffer(nearestID: nil, authorized: false))
+        service.captureCohort(ids: after.ids, heroID: after.heroID)
+        XCTAssertTrue(service.suppressDownloadOffer(nearestID: after.nearestID, authorized: true))
+        XCTAssertFalse(service.suppressDownloadOffer(nearestID: key("chs-halifax"), authorized: true))
+    }
+
+    @MainActor
+    func testNamesakeChangesDisplayButNotDownloadArea() {
+        let markers = savedDownloadMarkers()
+        defer { restoreDownloadMarkers(markers) }
+        AppGroup.defaults.removeObject(forKey: AppGroup.answeredDownloadAreasKey)
+        let service = ChsFitService()
+        let bc = key("chs-victoria"), pei = "chs/01715"
+        let ranked = StationItem.rankedByDistance(StationItem.all, lat: 48.424, lon: -123.371)
+        let places = StationGroups(ranked: ranked, chosen: [pei])
+        let groups = ListGroups(heroIds: [places.shown(bc)], favoriteIds: [], recentIds: [],
+                                rankedIds: places.shownIds, nearCount: 4)
+        let context = DownloadListContext(groups: groups, ranked: ranked, hasFix: true)
+        XCTAssertEqual(context.heroID, pei)
+        XCTAssertEqual(context.nearestID, bc)
+        service.captureCohort(ids: context.ids, heroID: context.heroID)
+        service.recordDownloadAnswer(nearestID: context.nearestID)
+        service.captureCohort(ids: [bc], heroID: bc)
+        XCTAssertTrue(service.suppressDownloadOffer(nearestID: bc, authorized: true))
+        XCTAssertFalse(service.suppressDownloadOffer(nearestID: pei, authorized: true))
+    }
+
+    @MainActor
+    func testNarrowingWithOnlyBundledRowsDoesNotAnswerForPreviousArea() {
+        let markers = savedDownloadMarkers()
+        defer { restoreDownloadMarkers(markers) }
+        AppGroup.defaults.removeObject(forKey: AppGroup.answeredDownloadAreasKey)
+        AppGroup.defaults.set(DownloadTier.everything.rawValue, forKey: AppGroup.downloadTierKey)
+        let service = ChsFitService()
+        let victoria = key("chs-victoria"), fridayHarbor = "noaa/9449880"
+        service.captureCohort(ids: [victoria], heroID: victoria)
+        XCTAssertFalse(service.cohort.ids.isEmpty)
+        service.captureCohort(ids: [fridayHarbor], heroID: fridayHarbor)
+        XCTAssertTrue(service.cohort.ids.isEmpty)
+        XCTAssertFalse(service.suppressDownloadOffer(nearestID: fridayHarbor, authorized: true))
+        service.accept(.nearby, nearestID: fridayHarbor)
+        XCTAssertTrue(service.suppressDownloadOffer(nearestID: fridayHarbor, authorized: true))
+        let relaunched = ChsFitService()
+        XCTAssertTrue(relaunched.suppressDownloadOffer(nearestID: fridayHarbor, authorized: true))
+        XCTAssertFalse(relaunched.suppressDownloadOffer(nearestID: victoria, authorized: true))
     }
 
     @MainActor
