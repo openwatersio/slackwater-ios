@@ -194,17 +194,14 @@ final class ChsFitService: ObservableObject {
     /// accepted tier resume: `init` re-seeds saved and requested jobs,
     /// so without the restored ceiling a station queued at `.nearby` and
     /// interrupted would simply never be re-adopted.
-    ///
-    /// `declinedNearby` deliberately does NOT persist — "Not now" holds for
-    /// the session, and the manager is the way back in (spec §Asking once).
     @Published private(set) var tier: DownloadTier = .inView
     @Published private(set) var allCurrentsSelected = false
     private var cancelledDownloads: Set<String> = []
     private var tierJobs: [DownloadTier: [ChsJob]] = [:]
     private var tierOnlineGates: [DownloadTier: [ChsCurrentGateInfo]] = [:]
     @Published private(set) var cohort = DownloadCohort()
-    /// "Not now" holds for the session. The manager is the way back in.
-    @Published private(set) var declinedNearby = false
+    /// A place can have an answer even when more stations become available.
+    @Published private(set) var downloadOfferAnswered = false
     /// How many stations the next tier would add — the offer's number. Kept
     /// as a stored value recomputed at the end of `adopt()` and in
     /// `captureCohort()`, not a computed property: a view observes this
@@ -531,7 +528,7 @@ final class ChsFitService: ObservableObject {
         let onlineIDs = Set(ChsCurrentGateInfo.all.filter(\.isOnline).map(\.id))
         let chsIDs = ids.filter { Self.candidateIDs.contains($0) || onlineIDs.contains($0) }
         guard cohort.capture(ids: chsIDs, heroID: heroID) else { return }
-        declinedNearby = false
+        downloadOfferAnswered = heroID.map { answeredAreas.contains($0) } ?? false
         if let origin = onlineOrigin {
             adopt(lat: origin.lat, lon: origin.lon)
         } else {
@@ -546,11 +543,11 @@ final class ChsFitService: ObservableObject {
     func accept(_ newTier: DownloadTier) {
         guard newTier != tier else { return }
         let widened = Self.widens(from: tier, to: newTier)
+        recordDownloadAnswer()
         tier = newTier
         AppGroup.defaults.set(newTier.rawValue, forKey: AppGroup.downloadTierKey)
         if let origin = onlineOrigin { adopt(lat: origin.lat, lon: origin.lon) }
         if !widened {
-            declinedNearby = true
             trimDownloads()
         }
         pump()
@@ -625,7 +622,18 @@ final class ChsFitService: ObservableObject {
         }
     }
 
-    func declineNearby() { declinedNearby = true }
+    private var answeredAreas: [String] {
+        AppGroup.defaults.stringArray(forKey: AppGroup.answeredDownloadAreasKey) ?? []
+    }
+
+    func recordDownloadAnswer() {
+        downloadOfferAnswered = true
+        // Without a location, favorites and recents cannot identify an area.
+        guard let id = cohort.heroID else { return }
+        let areas = answeredAreas
+        guard !areas.contains(id) else { return }
+        AppGroup.defaults.set(areas + [id], forKey: AppGroup.answeredDownloadAreasKey)
+    }
 
     func estimatedSeconds(for choice: DownloadTier) -> Double {
         estimatedSeconds(for: tierJobs[choice] ?? [])
@@ -1626,6 +1634,7 @@ extension ChsModelStore {
         // defaults across an uninstall — without this a run that flipped the
         // switch on would leave every later run downloading the 150 km set.
         AppGroup.defaults.removeObject(forKey: AppGroup.downloadTierKey)
+        AppGroup.defaults.removeObject(forKey: AppGroup.answeredDownloadAreasKey)
         AppGroup.defaults.removeObject(forKey: AppGroup.downloadAllCurrentsKey)
         AppGroup.defaults.removeObject(forKey: AppGroup.cancelledDownloadsKey)
         AppGroup.defaults.removeObject(forKey: AppGroup.requestedDownloadsKey)

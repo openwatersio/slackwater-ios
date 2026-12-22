@@ -846,7 +846,7 @@ struct StationListView: View {
         // persists: a chip left on would make every later launch download
         // currents only. Worse, with no hero (`fix == nil`) `capture` keys
         // novelty on the id set, so a chip tap would re-capture and reset
-        // `declinedNearby` — a filter undoing a "Not now", which is exactly
+        // `downloadOfferAnswered` — a filter undoing a "Not now", which is exactly
         // the flap the latch exists to prevent. Unfiltered, the chips cannot
         // reach it. Second pass only when a chip is on: with no filter
         // `nearIds` IS `places.shownIds` and `groups` is already the answer.
@@ -854,18 +854,19 @@ struct StationListView: View {
             : ListGroups(heroIds: heroIds, favoriteIds: favoriteIds,
                          recentIds: recents.ids, rankedIds: places.shownIds,
                          nearCount: nearCount)
-        let cohortIds = cohortGroups.heroIds + cohortGroups.nearMe
+        // A first fix can promote the first nearby row without changing the combined IDs.
+        let cohortIds = [cohortGroups.heroIds, cohortGroups.nearMe]
         // The strip renders a zero-height row rather than EmptyView
         // precisely so this modifier has somewhere to live (DownloadStrip).
         DownloadStrip(
             state: downloadStripState(cohort: chs.cohort, queue: chs.queue,
-                                      online: chs.onlineDownloads, tier: chs.tier, declined: chs.declinedNearby,
+                                      online: chs.onlineDownloads, tier: chs.tier, declined: chs.downloadOfferAnswered,
                                       remaining: chs.remainingBeyondCohort),
             onOpen: { showDownloads = true },
             onAccept: {
                 if let next = chs.tier.next { ChsFitService.shared.accept(next) }
             },
-            onDecline: { ChsFitService.shared.declineNearby() })
+            onDecline: { ChsFitService.shared.recordDownloadAnswer() })
             // On CHANGE, not on every body evaluation. Dispatching the
             // capture from inside the builder ran it on every render, and a
             // render happens on every queue tick — so a capture could land
@@ -880,7 +881,7 @@ struct StationListView: View {
             // difference between asking it constantly and asking it when the
             // answer can differ.
             .onChange(of: cohortIds, initial: true) { _, ids in
-                ChsFitService.shared.captureCohort(ids: ids, heroID: cohortGroups.heroIds.first)
+                ChsFitService.shared.captureCohort(ids: ids.flatMap { $0 }, heroID: cohortGroups.heroIds.first)
             }
 
         // My Location slot: the hero tile, its locating state, the amber

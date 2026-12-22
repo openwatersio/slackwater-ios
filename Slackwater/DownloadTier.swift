@@ -63,9 +63,8 @@ enum DownloadTier: String {
 struct DownloadCohort {
     private(set) var ids: Set<String> = []
     /// The nearest station's id. Its identity changing is what "a new place"
-    /// means — not the fix moving, which happens constantly. Nothing outside
-    /// this file reads it; `capture` is the only way in or out.
-    private var heroID: String?
+    /// means — not the fix moving, which happens constantly. The download offer uses the same identity.
+    private(set) var heroID: String?
 
     /// Take a cohort if this is a new place. Returns true when it did, which
     /// is the caller's signal that the question may be asked again.

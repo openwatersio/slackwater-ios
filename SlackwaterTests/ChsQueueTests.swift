@@ -186,7 +186,7 @@ final class ChsQueueTests: XCTestCase {
         service.accept(.inView)
         XCTAssertFalse(service.isFetchingOnline(key("chs-gabriola-passage")), "unchecking 25 km must not restore an unseen gate 82 km away")
         XCTAssertTrue(service.isFetchingOnline(key("chs-tillicum-bridge")), "the online gate shown on the list remains automatic")
-        XCTAssertTrue(service.declinedNearby, "turning a radius off must not immediately offer it again")
+        XCTAssertTrue(service.downloadOfferAnswered, "turning a radius off must not immediately offer it again")
     }
 
     @MainActor
@@ -210,8 +210,35 @@ final class ChsQueueTests: XCTestCase {
     }
 
     private var downloadPreferenceKeys: [String] {
-        [AppGroup.downloadTierKey, AppGroup.downloadAllCurrentsKey,
+        [AppGroup.answeredDownloadAreasKey, AppGroup.downloadTierKey, AppGroup.downloadAllCurrentsKey,
          AppGroup.cancelledDownloadsKey, AppGroup.requestedDownloadsKey]
+    }
+
+    @MainActor
+    func testDownloadAnswersSurviveTravelAndRelaunch() {
+        let markers = savedDownloadMarkers()
+        defer { restoreDownloadMarkers(markers) }
+        AppGroup.defaults.removeObject(forKey: AppGroup.answeredDownloadAreasKey)
+        AppGroup.defaults.set(DownloadTier.inView.rawValue, forKey: AppGroup.downloadTierKey)
+        let victoria = key("chs-victoria"), halifax = key("chs-halifax")
+        let service = ChsFitService()
+        service.captureCohort(ids: [victoria], heroID: victoria)
+        XCTAssertFalse(service.downloadOfferAnswered)
+        service.recordDownloadAnswer()
+        service.captureCohort(ids: [halifax], heroID: halifax)
+        XCTAssertFalse(service.downloadOfferAnswered)
+        service.accept(.nearby)
+        XCTAssertTrue(service.downloadOfferAnswered)
+        service.captureCohort(ids: [victoria], heroID: victoria)
+        XCTAssertTrue(service.downloadOfferAnswered)
+
+        let relaunched = ChsFitService()
+        for id in [halifax, victoria] {
+            relaunched.captureCohort(ids: [id, key("chs-nanaimo-harbour")], heroID: id)
+            XCTAssertTrue(relaunched.downloadOfferAnswered)
+        }
+        relaunched.captureCohort(ids: [victoria], heroID: nil)
+        XCTAssertFalse(relaunched.downloadOfferAnswered)
     }
 
     @MainActor
