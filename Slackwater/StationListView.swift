@@ -778,9 +778,15 @@ struct StationListView: View {
         LinkedInstant.shared.pending = instant.map { .init(station: item.id, at: $0) }
         // Regular width: the sidebar (and its focused search field) stays on
         // screen when a detail opens, so the keyboard would sit over the new
-        // detail — drop it. On iPhone the push dismisses it anyway.
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
-                                        to: nil, from: nil, for: nil)
+        // detail — drop it. On iPhone the push dismisses it anyway. Only a text
+        // field gives way: the open chart holds first responder for the arrow
+        // keys, and opening its own station again keeps it on screen.
+        if UIApplication.shared.connectedScenes.contains(where: {
+            ($0 as? UIWindowScene)?.windows.contains(where: \.isEditingText) == true
+        }) {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                            to: nil, from: nil, for: nil)
+        }
         // One mutation, not a reset followed by an append: the stack never
         // observes an intermediate empty path.
         var next = NavigationPath()
@@ -1098,7 +1104,7 @@ struct StationListView: View {
     }
 
     /// Location denied — the app's one amber card (ChsAmberCard carries the
-    /// contrast story), deep linking to the app's iOS Settings.
+    /// contrast story), deep linking to where the permission is changed.
     private var unavailableCard: some View {
         ChsAmberCard(title: String(localized: "Location unavailable", comment: "Location-denied card title."),
                      headline: fallbackLocationText,
@@ -1106,7 +1112,7 @@ struct StationListView: View {
                      identifier: "location-denied-card",
                      icon: "location.slash",
                      iconLabel: String(localized: "Location unavailable", comment: "VoiceOver location-denied icon label.")) {
-            if let url = URL(string: UIApplication.openSettingsURLString) {
+            if let url = SettingsPlatform.current.settingsURL(for: .location) {
                 UIApplication.shared.open(url)
             }
         }
@@ -1235,7 +1241,7 @@ struct StationListView: View {
     /// change.
     private func locateMe() {
         if loc.denied {
-            openURL(URL(string: UIApplication.openSettingsURLString)!)
+            if let url = SettingsPlatform.current.settingsURL(for: .location) { openURL(url) }
             return
         }
         locateFocus = true

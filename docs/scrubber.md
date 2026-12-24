@@ -757,7 +757,7 @@ With Reduce Motion:
 - pill opacity does not animate; and
 - selected-time updates and the riding dot remain immediate.
 
-iOS does not map hardware-keyboard Left/Right to the timeline step. Keyboard-capable web and Android implementations should map Left/Right to the same five-minute decrement/increment, with logical direction unaffected by text direction because the timeline itself is chronological left-to-right. Provide a focus-visible treatment around the scrubber without moving its centreline.
+On a detail, a hardware keyboard's Left and Right step the timeline by the same five-minute decrement/increment, on a Mac, an iPad or an iPhone, without focusing the strip first. While a text field is being edited or a sheet covers the detail, the arrows belong to it. Direction is unaffected by text direction because the timeline itself is chronological left-to-right. Keyboard-capable web and Android implementations should map Left/Right the same way. Provide a focus-visible treatment around the scrubber without moving its centreline.
 
 ## 16. Rendering and platform guidance
 
@@ -834,7 +834,7 @@ These scenarios define the minimum behavior shared by all platforms. Scenario 41
 
 ### Accessibility
 
-26. **Adjustable value:** A non-touch increment changes selected time by five minutes and announces a dated, station-local lead value, with the direction on a measured current wherever the lead shows one (§9.2) and no provisional `~`; the next- and previous-event actions park exactly on a magnetic target, or at the nearest reachable centre when the target lies within half a viewport of the content edge.
+26. **Adjustable value:** A non-touch increment changes selected time by five minutes and announces a dated, station-local lead value, with the direction on a measured current wherever the lead shows one (§9.2) and no provisional `~`; the next- and previous-event actions park exactly on a magnetic target, or at the nearest reachable centre when the target lies within half a viewport of the content edge. A keyboard's Right and Left step five minutes later and earlier in every language, and do nothing to the timeline while a text field is being edited or a sheet is open.
 27. **Direct controls:** Commentary and Now meet semantic target sizes and expose their visible meaning without requiring the canvas labels.
 28. **No-colour reading:** High/low, current direction, slack, magnitude, and schematic unknown remain distinguishable in greyscale.
 29. **Larger text:** At the largest accessibility size the lead value and its pad grow together, the plot and chrome rows move down without overprinting, and commentary and Now share one row.
@@ -868,6 +868,8 @@ The iOS reference has no hodograph view (current-charts §10). Its printed curre
 The watch place page does not relabel Today, Tomorrow and Yesterday when its `now` is refreshed (§4.1): `returnToNow` jumps the store without calling `setNow`, so the labels stay with the day the page opened while the now dot moves.
 
 The iOS tide detail bridges short gaps between live readings to avoid briefly switching to the prediction when the gauge resumes. This is an iOS display exception for [short upstream outages](https://github.com/openwatersio/stillwell/issues/862). A single fresh observation can start a new stretch on iOS. Once readings go stale, the line ends at the last observation. The web implementation requires two readings, extends older stretches by 20 minutes and keeps its [20-minute split threshold](https://github.com/openwatersio/slackwater/blob/07ac39953d44d04995da15492b79d407b7422507/packages/react/src/utils/live.ts#L88-L94).
+
+On iOS the arrow keys step the timeline whenever its detail is open, so nothing marks the strip as the keyboard's target (§15). They also take Left and Right from keyboard navigation on that page; Tab, Up and Down still move the focus.
 
 A gap found later is listed here. Fixing one should update this section and add or amend a conformance scenario. Do not weaken the cross-platform contract to preserve an iOS gap.
 

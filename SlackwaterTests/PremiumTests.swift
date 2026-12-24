@@ -9,6 +9,18 @@ final class PremiumTests: XCTestCase {
         XCTAssertEqual(PremiumFeature.carousel(for: .mac), [.print, .live, .alerts, .calendars, .watch, .sky])
     }
 
+    /// On a Mac the iOS settings link opens the Touch Alternatives window, which holds no permissions.
+    @MainActor func testPermissionSettingsOpenWhereThePermissionIs() {
+        for permission in [SettingsPlatform.Permission.location, .calendars] {
+            XCTAssertEqual(SettingsPlatform.mobile.settingsURL(for: permission)?.absoluteString,
+                           UIApplication.openSettingsURLString)
+        }
+        XCTAssertEqual(SettingsPlatform.mac.settingsURL(for: .location)?.absoluteString,
+                       "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices")
+        XCTAssertEqual(SettingsPlatform.mac.settingsURL(for: .calendars)?.absoluteString,
+                       "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
+    }
+
     func testSelectedPlanMissingFromAPartialLoadIsUnavailable() {
         let yearly = PremiumStore.yearlyID, lifetime = PremiumStore.lifetimeID
         XCTAssertTrue(PremiumPurchase.unavailable(loading: false, plan: yearly, loaded: [lifetime]))

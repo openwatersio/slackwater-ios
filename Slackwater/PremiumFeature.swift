@@ -22,7 +22,9 @@ enum PremiumFeature: String, CaseIterable, Identifiable {
         switch self {
         case .print: "A week of tides and currents on paper or as a PDF, for the boat, the dock or the fridge."
         case .live: LocalizedStringResource("What a nearby gauge is measuring now, drawn beside the prediction.", comment: "Premium feature description. A tide gauge's live water level is drawn on the tide chart next to the predicted tide.")
-        case .alerts: "A reminder before the slack or tide you're waiting for, right on your lock screen."
+        case .alerts: SettingsPlatform.current == .mac
+            ? LocalizedStringResource("A reminder before the slack or tide you're waiting for.", comment: "Premium sheet card for alerts on a Mac, where they arrive as notifications.")
+            : "A reminder before the slack or tide you're waiting for, right on your lock screen."
         case .calendars: "Tides and slack windows in your calendar, next to your plans."
         case .lockScreen: "The next tide without unlocking your phone."
         case .watch: "The tide on your watch face."

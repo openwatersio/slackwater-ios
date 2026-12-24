@@ -70,11 +70,16 @@ struct CalendarStationsView: View {
         .sheet(isPresented: $showPremium) { PremiumView(opening: .calendars) }
         .alert("Calendar access is off", isPresented: $denied) {
             Button("Open Settings") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                if let url = SettingsPlatform.current.settingsURL(for: .calendars) { UIApplication.shared.open(url) }
             }
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Slackwater needs calendar access to publish a station's events. Turn it on in Settings → Slackwater.")
+            if SettingsPlatform.current == .mac {
+                Text("Slackwater needs calendar access to publish a station's events. Turn it on in System Settings → Privacy & Security → Calendars.",
+                     comment: "Shown on a Mac when calendar access is off. The path names macOS System Settings panes.")
+            } else {
+                Text("Slackwater needs calendar access to publish a station's events. Turn it on in Settings → Slackwater.")
+            }
         }
         .alert("Couldn't publish \(failedName)", isPresented: $failed) {
             Button("OK", role: .cancel) {}

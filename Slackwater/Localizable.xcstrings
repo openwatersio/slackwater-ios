@@ -1359,6 +1359,119 @@
         }
       }
     },
+    "A reminder before the slack or tide you're waiting for." : {
+      "comment" : "Premium sheet card for alerts on a Mac, where they arrive as notifications.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En påmindelse før den strømstille periode eller det tidevand, du venter på."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Erinnerung vor dem Stauwasser oder der Tide, auf die du wartest."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un aviso antes de la estoa o la marea que esperas."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muistutus ennen odottamaasi virran tyyntymistä tai vuorovettä."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un rappel avant l’étale ou la marée que vous attendez."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meabhrúchán roimh an bhfáfall nó an taoide atá uait."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuimhneachan ron mharbh-shruth no an t-seòl-mara ris a bheil thu a’ feitheamh."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pengingat sebelum arus tenang atau peristiwa pasang surut yang Anda tunggu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un promemoria prima della stanca o della marea che aspetti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待っている潮止まりや潮汐の前にお知らせ。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기다리는 정조나 조석 전에 알려 드립니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En påminnelse før strømstillen eller tidevannet du venter på."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een herinnering vóór de kentering of het getij waarop je wacht."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um lembrete antes do estofo ou da maré que você espera."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um lembrete antes do estofo ou da maré que espera."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En påminnelse före strömstillan eller tidvattnet du väntar på."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在您关注的憩流或潮汐事件到来前提醒您。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你關注的憩流或潮汐事件到來前提醒你。"
+          }
+        }
+      }
+    },
     "A week of tides and currents on paper or as a PDF, for the boat, the dock or the fridge." : {
       "comment" : "Premium sheet card for printable tables: a week of predictions printed or saved as a PDF, to keep on the boat, at the dock or on the fridge.",
       "localizations" : {
@@ -3774,6 +3887,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "日期"
+          }
+        }
+      }
+    },
+    "Desktop widgets" : {
+      "comment" : "Premium sheet comparison table row for what stays free on a Mac: widgets on the desktop.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets på skrivebordet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets auf dem Schreibtisch"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets del escritorio"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Työpöydän widgetit"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets du bureau"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giuirléidí deisce"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets an deasg"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widget desktop"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widget della scrivania"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デスクトップウィジェット"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데스크탑 위젯"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgeter på skrivebordet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets op het bureaublad"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets da mesa"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets da secretária"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgetar på skrivbordet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桌面小组件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桌面小工具"
           }
         }
       }
@@ -12194,6 +12420,119 @@
         }
       }
     },
+    "Print" : {
+      "comment" : "Button that prints the tide or current table shown. Mac only.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Udskriv"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drucken"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprimir"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tulosta"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprimer"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Priontáil"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clò-bhuail"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cetak"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stampa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "印刷"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "인쇄"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skriv ut"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Druk af"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprimir"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprimir"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skriv ut"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打印"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列印"
+          }
+        }
+      }
+    },
     "Print Table" : {
       "comment" : "Action at the end of a place's schedule that opens printable week and month tables. Premium feature.",
       "localizations" : {
@@ -14769,6 +15108,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Slackwater 在此裝置上保留約一個月的資料，並在你連線時自動更新。"
+          }
+        }
+      }
+    },
+    "Slackwater needs calendar access to publish a station's events. Turn it on in System Settings → Privacy & Security → Calendars." : {
+      "comment" : "Shown on a Mac when calendar access is off. The path names macOS System Settings panes.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater har brug for kalenderadgang for at offentliggøre en stations begivenheder. Slå den til i Systemindstillinger → Anonymitet & sikkerhed → Kalendere."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater benötigt Kalenderzugriff, um die Ereignisse einer Station zu veröffentlichen. Aktiviere ihn unter Systemeinstellungen → Datenschutz & Sicherheit → Kalender."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater necesita acceso al calendario para publicar los eventos de una estación. Actívalo en Ajustes del Sistema → Privacidad y seguridad → Calendarios."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater tarvitsee kalenterin käyttöoikeuden aseman tapahtumien julkaisemiseen. Salli käyttö kohdassa Järjestelmäasetukset → Tietosuoja ja suojaus → Kalenterit."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater a besoin d’accéder au calendrier pour publier les événements d’une station. Activez-le dans Réglages système → Confidentialité et sécurité → Calendriers."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teastaíonn rochtain ar an bhféilire ó Slackwater chun imeachtaí stáisiúin a fhoilsiú. Cuir ar siúl í i System Settings → Privacy & Security → Calendars."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Feumaidh Slackwater cothrom air a' mhìosachan gus tachartasan stèisein fhoillseachadh. Cuir air e ann an System Settings → Privacy & Security → Calendars."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater memerlukan akses kalender untuk mempublikasikan acara stasiun. Nyalakan di Pengaturan Sistem → Privasi & Keamanan → Kalender."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater richiede accesso al calendario per pubblicare gli eventi di una stazione. Attivalo in Impostazioni di Sistema → Privacy e sicurezza → Calendari."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "観測所の予定を公開するには、カレンダーへのアクセスが必要です。「システム設定」→「プライバシーとセキュリティ」→「カレンダー」で許可してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관측소 현상을 게시하려면 Slackwater에 캘린더 접근 권한이 필요합니다. 시스템 설정 → 개인정보 보호 및 보안 → 캘린더에서 켜세요."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater trenger kalendertilgang for å publisere hendelser for en stasjon. Slå den på i Systeminnstillinger → Personvern og sikkerhet → Kalendere."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater heeft kalendertoegang nodig om de gebeurtenissen van een station te publiceren. Zet dit aan in Systeeminstellingen → Privacy en beveiliging → Agenda's."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater precisa de acesso ao calendário para publicar eventos de uma estação. Ative em Ajustes → Privacidade e Segurança → Calendários."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Slackwater precisa de acesso ao calendário para publicar os eventos de uma estação. Ative-o em Definições → Privacidade e segurança → Calendários."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater behöver kalenderåtkomst för att publicera en stations händelser. Slå på den i Systeminställningar → Integritet och säkerhet → Kalendrar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater 需要访问日历才能发布站点事件。请前往“系统设置”→“隐私与安全”→“日历”开启日历权限。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slackwater 需要取用行事曆才能發佈測站事件。請在「系統設定」→「隱私權與安全性」→「行事曆」開啟行事曆權限。"
           }
         }
       }

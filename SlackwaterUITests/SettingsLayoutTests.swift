@@ -218,6 +218,9 @@ final class SettingsLayoutTests: ScreenshotTestCase {
         scrollTo(support, in: app)
         support.tap()
         XCTAssert(app.navigationBars["Slackwater Premium"].appears(within: 5))
+        let table = app.descendants(matching: .any)["premium-table"].firstMatch
+        XCTAssert(table.descendants(matching: .any)["Desktop widgets"].firstMatch.exists)
+        XCTAssertFalse(table.descendants(matching: .any)["Home screen widgets"].firstMatch.exists)
         let desktop = app.staticTexts["Desktop — free"].firstMatch
         scrollTo(desktop, in: app)
         XCTAssert(desktop.exists)

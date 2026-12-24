@@ -68,7 +68,7 @@ The slot shows exactly one of four states. It cross-fades (0.25 s ease on iOS) w
 |---|---|---|
 | Authorized, with a fix | My Location heading row carrying the fix, then one or two hero cards | "Near Me", 4 cards |
 | Authorized, no fix yet; or the launch prompt is up | My Location heading row, then a card with a spinner and "Finding your location…", at least 96 units tall | 5 cards |
-| Denied or restricted | My Location heading and attention-amber card: title "Location unavailable", action "Go to Settings" opening the app's system settings | 5 cards |
+| Denied or restricted | My Location heading and attention-amber card: title "Location unavailable", action "Go to Settings" opening the app's system settings, or Location Services in System Settings on a Mac | 5 cards |
 | Not determined | My Location heading and go-green card: title "Location unavailable", action "Find tides near me" raising the system prompt | 5 cards |
 
 Without a fix the My Location slot says "Showing places near [last-opened place]", or "Showing places near Chesapeake Bay" on a first launch. This names the origin of the displayed distances. The Near Me heading reads "Near Me", except on a launch where nothing has ever been opened, when it names the fallback anchor's region, "Chesapeake Bay". Keep that proper name unchanged in every language.
@@ -400,7 +400,7 @@ Touch targets meet the platform minimum: 44 by 44 units on iOS and the web, 48 b
 
 ### Location
 
-5. **Denied:** My Location shows the amber card and names the last-opened place used for distances; "Go to Settings" opens the app's settings, and Near Me shows 5 cards ranked from that place.
+5. **Denied:** My Location shows the amber card and names the last-opened place used for distances; "Go to Settings" opens the app's settings (Location Services on a Mac), and Near Me shows 5 cards ranked from that place.
 6. **Not determined:** With no ask in flight, the slot shows the green card; "Find tides near me" raises the system prompt.
 7. **Authorized, no fix:** The slot shows "Finding your location…" and Near Me shows 5 cards.
 8. **First launch, no fix:** My Location says "Showing places near Chesapeake Bay"; Near Me keeps that proper-name heading in every language and ranks from Annapolis.

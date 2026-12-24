@@ -243,7 +243,8 @@ Review notes for Premium Lifetime:
   Four frames: the list where the wearer is, that place's tide, the crown scrubbed off now, and Deception Pass's current.
 
   The iPhone Duo set is optional and takes either screen's size: the cover (1398×2034) or the inner screen (2853×2007). The inner screen is the one worth showing, unfolded in landscape with the sidebar beside the detail. Unfold the simulator in Xcode's device view first and leave it open; the `scripts/screenshots.sh` header has both commands.
-- [ ] Mac screenshots uploaded if distributing on Mac. Apple accepts 1280×800, 1440×900, 2560×1600, or 2880×1800 ([specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)). Run the installed Mac app, then use the guided capture session:
+- [ ] The build checked on a Mac. Macs with Apple silicon are offered the iPad app, with no separate Mac build. Until someone clicks Verify Compatibility for the app (App Store Connect → Pricing and Availability → iPhone and iPad Apps on Apple Silicon Macs), the listing says "Not verified for macOS". Click it once a version whose Mac checks pass is live.
+- [ ] Mac screenshots, only for a native Mac or Mac Catalyst version. The App Store Connect record holds a macOS 1.0 draft with five of them; submitting it needs a Mac build, which this project does not have, and that build would replace the iPad app on the Mac App Store. Apple accepts 1280×800, 1440×900, 2560×1600, or 2880×1800 ([specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)). Run the installed Mac app, then use the guided capture session:
 
   ```sh
   ./scripts/mac-screenshots.sh --set

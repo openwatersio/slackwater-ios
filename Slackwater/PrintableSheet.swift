@@ -229,6 +229,20 @@ struct PrintableSheet: View {
                     Button("Done") { dismiss() }
                         .accessibilityIdentifier("printable-done")
                 }
+                // The Mac share menu has no Print; the iPhone and iPad share sheet does.
+                if SettingsPlatform.current == .mac {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            if let ready { printTable(ready) }
+                        } label: {
+                            Image(systemName: "printer")
+                        }
+                        .keyboardShortcut("p")
+                        .accessibilityLabel(Text("Print", comment: "Button that prints the tide or current table shown. Mac only."))
+                        .accessibilityIdentifier("printable-print")
+                        .disabled(ready == nil)
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         if let ready { sharing = writeShareFile(ready) }
@@ -262,16 +276,30 @@ struct PrintableSheet: View {
         pdfs[requested] = data
     }
 
-    /// `<name> – <Week|Month>.pdf` in its own temporary folder, so Save to Files gets a sensible name.
-    private func writeShareFile(_ data: Data) -> URL? {
+    private func printTable(_ data: Data) {
+        let info = UIPrintInfo.printInfo()
+        info.jobName = documentName
+        let controller = UIPrintInteractionController.shared
+        controller.printInfo = info
+        controller.printingItem = data
+        controller.present(animated: true)
+    }
+
+    /// `<name> – <Week|Month>`, for the print job and the shared file.
+    private var documentName: String {
         let label = span == .week
             ? String(localized: "Week", comment: "Printable tables switch: print the seven days the schedule shows.")
             : String(localized: "Month", comment: "Printable tables switch: print the calendar month the schedule's week starts in.")
         let safeName = config.facts.name.replacingOccurrences(of: "/", with: "-")
             .replacingOccurrences(of: ":", with: "-")
+        return "\(safeName) – \(label)"
+    }
+
+    /// The PDF in its own temporary folder, so Save to Files gets a sensible name.
+    private func writeShareFile(_ data: Data) -> URL? {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("printable-\(UUID().uuidString)", isDirectory: true)
-        let url = folder.appendingPathComponent("\(safeName) – \(label).pdf")
+        let url = folder.appendingPathComponent("\(documentName).pdf")
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try data.write(to: url, options: .atomic)

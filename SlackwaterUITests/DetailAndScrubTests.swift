@@ -901,6 +901,95 @@ final class DetailAndScrubTests: ScreenshotTestCase {
                        "the star moved when return-to-now went away")
     }
 
+    /// A keyboard's Left and Right step the timeline without focusing it first (docs/scrubber.md §15).
+    func testArrowKeysStepTheTimeline() throws {
+        let app = launch()
+        openFridayHarbor(app)
+        let strip = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Tide timeline'")).firstMatch
+        XCTAssert(strip.appears(within: 5))
+        XCTAssert(app.buttons["detail-return-now"].disappears(within: 3), "the opening slide did not settle on now")
+        // The launch clock is pinned to 5:00 AM.
+        func reads(_ clock: String) -> Bool {
+            // The clock prints a narrow no-break space before AM.
+            settled { strip.value as? String }?.replacingOccurrences(of: "\u{202F}", with: " ").contains(" at \(clock)") == true
+        }
+        XCTAssert(reads("5:00 AM"), "the strip did not open on now: \(strip.value ?? "")")
+        for _ in 0..<3 { app.typeKey(.rightArrow, modifierFlags: []) }
+        XCTAssert(reads("5:15 AM"), "three Rights are fifteen minutes later, not \(strip.value ?? "")")
+        for _ in 0..<4 { app.typeKey(.leftArrow, modifierFlags: []) }
+        XCTAssert(reads("4:55 AM"), "four Lefts are twenty minutes earlier, not \(strip.value ?? "")")
+        app.typeKey(.end, modifierFlags: [])
+        app.typeKey(.rightArrow, modifierFlags: .option)
+        XCTAssert(reads("4:55 AM"), "a key with no meaning here scrolled the strip to \(strip.value ?? "")")
+
+        // A sheet over the chart takes the arrows, and hands them back when it closes.
+        app.buttons["alert-line"].firstMatch.tap()
+        let cancel = app.buttons["alert-sheet-cancel"].firstMatch
+        XCTAssert(cancel.appears(within: 5), "the alert sheet did not open")
+        app.typeKey(.rightArrow, modifierFlags: [])
+        cancel.tap()
+        XCTAssert(cancel.disappears(within: 5), "the alert sheet did not close")
+        XCTAssert(reads("4:55 AM"), "an arrow moved the chart under the sheet to \(strip.value ?? "")")
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssert(reads("5:00 AM"), "the arrows stopped working after a sheet: \(strip.value ?? "")")
+
+        // The same for a sheet with no text field, which never ends any editing.
+        let row = app.buttons["printable-tables-row"].firstMatch
+        scrollTo(row, in: app)
+        row.tap()
+        let close = app.buttons["premium-close"].firstMatch
+        XCTAssert(close.appears(within: 5), "the Premium sheet did not open")
+        app.typeKey(.rightArrow, modifierFlags: [])
+        close.tap()
+        XCTAssert(close.disappears(within: 5), "the Premium sheet did not close")
+        XCTAssert(reads("5:00 AM"), "an arrow moved the chart under the sheet to \(strip.value ?? "")")
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssert(reads("5:05 AM"), "after a sheet with no text field: \(strip.value ?? "")")
+    }
+
+    /// Choosing the open station again keeps its page, and its arrow keys.
+    func testArrowKeysSurviveReopeningTheSameStation() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad layout") }
+        let app = launch("-seedFavorites", "noaa/9449880")
+        openFridayHarbor(app)
+        let strip = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Tide timeline'")).firstMatch
+        XCTAssert(strip.appears(within: 5))
+        XCTAssert(app.buttons["detail-return-now"].disappears(within: 3), "the opening slide did not settle on now")
+        listContainer(app).staticTexts["Friday Harbor"].firstMatch.tap()
+        let start = settled { strip.value as? String }
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssertNotEqual(settled { strip.value as? String }, start, "the arrows stopped working")
+    }
+
+    /// Beside an open chart, the arrows belong to the search field while it has the cursor.
+    func testArrowKeysMoveTheCursorWhileSearching() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad layout") }
+        let app = launch()
+        openFridayHarbor(app)
+        let strip = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Tide timeline'")).firstMatch
+        XCTAssert(strip.appears(within: 5))
+        XCTAssert(app.buttons["detail-return-now"].disappears(within: 3), "the opening slide did not settle on now")
+        let opened = settled { strip.value as? String }
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssertNotEqual(settled { strip.value as? String }, opened, "the arrows do not work here, so this proves nothing")
+        openSearch(app, "seatle")
+        XCTAssert(strip.exists, "search replaced the chart, so this proves nothing")
+        let start = settled { strip.value as? String }
+        for _ in 0..<2 { app.typeKey(.leftArrow, modifierFlags: []) }
+        app.typeKey("t", modifierFlags: [])
+        XCTAssertEqual(settled { app.textFields.firstMatch.value as? String }, "seattle")
+        XCTAssertEqual(settled { strip.value as? String }, start, "typing in search moved the timeline")
+        // Key events hide the simulator's on-screen keyboard; when it comes back the button moves, and a tap can miss it.
+        let field = app.textFields.firstMatch, close = app.buttons["Close search"].firstMatch
+        for _ in 0..<3 where field.exists {
+            if close.exists, close.isHittable { close.tap() }
+            if field.disappears(within: 5) { break }
+        }
+        XCTAssertFalse(field.exists, "search did not close")
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssertNotEqual(settled { strip.value as? String }, start, "the arrows stopped working after search")
+    }
+
     /// #187: the share button rides the header's chrome row inboard of the
     /// star, which keeps the trailing corner it has always had. Presence and
     /// placement only — tapping raises the system share sheet, which is
