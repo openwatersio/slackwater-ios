@@ -194,17 +194,14 @@ final class ChsFitService: ObservableObject {
     /// accepted tier resume: `init` re-seeds saved and requested jobs,
     /// so without the restored ceiling a station queued at `.nearby` and
     /// interrupted would simply never be re-adopted.
-    ///
-    /// `declinedNearby` deliberately does NOT persist — "Not now" holds for
-    /// the session, and the manager is the way back in (spec §Asking once).
     @Published private(set) var tier: DownloadTier = .inView
     @Published private(set) var allCurrentsSelected = false
     private var cancelledDownloads: Set<String> = []
     private var tierJobs: [DownloadTier: [ChsJob]] = [:]
     private var tierOnlineGates: [DownloadTier: [ChsCurrentGateInfo]] = [:]
     @Published private(set) var cohort = DownloadCohort()
-    /// "Not now" holds for the session. The manager is the way back in.
-    @Published private(set) var declinedNearby = false
+    @Published private var answeredAreas: Set<String> = []
+    @Published private var answeredWithoutLocation = false
     /// How many stations the next tier would add — the offer's number. Kept
     /// as a stored value recomputed at the end of `adopt()` and in
     /// `captureCohort()`, not a computed property: a view observes this
@@ -320,6 +317,12 @@ final class ChsFitService: ObservableObject {
         tier = AppGroup.defaults.string(forKey: AppGroup.downloadTierKey)
             .flatMap(DownloadTier.init(rawValue:)) ?? .inView
         allCurrentsSelected = AppGroup.defaults.bool(forKey: AppGroup.downloadAllCurrentsKey)
+        let savedAreas = AppGroup.defaults.stringArray(forKey: AppGroup.answeredDownloadAreasKey) ?? []
+        let areas = StationSuccessors.remap(savedAreas)
+        answeredAreas = Set(areas)
+        if areas != savedAreas {
+            AppGroup.defaults.set(areas, forKey: AppGroup.answeredDownloadAreasKey)
+        }
         let cancelled = AppGroup.defaults.stringArray(forKey: AppGroup.cancelledDownloadsKey) ?? []
         let requested = AppGroup.defaults.stringArray(forKey: AppGroup.requestedDownloadsKey) ?? []
         cancelledDownloads = Set(StationSuccessors.remap(cancelled, in: StationSuccessors.bundled))
@@ -531,7 +534,7 @@ final class ChsFitService: ObservableObject {
         let onlineIDs = Set(ChsCurrentGateInfo.all.filter(\.isOnline).map(\.id))
         let chsIDs = ids.filter { Self.candidateIDs.contains($0) || onlineIDs.contains($0) }
         guard cohort.capture(ids: chsIDs, heroID: heroID) else { return }
-        declinedNearby = false
+        answeredWithoutLocation = false
         if let origin = onlineOrigin {
             adopt(lat: origin.lat, lon: origin.lon)
         } else {
@@ -543,14 +546,14 @@ final class ChsFitService: ObservableObject {
     }
 
     // iOS requires a foreground user action before submitting continued background work.
-    func accept(_ newTier: DownloadTier) {
+    func accept(_ newTier: DownloadTier, nearestID: String? = nil) {
         guard newTier != tier else { return }
         let widened = Self.widens(from: tier, to: newTier)
+        recordDownloadAnswer(nearestID: nearestID)
         tier = newTier
         AppGroup.defaults.set(newTier.rawValue, forKey: AppGroup.downloadTierKey)
         if let origin = onlineOrigin { adopt(lat: origin.lat, lon: origin.lon) }
         if !widened {
-            declinedNearby = true
             trimDownloads()
         }
         pump()
@@ -625,7 +628,20 @@ final class ChsFitService: ObservableObject {
         }
     }
 
-    func declineNearby() { declinedNearby = true }
+    func suppressDownloadOffer(nearestID: String?, authorized: Bool) -> Bool {
+        // While waiting for a fix the list may rank around a recent station.
+        guard let nearestID else { return authorized || answeredWithoutLocation }
+        return answeredAreas.contains(nearestID)
+    }
+
+    func recordDownloadAnswer(nearestID: String?) {
+        guard let nearestID else {
+            answeredWithoutLocation = true
+            return
+        }
+        guard answeredAreas.insert(nearestID).inserted else { return }
+        AppGroup.defaults.set(answeredAreas.sorted(), forKey: AppGroup.answeredDownloadAreasKey)
+    }
 
     func estimatedSeconds(for choice: DownloadTier) -> Double {
         estimatedSeconds(for: tierJobs[choice] ?? [])
@@ -1626,6 +1642,7 @@ extension ChsModelStore {
         // defaults across an uninstall — without this a run that flipped the
         // switch on would leave every later run downloading the 150 km set.
         AppGroup.defaults.removeObject(forKey: AppGroup.downloadTierKey)
+        AppGroup.defaults.removeObject(forKey: AppGroup.answeredDownloadAreasKey)
         AppGroup.defaults.removeObject(forKey: AppGroup.downloadAllCurrentsKey)
         AppGroup.defaults.removeObject(forKey: AppGroup.cancelledDownloadsKey)
         AppGroup.defaults.removeObject(forKey: AppGroup.requestedDownloadsKey)

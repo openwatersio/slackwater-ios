@@ -62,9 +62,7 @@ enum DownloadTier: String {
 /// flap, so the prompt needs no debounce, timer or suppression window.
 struct DownloadCohort {
     private(set) var ids: Set<String> = []
-    /// The nearest station's id. Its identity changing is what "a new place"
-    /// means — not the fix moving, which happens constantly. Nothing outside
-    /// this file reads it; `capture` is the only way in or out.
+    /// The displayed station can be a chosen namesake of the nearest station.
     private var heroID: String?
 
     /// Take a cohort if this is a new place. Returns true when it did, which
@@ -76,7 +74,8 @@ struct DownloadCohort {
     /// so a genuine change to the id set is what counts instead; the same
     /// set in a different order is not a change.
     mutating func capture(ids newIDs: [String], heroID newHero: String?) -> Bool {
-        guard !newIDs.isEmpty else { return false }
+        // Moving to entirely bundled rows must retire the previous download group.
+        guard !newIDs.isEmpty || !ids.isEmpty else { return false }
         let isNewPlace = ids.isEmpty
             || newHero != heroID
             || (newHero == nil && Set(newIDs) != ids)
