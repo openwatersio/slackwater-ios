@@ -69,7 +69,7 @@ user's own derivation. That yields three options, of which only one works:
 
 So, structurally:
 
-- **Identity only is bundled.** `Resources/chs-stations.json` (1,057 stations)
+- **Identity only is bundled.** `Resources/chs-stations.json` (1,059 stations)
   and `Resources/chs-current-gates.json` (23 gates) carry name, region, aliases,
   position, timezone, pairings — and **no harmonic constants**.
   `Resources/chs-tombstones.json` is the same posture for stations that have
@@ -130,7 +130,7 @@ terms are worse than "no" — silence is not permission.
 
 - **NOAA** — public domain. 3,265 tide stations and 2,572 current stations (harmonic or
   subordinate-offset) ship with full constituents, offline from first launch.
-- **TICON-4** — the CC BY 4.0 half ships, 1,379 stations; the ones in Canadian water CHS does
+- **TICON-4** — the CC BY 4.0 half ships, 1,383 stations; the ones in Canadian water CHS does
   not gauge are the gap-fills `tools/gen-tides.mjs` counts in its census line. Attribution is in
   Settings. **This is the precedent for bundling third-party harmonic constants** — see
   `tools/gen-tides.mjs`.
@@ -234,13 +234,13 @@ The practical list. Each of these has cost someone time.
 
 | Thing | File |
 |---|---|
-| CHS station identity (1,057) | `Slackwater/Resources/chs-stations.json` |
+| CHS station identity (1,059) | `Slackwater/Resources/chs-stations.json` |
 | Identity for stations that have LEFT the bundle (31) | `Slackwater/Resources/chs-tombstones.json` |
 | Retired id → replacement record | `Slackwater/Resources/station-successors.json` |
 | Identity for stations that may NEVER ship (109) | `Slackwater/Resources/unavailable-stations.json` |
 | CHS current gates (23: 7 fitted, 16 online) | `Slackwater/Resources/chs-current-gates.json` |
 | Derived gates (1) | `Slackwater/Resources/chs-gates.json` |
-| Bundled tide stations (5,039: NOAA, TICON-4, DMI, JMA, JHOD, LINZ, Kartverket) | `Slackwater/Resources/stations.tcdb` (reviewable copy `stations.json`) |
+| Bundled tide stations (5,043: NOAA, TICON-4, DMI, JMA, JHOD, LINZ, Kartverket) | `Slackwater/Resources/stations.tcdb` (reviewable copy `stations.json`) |
 | NOAA current stations (2,572) | `Slackwater/Resources/currents.tcdb` (reviewable copy `currents.json`) |
 | Fitted models, online blocks and tide previews | App Group container, `ChsModels/{id}.json`, `-current.json`, `-online.json`, `-online-v2`, `-tide-preview.json` (moved once from Application Support) |
 | Chunk cache and the 7-day IWLS station list cache | Application Support, `ChsChunks/` and `IwlsStations.json` (backup-excluded) |

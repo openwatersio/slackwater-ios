@@ -744,10 +744,26 @@ import notify
         app.descendants(matching: .any)["commentary"].firstMatch
     }
 
-    /// Every stop a current detail's pill may name: the water's, and the
-    /// sun's, which takes the pill whenever it comes first.
-    func namesACurrentStop(_ label: String) -> Bool {
-        ["Slack", "Max", "Flood", "Ebb", "Sunrise", "Sunset"].contains { label.contains($0) }
+    /// On iPad the glass button can report isHittable == false while a tap
+    /// at its center works. Check that tap against the chart clock.
+    func assertGateCommentary(_ app: XCUIApplication) {
+        let pill = commentaryPill(app)
+        guard pill.appears(within: 10) else { return XCTFail("Missing gate commentary") }
+        settleLayout(pill)
+        // Both gate fixtures open before sunrise. The Sun tile independently
+        // names the time the chart should reach.
+        XCTAssertTrue(pill.label.contains("Sunrise"), pill.label)
+        let sun = app.buttons["sun-card-details"].firstMatch.label
+        XCTAssertTrue(sun.contains("Sunrise"), sun)
+        let before = scrubClock(app)
+        XCTAssertFalse(before.isEmpty)
+        pill.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        settleScrub(app)
+        let after = scrubClock(app)
+        XCTAssertFalse(after.isEmpty)
+        XCTAssertNotEqual(after, before, "Tapping the commentary did not move the gate chart")
+        XCTAssertTrue(sun.contains(after), "Gate chart landed on \(after), expected \(sun)")
+        returnToNow(app)
     }
 
     /// The schedule rows' accessibility labels — NOT every "HH:mm" label on

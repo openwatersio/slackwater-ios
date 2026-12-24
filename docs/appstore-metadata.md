@@ -8,9 +8,9 @@ Tides are worldwide. Currents are the United States and Canada. Any copy that de
 
 | What ships               | Count | Where it comes from                                                         |
 | ------------------------ | ----- | --------------------------------------------------------------------------- |
-| Bundled tide stations    | 5,039 | 3,265 NOAA, 1,379 TICON, 216 DMI, 70 JMA, 20 Japan Coast Guard, 56 LINZ, 33 Kartverket |
+| Bundled tide stations    | 5,043 | 3,265 NOAA, 1,383 TICON, 216 DMI, 70 JMA, 20 Japan Coast Guard, 56 LINZ, 33 Kartverket |
 | Bundled current stations | 2,556 | NOAA, not every NOAA station (`tools/gen-noaa-currents.mjs` lists the filters) |
-| Canadian tide stations   | 1,057 | CHS, fetched once per station, then offline for good                        |
+| Canadian tide stations   | 1,059 | CHS, fetched once per station, then offline for good                        |
 | Canadian current passes  | 23    | CHS: seven fitted models, sixteen downloaded prediction windows; Malibu is an additional derived gate |
 | Listed but blank         | 109   | Stations we cannot publish numbers for                                      |
 
