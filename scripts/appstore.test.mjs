@@ -33,7 +33,7 @@ const png = (w, h) => {
 
 test('the committed listing loads and fits every limit', () => {
   const l = loadListing();
-  assert.equal(l.appInfoLocalization.name, 'Slackwater — Tides & Currents');
+  assert.equal(l.appInfoLocalization.name, 'Tide Chart & Times: Slackwater');
   assert.equal(l.versionLocalization.keywords.length, 100);
   // Arrays of lines become one string with the paragraph breaks kept.
   assert.match(l.versionLocalization.description, /^The tide and currents app.*\n\nNo spinner\./);
