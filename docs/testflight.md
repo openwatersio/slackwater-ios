@@ -164,7 +164,7 @@ Per-release procedure lives in the `releasing-to-testflight` skill (`.claude/ski
 
 - **A release goes to every checked-in external group.** Dispatch `Promote Nightly to Beta` with the nightly build number. It uses collected notes from `docs/release-notes/<version>-<build>.md` when present; otherwise it collects PR titles since the previous Beta build in App Store Connect (or the last version tag when that build has no Nightly tag), falling back to commit titles for direct commits. It updates TestFlight notes, attaches the existing build to Beta, and submits it for Apple beta review. Notes appear in the workflow summary; App Store Connect holds the Beta build history. No release PR, archive, upload, or app CI run is involved. Check the result with `node scripts/asc.mjs builds`.
 - Nightly sets `BUILD_NUMBER` for the archive. For a manual upload, set it to the next whole number above both `node scripts/asc.mjs highest-build` and the project’s `CURRENT_PROJECT_VERSION`. Bump `MARKETING_VERSION` per release. Each target’s Info.plist maps the build and release settings to `CFBundleVersion` and `CFBundleShortVersionString`. Keep `manageAppVersionAndBuildNumber` off at export and check the result with `node scripts/asc.mjs builds`.
-- App record ("Slackwater — Tides & Currents") + tester management stay in the App Store
+- App record + tester management stay in the App Store
   Connect UI — records can't be created via the public API.
 - The App Store step after Beta — listing, screenshots, review submission, release — is
   [App Store releases](appstore.md).

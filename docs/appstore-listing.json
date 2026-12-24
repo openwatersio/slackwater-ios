@@ -8,8 +8,8 @@
     "secondaryCategory": "NAVIGATION"
   },
   "appInfoLocalization": {
-    "name": "Slackwater — Tides & Currents",
-    "subtitle": "Slack water times, offline",
+    "name": "Tide Chart & Times: Slackwater",
+    "subtitle": "Currents & slack water offline",
     "privacyPolicyUrl": "https://slackwater.xyz/privacy/"
   },
   "version": {
@@ -50,7 +50,7 @@
       "",
       "Privacy Policy: https://slackwater.xyz/privacy/"
     ],
-    "keywords": "chart,table,tidal,ebb,flood,marine,kayak,paddle,fishing,sailing,beach,widget,noaa,harbour,salish sea",
+    "keywords": "tides,table,tidal,ebb,flood,marine,kayak,paddle,fishing,sailing,beach,widget,noaa,harbour,salish sea",
     "supportUrl": "https://slackwater.xyz/support/",
     "marketingUrl": "https://slackwater.xyz"
   },

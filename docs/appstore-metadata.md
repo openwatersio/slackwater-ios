@@ -40,13 +40,15 @@ Every feature the copy names must be in the build attached to the version. Relea
 
 `appInfoLocalization.name` and `appInfoLocalization.subtitle`, 30 characters each.
 
-The name already indexes "tides" and "currents", so the subtitle spends its characters on words the name does not have. "Slack water times, offline" carries three:
+**The name leads with what people search for, and the brand comes last.** People looking for a tide app type "tide chart" or "tide times", not "Slackwater", and other tide apps on the store share the brand name. "Tide Chart & Times: Slackwater" carries both phrases: "tide chart" is the common American search, and "tide times" the British, Irish and Australian one. The app is still called Slackwater everywhere else, including the home screen and the website.
 
-- **"Slack water"** as a phrase, because "Slackwater" in the name does not index as two words. Other tide apps named Slackwater already sit on the store, and the phrase is what people searching for slack water type.
-- **"Times"**, which pairs with "tides" for "tide times", the phrase British, Irish and Australian searchers use.
+The subtitle spends its characters on words the name does not have. "Currents & slack water offline" carries three:
+
+- **"Currents"**, the part most tide apps skip.
+- **"Slack water"** as a phrase, because "Slackwater" in the name does not index as two words, and the phrase is what people searching for slack water type.
 - **"Offline"**, the differentiator.
 
-Never name a region here. Currents will outgrow one before the listing is next reviewed. Never put "worldwide" here either: beside "Currents" in the name it reads as worldwide currents.
+Never name a region here. Currents will outgrow one before the listing is next reviewed. Never put "worldwide" here either: beside "Currents" it reads as worldwide currents.
 
 ## Keywords
 
@@ -54,13 +56,13 @@ Never name a region here. Currents will outgrow one before the listing is next r
 
 The rules this set follows, for whoever edits it next:
 
-- **Never repeat a word from the name or subtitle.** Apple indexes those fields and combines across them, so `chart` and `table` pair with "tides" and "currents" for free. `tide chart` would waste ten characters buying nothing.
+- **Never repeat a word from the name or subtitle.** Apple indexes those fields and combines across them, so `table` pairs with "tide" for free. `tide table` would waste five characters buying nothing. The one near-repeat is `tides`: the name has only the singular, and Apple does not document whether it matches plurals.
 - **Activity terms travel.** Kayak, paddle, fishing, sailing, beach and marine are how a non-boater finds a tide app in any country.
 - **Add what Apple does not stem.** `tidal` is not "tide", and people search "tidal currents" and "tidal chart".
 - **Name what people look for by feature.** `widget`: "tide widget" is a common search, and the home-screen widgets are free.
 - **Name the data source people search.** `noaa` is searched directly and reads as credibility. `chs` is rarely searched outside Canada and lost its bytes to `widget`.
 - **One spelling of harbour.** Storefronts without their own localization fall back to this listing, and most harbours worldwide are spelled the British way, so `harbour` stays and `harbor` goes.
-- **One regional anchor: `salish sea`.** Almost nobody targets it, it is the densest cluster of validated current gates, and it is the home audience. Drop it when currents ship outside North America and the characters are needed for a term that covers the new water — not before, and not to chase `tide chart`, which Garmin owns.
+- **One regional anchor: `salish sea`.** Almost nobody targets it, it is the densest cluster of validated current gates, and it is the home audience. Drop it when currents ship outside North America and the characters are needed for a term that covers the new water, not before.
 
 Deliberately out: `gulf islands`, `juan de fuca`, `puget sound`, `knot`, `boating` (low value; `boating` is implied by the category).
 
@@ -111,7 +113,8 @@ The rules above hold, with these additions:
 - **Every coverage claim names currents as the United States and Canada**, the promotional text included.
 - **Keywords skip every word in the English (US) name, subtitle and keywords**, since both stores index that listing too. The one repeat is French `table`: Apple combines words across one localization's fields but does not document combining across localizations, so `table` stays to keep "table des marées" whole.
 - **Spanish puts "Tabla de mareas" in the name.** "Mareas y corrientes" does not fit beside the brand in 30 characters, and "tabla de mareas" is the Spanish search for a tide app the way `tide chart` is the English one. Currents move to the subtitle.
-- **French mirrors the English subtitle.** "Heures d’étale" is "slack water times", and "heures" pairs with "marées" in the name for "heures des marées".
+- **Spanish and French keep the brand first.** Only the English name leads with the search phrase.
+- **The French subtitle carries slack water and offline.** "Heures d’étale" is "slack water times", and "heures" pairs with "marées" in the name for "heures des marées".
 - **The copy uses the app's own words**: estoa, flujo and reflujo, pleamar and bajamar in Spanish; étale, flot and jusant, marée haute and marée basse in French. Spanish says tú and French says vous, as the app does.
 
 In the Spanish keywords, `alta` and `baja` pair with `marea` for the everyday "marea alta" and "marea baja", and `internet` pairs with the subtitle's "sin". In the French ones, `shc` is the Service hydrographique du Canada, the French name for CHS, and `fleuve` is the regional anchor the way `salish sea` is in English: Quebec calls the St. Lawrence "le fleuve", and its tide stations are the francophone home water.
