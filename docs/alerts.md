@@ -217,6 +217,10 @@ calendar's events from now forward, removes those the plan no longer contains, a
 missing ones, so an event already under way is left alone and two triggers that produce the same
 event produce one entry.
 
+When two subscribed tide gauges merge, the app keeps one calendar, preferring the surviving
+gauge’s calendar. It removes future station-linked events from the other calendar on the
+next authorized refresh. The calendar itself and unrelated events stay in place.
+
 **Turning it off** deletes that station's calendar, and with it the events, through one
 confirmation naming the station and the number of events that will disappear; nothing synced
 vanishes off the user's Mac without them having read that sentence. If Calendar access has since

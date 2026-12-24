@@ -437,11 +437,7 @@ final class OfflineCoverageTests: ScreenshotTestCase {
         XCTAssert(app.otherElements["timeline-strip"].appears(within: 5),
                   "the seeded window did not render the fetched strip")
         assertCurrentDetailRendered(app)
-        let pill = commentaryPill(app)
-        XCTAssert(waitFor(pill, "exists == true AND isHittable == true"),
-                  "no commentary pill on the online-gate detail")
-        XCTAssert(namesACurrentStop(pill.label),
-                  "the commentary must name a stop, got '\(pill.label)'")
+        assertGateCommentary(app)
 
         let provenance = app.staticTexts["online-provenance"].firstMatch
         XCTAssert(provenance.appears(within: 5), "provenance footer missing")

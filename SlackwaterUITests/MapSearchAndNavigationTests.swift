@@ -311,7 +311,7 @@ final class MapSearchAndNavigationTests: ScreenshotTestCase {
     func testM4TideAtPortLink() throws {
         let app = launch()
 
-        openSearch(app, "deception")
+        openSearch(app, "deception pass (n")
         pickSearchResult(app, app.staticTexts["Deception Pass (Narrows)"].firstMatch)
         XCTAssert(app.staticTexts["Today"].appears(within: 5))
 
@@ -326,11 +326,7 @@ final class MapSearchAndNavigationTests: ScreenshotTestCase {
                        "port tide rows must not appear in a gate schedule")
         // What the gate does say is the commentary pill: the stop ahead,
         // named and walked to — a slack, a run, or the sun when it is nearer.
-        let pill = commentaryPill(app)
-        XCTAssert(waitFor(pill, "exists == true AND isHittable == true"),
-                  "no commentary pill on the gate detail")
-        XCTAssert(namesACurrentStop(pill.label),
-                  "the commentary must name a stop, got '\(pill.label)'")
+        assertGateCommentary(app)
         let strip = app.otherElements["timeline-strip"].firstMatch
         _ = strip.appears(within: 10)
         settleLayout(strip)  // the chart is most of this picture

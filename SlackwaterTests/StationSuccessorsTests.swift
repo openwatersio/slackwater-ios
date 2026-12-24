@@ -302,6 +302,43 @@ import XCTest
         XCTAssertEqual(StationCalendarStore(defaults: defaults, successors: map).subscriptions, store.subscriptions)
     }
 
+    func testTubuaiCleanupRecognizesTheRetiredSlug() throws {
+        let url = try XCTUnwrap(URL(string: "https://slackwater.xyz/tides/tubuai-ticon-tubuai-456-fra-uhslc-fd/"))
+        let now = Date()
+        let future = now.addingTimeInterval(600)
+        let removals = calendarInvalidationRemovals([(future, url), (now, url), (future, nil)],
+                                                   stationID: "ticon/tubuai-456-fra-uhslc_fd", now: now)
+        XCTAssertEqual(removals, [0])
+    }
+
+    func testMergedTideCalendarsKeepOneAndReconcileOnlyDisplacedEvents() {
+        let defaults = UserDefaults(suiteName: #function)!
+        defer { defaults.removePersistentDomain(forName: #function) }
+        for order in [[old, new], [new, old]] {
+            for (retired, current) in [("retired", "active"), ("active", "active"), ("", "active"), ("active", "")] {
+                defaults.removePersistentDomain(forName: #function)
+                let before = StationCalendarStore(defaults: defaults, successors: [:])
+                for id in order {
+                    before.subscribe(id, notify: false)
+                    before.setCalendarID(id == old ? retired : current, for: id)
+                }
+                for _ in 0..<2 {
+                    let store = StationCalendarStore(defaults: defaults, successors: map)
+                    XCTAssertEqual(store.calendarIDsForRemoval(new), ["active"])
+                    XCTAssertTrue(store.orphanedWindowCalendars.isEmpty)
+                    XCTAssertEqual(CurrentCalendarInvalidations.deferred(in: defaults),
+                                   retired == "retired" ? [old: ["retired"]] : [:])
+                }
+                CurrentCalendarInvalidations.retryDeferred(in: defaults) { id, calendar in
+                    XCTAssertEqual(id, self.old)
+                    XCTAssertEqual(calendar, "retired")
+                    return true
+                }
+                XCTAssertTrue(CurrentCalendarInvalidations.deferred(in: defaults).isEmpty)
+            }
+        }
+    }
+
     // MARK: - Widgets, the watch, and deep links
 
     /// A widget's configured station is the system's to store, so it is

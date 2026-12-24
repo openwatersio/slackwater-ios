@@ -221,11 +221,29 @@ func calendarSubscriptionReady(calendarID: String?, noEvents: Bool) -> Bool {
         let decoded = data.flatMap { try? JSONDecoder().decode([StationCalendar].self, from: $0) }
         subscriptionsDecoded = data == nil || decoded != nil
         let stored = decoded ?? []
-        var seen = Set<String>()
-        subscriptions = stored.compactMap { subscription in
-            var moved = subscription
-            moved.stationID = StationSuccessors.resolve(subscription.stationID, in: successors)
-            return seen.insert(moved.stationID).inserted ? moved : nil
+        var merged: [StationCalendar] = []
+        for subscription in stored {
+            let id = StationSuccessors.resolve(subscription.stationID, in: successors)
+            if let i = merged.firstIndex(where: { $0.stationID == id }) {
+                // Keep the successor's own calendar if it has one. A paid
+                // subscription must survive a collision with a free day.
+                if merged[i].calendarID.isEmpty || (subscription.stationID == id && !subscription.calendarID.isEmpty) {
+                    merged[i].calendarID = subscription.calendarID
+                }
+                merged[i].freeDay = merged[i].freeDay && subscription.freeDay
+            } else {
+                var moved = subscription
+                moved.stationID = id
+                merged.append(moved)
+            }
+        }
+        subscriptions = merged
+        // Queue only future station-linked events for removal, never the
+        // calendar itself. Record the cleanup before dropping the old ID.
+        let retained = Set(merged.map(\.calendarID)).union(windowIDs.values)
+        for sub in stored where !sub.calendarID.isEmpty && !retained.contains(sub.calendarID) {
+            CurrentCalendarInvalidations.recordDeferred(stationID: sub.stationID,
+                                                        calendarIDs: [sub.calendarID], in: defaults)
         }
         if subscriptions != stored { persist(notify: false) }
     }
