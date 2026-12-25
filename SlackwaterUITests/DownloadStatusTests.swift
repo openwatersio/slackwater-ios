@@ -34,6 +34,25 @@ final class DownloadStatusTests: ScreenshotTestCase {
         save(app, "download-manager-top.png")
     }
 
+    /// Downloaded stations without a live gauge once shared one view identity,
+    /// and the results grid drew only the first of them.
+    func testSearchKeepsEveryStationAfterItsDownloadFinishes() {
+        let app = launch(["-chsResetModels", "-connectivityOnline", "-chsFixture", UUID().uuidString,
+                          "-fixLat", "48.4235", "-fixLon", "-123.3705"])
+        openSearch(app, "gorge at")
+        // A finished card drops its download status, and so does one that vanished.
+        let unfinished = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier BEGINSWITH 'chs-pending-chs-gorge-at-' OR label BEGINSWITH 'Downloading' OR label CONTAINS 'in line'"))
+        XCTAssert(eventually(within: 60) { unfinished.count == 0 }, "the downloads never finished")
+        // Hittable, because on iPad the list behind search holds the same names. The third
+        // result can sit under the search bar on iPhone, so only the first two are checked.
+        for name in ["Gorge at Aaron Point", "Gorge at Tillicum"] {
+            XCTAssert(eventually(within: 5) {
+                app.staticTexts.matching(identifier: name).allElementsBoundByIndex.contains { $0.isHittable }
+            }, "\(name) is missing from the results")
+        }
+    }
+
     func testChangingDatesDuringAnUpdateLoadsTheSelectedWeek() {
         let token = UUID().uuidString
         let app = launch(["-chsResetModels", "-networkKillSwitch",

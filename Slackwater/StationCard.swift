@@ -267,7 +267,9 @@ struct ChsCardView: View {
         case .fitted(let record):
             StationCardView(record: record, imperial: imperial, km: km, eager: eager,
                             liveEnabled: liveEnabled, chsLive: info.hasLiveGauge)
-                .id(record.chsObservationGauge?.fittedStationID)
+                // A new gauge resets the card. The station is part of the identity because
+                // LazyVGrid draws only the first of several cards that share one.
+                .id([info.id, record.chsObservationGauge?.fittedStationID])
         case .preview(let preview):
             StationCardView(record: info.previewIdentity, imperial: imperial, km: km, eager: eager,
                             chsLive: info.hasLiveGauge, preview: preview, status: cardStatus(id: info.id),
