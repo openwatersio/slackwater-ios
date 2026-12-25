@@ -62,17 +62,13 @@ final class ChsModelCompatibilityTests: XCTestCase {
         XCTAssertNil(gate(days: 60).usableModel(model()))
     }
 
-    func testLegacyCurrentFitRemainsUsableWithoutRewritingStoredPhases() throws {
-        let old = ChsModel(stationID: "chs-test", iwlsID: "test", iwlsName: "Test", fittedAt: .now,
-                           fitStartMs: 0, fitEndMs: 1, fitDays: 210, recipe: "8f85912ce223",
-                           floodDirection: 45, ebbDirection: 225, offset: 0, rms: 0,
-                           constituents: [.init(name: "M3", amplitude: 1, phase: 350),
-                                          .init(name: "M2", amplitude: 2, phase: 12)])
-        let compatible = try XCTUnwrap(gate().usableModel(old))
-        XCTAssertEqual(compatible.recipe, "8f85912ce223")
-        XCTAssertEqual(compatible.constituents.map(\.phase), [350, 12], "storage and transfer must retain the old convention")
-        XCTAssertEqual(gate().record(with: compatible).constituents.map(\.phase), [170, 12])
-        XCTAssertNil(gate(recipe: "other").usableModel(old), "only the matching current recipe can translate this fit")
+    func testFitsFromEarlierRecipesAreRefitted() throws {
+        let data = Data(try repoSource("tools/chs-current-recipe.json").utf8)
+        struct Recipe: Decodable { let stamp: String; let evidenceReleases: [String: String] }
+        let earlier = Set(try JSONDecoder().decode(Recipe.self, from: data).evidenceReleases.values).subtracting([ChsCurrentFit.stamp])
+        XCTAssertFalse(earlier.isEmpty)
+        // Their amplitudes were divided by another recipe's nodal factors.
+        for stamp in earlier { XCTAssertNil(gate().usableModel(model(recipe: stamp)), stamp) }
     }
 
     func testRecipeMustMatchEvidenceAndEngine() {
@@ -105,7 +101,6 @@ final class ChsModelCompatibilityTests: XCTestCase {
         struct Recipe: Decodable { let stamp: String; let evidenceReleases: [String: String] }
         let fixture = try JSONDecoder().decode(Recipe.self, from: data)
         XCTAssertEqual(ChsCurrentFit.stamp, fixture.stamp)
-        let legacy = try XCTUnwrap(fixture.evidenceReleases["fit-2026-10-22-8f85912-r2"])
-        XCTAssertNotNil(gate(recipe: fixture.stamp).usableModel(model(recipe: legacy)))
+        XCTAssertTrue(fixture.evidenceReleases.values.contains(fixture.stamp))
     }
 }

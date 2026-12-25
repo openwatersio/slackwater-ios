@@ -1,8 +1,9 @@
 {
-  "engineRevision": "2c8fc067788905c3bd1d4dc08979200842e02b67",
-  "stamp": "bb3c78ac6991",
+  "engineRevision": "0d97df920cc292161ac42dee4d3124a7e2b52f30",
+  "stamp": "48f95712b65b",
   "evidenceReleases": {
     "fit-2026-10-22-8f85912-r2": "8f85912ce223",
-    "fit-2026-10-29-bb3c78a-r1": "bb3c78ac6991"
+    "fit-2026-10-29-bb3c78a-r1": "bb3c78ac6991",
+    "fit-2026-12-03-48f9571-r1": "48f95712b65b"
   }
 }

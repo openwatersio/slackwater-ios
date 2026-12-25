@@ -98,9 +98,10 @@ final class IwlsFixtureTests: XCTestCase {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: resource, withExtension: "json"))
         let golden = try JSONDecoder().decode([String: ChsFitResult].self, from: Data(contentsOf: url))
         let original = try XCTUnwrap(golden[key])
-        // The frozen fixtures use the former arguments; the engine shifted these three by 180°.
+        // The frozen baseline uses the former arguments; the engine shifted these three by 180°.
+        let frozen = resource == "chs-fit-golden"
         let constituents = original.constituents.map { constituent in
-            let shifted = ["M3", "S3", "M7"].contains(constituent.name)
+            let shifted = frozen && ["M3", "S3", "M7"].contains(constituent.name)
             return Con(name: constituent.name, amplitude: constituent.amplitude,
                        phase: (constituent.phase + (shifted ? 180 : 0)).truncatingRemainder(dividingBy: 360))
         }

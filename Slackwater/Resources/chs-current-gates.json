@@ -15,7 +15,7 @@
   "longitude": -60.4247,
   "timezone": "America/Glace_Bay",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "slack_worst",
@@ -33,7 +33,7 @@
   "longitude": -123.5367,
   "timezone": "America/Vancouver",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "invented_slack",
@@ -51,7 +51,7 @@
   "longitude": -123.53,
   "timezone": "America/Los_Angeles",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "invented_slack",
@@ -71,11 +71,11 @@
   "timezone": "America/Vancouver",
   "tideReference": "chs/07120",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "invented_slack",
-   "value": 45
+   "value": 40
   },
   "missContext": "tidal_falls"
  },
@@ -91,7 +91,7 @@
   "timezone": "America/Vancouver",
   "tideReference": "chs/07330",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "slack_worst",
@@ -109,7 +109,7 @@
   "longitude": -123.81735084108287,
   "timezone": "America/Vancouver",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "slack_worst",
@@ -128,7 +128,7 @@
   "timezone": "America/Vancouver",
   "tideReference": "chs/07330",
   "fitDays": 60,
-  "recipe": "bb3c78ac6991"
+  "recipe": "48f95712b65b"
  },
  {
   "id": "chs/07545",
@@ -141,7 +141,7 @@
   "longitude": -123.7043,
   "timezone": "America/Vancouver",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "invented_slack",
@@ -162,7 +162,7 @@
   "timezone": "America/Vancouver",
   "tideReference": "chs/07735",
   "fitDays": 60,
-  "recipe": "bb3c78ac6991"
+  "recipe": "48f95712b65b"
  },
  {
   "id": "chs/07745",
@@ -176,7 +176,7 @@
   "timezone": "America/Vancouver",
   "tideReference": "chs/07735",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "slack_worst",
@@ -197,7 +197,7 @@
   "timezone": "America/Vancouver",
   "tideReference": "chs/08120",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "slack_worst",
@@ -219,11 +219,11 @@
   "timezone": "America/Vancouver",
   "tideReference": "chs/07795",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "invented_slack",
-   "value": 18
+   "value": 16
   },
   "missContext": "rapids",
   "magnitudeNote": "16.5 kn flood · 16 kn ebb"
@@ -240,7 +240,7 @@
   "timezone": "America/Vancouver",
   "tideReference": "chs/08120",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "slack_worst",
@@ -261,7 +261,7 @@
   "timezone": "America/Vancouver",
   "fitDays": 210,
   "slackBoundMinutes": 40,
-  "recipe": "bb3c78ac6991"
+  "recipe": "48f95712b65b"
  },
  {
   "id": "chs/08064",
@@ -274,11 +274,11 @@
   "longitude": -125.14,
   "timezone": "America/Vancouver",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "slack_worst",
-   "value": 47.4
+   "value": 47.3
   },
   "missContext": "rapids"
  },
@@ -294,7 +294,7 @@
   "timezone": "America/Vancouver",
   "tideReference": "chs/08074",
   "fitDays": 60,
-  "recipe": "bb3c78ac6991"
+  "recipe": "48f95712b65b"
  },
  {
   "id": "chs/08138",
@@ -307,7 +307,7 @@
   "longitude": -125.2117,
   "timezone": "America/Vancouver",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "slack_worst",
@@ -327,7 +327,7 @@
   "timezone": "America/Vancouver",
   "fitDays": 210,
   "provisionalSlackMinutes": 35,
-  "recipe": "bb3c78ac6991"
+  "recipe": "48f95712b65b"
  },
  {
   "id": "chs/08272",
@@ -341,7 +341,7 @@
   "timezone": "America/Vancouver",
   "fitDays": 210,
   "slackBoundMinutes": 45,
-  "recipe": "bb3c78ac6991"
+  "recipe": "48f95712b65b"
  },
  {
   "id": "chs/08277",
@@ -354,7 +354,7 @@
   "longitude": -126.8117,
   "timezone": "America/Vancouver",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "slack_worst",
@@ -377,7 +377,7 @@
   "longitude": -127.5033,
   "timezone": "America/Vancouver",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "slack_worst",
@@ -401,7 +401,7 @@
   "timezone": "America/Vancouver",
   "fitDays": 210,
   "slackBoundMinutes": 45,
-  "recipe": "bb3c78ac6991"
+  "recipe": "48f95712b65b"
  },
  {
   "id": "chs/09911",
@@ -419,7 +419,7 @@
   "longitude": -132.1543,
   "timezone": "America/Vancouver",
   "fitDays": 0,
-  "recipe": "bb3c78ac6991",
+  "recipe": "48f95712b65b",
   "online": true,
   "onlineMiss": {
    "clause": "slack_worst",
