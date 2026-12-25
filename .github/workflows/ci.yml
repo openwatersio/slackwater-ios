@@ -10,8 +10,9 @@ on:
 
 env:
   # The Xcode the xcode-27 image carries. Both paths assert it: the hosted
-  # build job fails if the image moves to another Xcode, and the studio job
-  # fails unless the Studio's selected Xcode is this one, so both test
+  # build and watch jobs fail if the image moves to another Xcode, and the
+  # Studio's app and watch jobs
+  # fail unless the Studio's selected Xcode is this one, so both test
   # against the same SDK. Nightly archives on the same image (nightly.yml)
   # and does not check it. The pin is major.minor: a patch release such as
   # 27.1.1 still passes, so an image update within 27.1 does not fail every
@@ -48,8 +49,8 @@ jobs:
           BEFORE: ${{ github.event.before }}
 
   # Picks the app lane's path: the Studio's self-hosted runners (studio job)
-  # or the hosted build plus shards (build and app jobs). This is not the
-  # guard. A pull request runs the workflow from its own head and can delete
+  # or the hosted build plus shards (build and app jobs). It also picks the
+  # watch job's runner. This is not the guard. A pull request runs the workflow from its own head and can delete
   # this job; the runners' job-started hook enforces the same trust rule where
   # a pull request cannot edit it (scripts/ci-runner/hook-job-started.sh), and
   # kills a refused job before any step runs. A fork's edited workflow never
@@ -71,20 +72,29 @@ jobs:
     outputs:
       trusted: ${{ steps.route.outputs.trusted }}
       studio: ${{ steps.route.outputs.studio }}
+      watch_studio: ${{ steps.route.outputs.watch_studio }}
     steps:
       - id: route
         env:
           TRUSTED: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type == 'User' && !startsWith(github.event.pull_request.head.ref, 'dependabot/')) }}
           CI_STUDIO: ${{ vars.CI_STUDIO }}
           APP_NEEDED: ${{ needs.changes.outputs.app }}
+          WATCH_NEEDED: ${{ needs.changes.outputs.watch }}
+          EVENT: ${{ github.event_name }}
         run: |
-          studio=false
-          if [ "$APP_NEEDED" = true ] && [ "$CI_STUDIO" = on ] && [ "$TRUSTED" = true ]; then
-            studio=true
+          studio=false watch_studio=false
+          if [ "$CI_STUDIO" = on ] && [ "$TRUSTED" = true ]; then
+            if [ "$APP_NEEDED" = true ]; then studio=true; fi
+            # The Studio's watch simulators ignore XCTest's Crown events (#1070), so main
+            # stays hosted: the Crown gesture is tested there, before Nightly.
+            if [ "$WATCH_NEEDED" = true ] && [ "$EVENT" = pull_request ]; then watch_studio=true; fi
           fi
-          echo "trusted=$TRUSTED" >> "$GITHUB_OUTPUT"
-          echo "studio=$studio" >> "$GITHUB_OUTPUT"
-          echo "app needed: $APP_NEEDED, CI_STUDIO: ${CI_STUDIO:-unset}, trusted: $TRUSTED -> studio: $studio"
+          {
+            echo "trusted=$TRUSTED"
+            echo "studio=$studio"
+            echo "watch_studio=$watch_studio"
+          } >> "$GITHUB_OUTPUT"
+          echo "app needed: $APP_NEEDED, CI_STUDIO: ${CI_STUDIO:-unset}, trusted: $TRUSTED -> studio: $studio, watch needed: $WATCH_NEEDED -> $watch_studio"
 
   data:
     needs: changes
@@ -216,7 +226,7 @@ jobs:
           # Major.minor, then optionally a dot and a patch number.
           pin=${CI_XCODE_VERSION//./\\.}
           [[ "$actual" =~ ^Xcode\ ${pin}(\.[0-9]+)?$ ]] || {
-            echo "::error::the xcode-27 image's Xcode is '$actual', not Xcode $CI_XCODE_VERSION; update CI_XCODE_VERSION with the image"
+            echo "::error::this runner's Xcode is '$actual', not Xcode $CI_XCODE_VERSION. Update CI_XCODE_VERSION with the xcode-27 image, or select that Xcode on the Studio"
             exit 1
           }
 
@@ -598,7 +608,7 @@ jobs:
       - name: Installed runner scripts match the checkout
         env:
           EVENT: ${{ github.event_name }}
-        run: |
+        run: &check-installed-scripts |
           if [ -z "${ACTIONS_RUNNER_HOOK_JOB_STARTED:-}" ]; then
             echo "::error::ACTIONS_RUNNER_HOOK_JOB_STARTED is not set: this runner was not installed as scripts/ci-runner/README.md says. Run sh scripts/ci-runner/install.sh on the Studio"
             exit 1
@@ -814,12 +824,15 @@ jobs:
 
   watch:
     name: Watch UI tests
-    needs: changes
+    needs: [changes, route]
     if: needs.changes.outputs.watch == 'true'
-    runs-on: xcode-27
+    # One job for both paths: only the runner, the simulators and the package
+    # cache differ, and the steps marked with runner.environment are theirs.
+    runs-on: ${{ fromJSON(needs.route.outputs.watch_studio == 'true' && '["self-hosted", "macOS", "studio"]' || '["xcode-27"]') }}
     env:
-      TEST_RUNNER_SLACKWATER_WATCH_REAL_CROWN: "1"
-    timeout-minutes: 86
+      # The Studio seeds the scrubbed position instead; the route job says why.
+      TEST_RUNNER_SLACKWATER_WATCH_REAL_CROWN: ${{ needs.route.outputs.watch_studio == 'true' && '0' || '1' }}
+    timeout-minutes: 90
     concurrency:
       group: ci-watch-${{ github.event_name == 'push' && github.run_id || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -829,7 +842,23 @@ jobs:
       - name: Check the Xcode version
         timeout-minutes: 1
         run: *check-hosted-xcode
+      - name: Clean the slot
+        if: runner.environment == 'self-hosted'
+        timeout-minutes: 2
+        run: zsh scripts/ci-runner/cleanup-slot.sh "$SLACKWATER_CI_SLOT"
+      - name: Installed runner scripts match the checkout
+        if: runner.environment == 'self-hosted'
+        timeout-minutes: 1
+        env:
+          EVENT: ${{ github.event_name }}
+        run: *check-installed-scripts
+      # The checkout empties build/ every job, so the Studio's packages live outside it.
+      - name: Use the slot's packages
+        if: runner.environment == 'self-hosted'
+        timeout-minutes: 1
+        run: echo "SLACKWATER_SOURCE_PACKAGES=$HOME/Library/Caches/slackwater-ci/studio-$SLACKWATER_CI_SLOT/SourcePackages" >> "$GITHUB_ENV"
       - uses: actions/cache@v6.1.0
+        if: runner.environment == 'github-hosted'
         timeout-minutes: 3
         with:
           path: build/SourcePackages
@@ -840,15 +869,27 @@ jobs:
         timeout-minutes: 10
         run: |
           set -o pipefail
-          # The hosted image can boot a 27.0 watch that Xcode does not offer to this scheme.
-          watch=$(xcrun simctl list devices available -j | jq -er '
-            [.devices["com.apple.CoreSimulator.SimRuntime.watchOS-27-2"][]?
-             | select(.name == "Apple Watch Series 12 (46mm)") | .udid]
-            | if length == 1 then first else error("Expected one 46mm Series 12 on watchOS 27.2, found \(length)") end')
-          # XCTest timed out connecting to the companion while only the watch was booted.
-          phone=$(xcrun simctl list pairs -j | jq -er --arg watch "$watch" '
-            [.pairs[] | select(.watch.udid == $watch) | .phone.udid]
-            | if length == 1 then first else error("Expected one paired iPhone for watch \($watch), found \(length)") end')
+          if [ "$RUNNER_ENVIRONMENT" = self-hosted ]; then
+            # A pair of the slot's own. The slot's cleanup deletes any device with its
+            # prefix that install.sh did not make, so nothing outlives the job for long.
+            slot=SlackwaterCI-$SLACKWATER_CI_SLOT
+            watch=$(xcrun simctl create "$slot-Watch" 'Apple Watch Series 12 (46mm)' com.apple.CoreSimulator.SimRuntime.watchOS-27-2) || {
+              echo "::error::the Studio could not make a watchOS 27.2 Series 12. Install that runtime (scripts/ci-runner/README.md), or set CI_STUDIO to off"
+              exit 1
+            }
+            phone=$(xcrun simctl create "$slot-WatchPhone" 'iPhone 17' "com.apple.CoreSimulator.SimRuntime.iOS-${CI_SIM_OS//./-}")
+            xcrun simctl pair "$watch" "$phone"
+          else
+            # The hosted image can boot a 27.0 watch that Xcode does not offer to this scheme.
+            watch=$(xcrun simctl list devices available -j | jq -er '
+              [.devices["com.apple.CoreSimulator.SimRuntime.watchOS-27-2"][]?
+               | select(.name == "Apple Watch Series 12 (46mm)") | .udid]
+              | if length == 1 then first else error("Expected one 46mm Series 12 on watchOS 27.2, found \(length)") end')
+            # XCTest timed out connecting to the companion while only the watch was booted.
+            phone=$(xcrun simctl list pairs -j | jq -er --arg watch "$watch" '
+              [.pairs[] | select(.watch.udid == $watch) | .phone.udid]
+              | if length == 1 then first else error("Expected one paired iPhone for watch \($watch), found \(length)") end')
+          fi
           xcrun simctl bootstatus "$phone" -b
           xcrun simctl bootstatus "$watch" -b
           echo "watch=$watch" >> "$GITHUB_OUTPUT"
@@ -865,7 +906,7 @@ jobs:
             -destination "platform=watchOS Simulator,id=$WATCH_UDID" -only-testing:SlackwaterWatchUITests \
             -parallel-testing-enabled NO -collect-test-diagnostics never -test-timeouts-enabled YES \
             -default-test-execution-time-allowance 360 -derivedDataPath build/DerivedData \
-            -clonedSourcePackagesDirPath build/SourcePackages -resultBundlePath build/watch.xcresult 2>&1 | tee build/watch.log || {
+            -clonedSourcePackagesDirPath "${SLACKWATER_SOURCE_PACKAGES:-build/SourcePackages}" -resultBundlePath build/watch.xcresult 2>&1 | tee build/watch.log || {
               statuses=("${PIPESTATUS[@]}")
               [[ ${statuses[0]} == 65 && ${statuses[1]} == 0 ]] || exit 1
               scripts/test-failures.sh build/watch.xcresult | tee -a "$GITHUB_STEP_SUMMARY"
@@ -909,6 +950,10 @@ jobs:
             build/watch-retry.log
             build/watch-retry.xcresult
             build/watch-expected.json
+      - name: Clean the slot
+        if: always() && runner.environment == 'self-hosted'
+        timeout-minutes: 2
+        run: zsh scripts/ci-runner/cleanup-slot.sh "$SLACKWATER_CI_SLOT"
 
   required:
     name: Required checks

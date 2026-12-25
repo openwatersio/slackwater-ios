@@ -78,7 +78,8 @@ def verify(summary, tree, *, rerun=False):
 def retry(watch):
     seen, failed, initially_skipped = verify(*results("build/watch.xcresult"))
     command = ["xcodebuild", "test-without-building", "-project", "Slackwater.xcodeproj", "-scheme", "SlackwaterWatch",
-               "-derivedDataPath", "build/DerivedData", "-clonedSourcePackagesDirPath", "build/SourcePackages",
+               "-derivedDataPath", "build/DerivedData", "-clonedSourcePackagesDirPath",
+               os.environ.get("SLACKWATER_SOURCE_PACKAGES") or "build/SourcePackages",
                "-destination", f"platform=watchOS Simulator,id={watch}", "-parallel-testing-enabled", "NO"]
     manifest = Path("build/watch-expected.json")
     subprocess.run(command + ["-only-testing:" + TARGET, "-enumerate-tests", "-test-enumeration-style", "flat",

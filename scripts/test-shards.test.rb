@@ -186,6 +186,31 @@ raise "the hosted build must yield to the Studio" unless jobs.fetch("build").fet
 trusted = jobs.fetch("route").fetch("steps").first.fetch("env").fetch("TRUSTED")
 raise "route must trust a push to main or a person's same-repository, non-Dependabot pull request" unless trusted == "${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type == 'User' && !startsWith(github.event.pull_request.head.ref, 'dependabot/')) }}"
 watch = jobs.fetch("watch")
+# One watch job serves both paths, so Required checks reads one result whichever runner took it.
+raise "the watch job must take the Studio only when route picks it" unless (%w[changes route] - watch.fetch("needs")).empty? &&
+  watch.fetch("runs-on") == %q(${{ fromJSON(needs.route.outputs.watch_studio == 'true' && '["self-hosted", "macOS", "studio"]' || '["xcode-27"]') }})
+self_hosted = watch.fetch("steps").select { |s| s["if"].to_s.include?("runner.environment == 'self-hosted'") }
+raise "the watch job must clean the Studio's slot before its devices and last" unless
+  self_hosted.first == watch.fetch("steps")[2] && self_hosted.last == watch.fetch("steps").last &&
+    [self_hosted.first, self_hosted.last].all? { |s| s.fetch("run").include?("cleanup-slot.sh") } && self_hosted.last["if"].start_with?("always() && ")
+raise "the watch job must check the installed runner scripts as the studio job does" unless self_hosted[1].fetch("run") == drift_run && self_hosted[1].dig("env", "EVENT") == drift.dig("env", "EVENT")
+watch_devices = watch.fetch("steps").find { |s| s["id"] == "devices" }.fetch("run")
+# cleanup-slot.sh deletes devices with the slot's prefix, except the two install.sh made.
+raise "the watch job's Studio devices must carry the slot's prefix and not install.sh's names" unless
+  watch_devices.include?("slot=SlackwaterCI-$SLACKWATER_CI_SLOT\n") && watch_devices.scan(/simctl create "\$slot-(\w+)"/).flatten == %w[Watch WatchPhone]
+route_run = jobs.fetch("route").fetch("steps").first.fetch("run")
+Dir.mktmpdir do |dir|
+  # A push to main keeps the watch hosted, where the simulator takes Crown events.
+  [["pull_request", "true", "on", "true", "true", "true", "true"], ["pull_request", "true", "on", "false", "true", "false", "true"],
+   ["pull_request", "true", "on", "true", "false", "true", "false"], ["pull_request", "true", "off", "true", "true", "false", "false"],
+   ["pull_request", "false", "on", "true", "true", "false", "false"], ["push", "true", "on", "true", "true", "true", "false"]].each do |event, trusted_run, ci_studio, app_needed, watch_needed, *expected|
+    File.write("#{dir}/output", "")
+    env = { "TRUSTED" => trusted_run, "CI_STUDIO" => ci_studio, "APP_NEEDED" => app_needed, "WATCH_NEEDED" => watch_needed, "EVENT" => event, "GITHUB_OUTPUT" => "#{dir}/output" }
+    raise "the route step failed" unless system(env, "/bin/bash", "-e", "-c", route_run, out: File::NULL)
+    outputs = File.readlines("#{dir}/output", chomp: true).to_h { |line| line.split("=", 2) }
+    raise "route sent #{env.reject { |k, _| k == 'GITHUB_OUTPUT' }} to #{outputs}" unless outputs.values_at("studio", "watch_studio") == expected
+  end
+end
 evidence = watch.fetch("steps").find { |step| step.dig("with", "name") == "watch-results" }
 before_evidence = watch.fetch("steps").take_while { |step| step != evidence }
 raise "leave time to upload watch diagnostics if setup or XCTest times out" unless
@@ -194,8 +219,8 @@ watch_tests = before_evidence.find { |step| step["id"] == "tests" }
 watch_retry = before_evidence.last
 crown_env = "TEST_RUNNER_SLACKWATER_WATCH_REAL_CROWN"
 raise "hosted watch tests and retries must exercise the Digital Crown" unless
-  watch.dig("env", crown_env) == "1" &&
-    [watch_tests, watch_retry].all? { |step| step.fetch("env", {}).fetch(crown_env, "1") == "1" }
+  watch.dig("env", crown_env) == "${{ needs.route.outputs.watch_studio == 'true' && '0' || '1' }}" &&
+    [watch_tests, watch_retry].none? { |step| step.fetch("env", {}).key?(crown_env) }
 retry_if = "steps.tests.outputs.failed == 'true'"
 raise "only a completed watch test failure can request recovery on the same device" unless
   watch_retry.fetch("if") == retry_if &&
