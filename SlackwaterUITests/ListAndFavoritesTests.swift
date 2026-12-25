@@ -552,6 +552,12 @@ final class ListAndFavoritesTests: ScreenshotTestCase {
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "RR. Bridge"))
             .firstMatch.appears(within: 8), "the chooser pick did not open that station")
         save(app, "chooser-detail-link.png")
+        // The page opened while the sheet was still closing, and still answers the keyboard.
+        XCTAssert(app.descendants(matching: .any)["station-chooser"].firstMatch.disappears(within: 5))
+        let strip = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Tide timeline'")).firstMatch
+        let opened = settled { strip.value as? String }
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssertNotEqual(settled { strip.value as? String }, opened, "the arrow keys do not reach a page opened from a sheet")
 
         // The pick opened on top of the nearest station's page: back twice to
         // the list, which remembers it — the chosen station takes the place's
@@ -561,6 +567,9 @@ final class ListAndFavoritesTests: ScreenshotTestCase {
         // iPad sidebar carries the same string.
         goBack(app, to: app.otherElements["detail-header"].firstMatch.staticTexts
             .matching(NSPredicate(format: "label CONTAINS %@", "Bournedale")).firstMatch)
+        let returned = settled { strip.value as? String }
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssertNotEqual(settled { strip.value as? String }, returned, "the arrow keys do not come back with the page")
         goBack(app)
         let list = listContainer(app)
         XCTAssert(list.staticTexts["RR. Bridge"].firstMatch.appears(within: 5),

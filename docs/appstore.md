@@ -92,6 +92,7 @@ Neither the API nor `asc.mjs` covers these. Answer them before the first submiss
 - **Age rating.** The questionnaire has an API, but `asc.mjs` doesn't cover it. Nothing in the app rates above 4+.
 - **Pricing and availability.** Free, in the territories the data licences allow.
 - **Translated release notes.** A matching `<version>.<locale>.md` supplies What's New; otherwise the English notes are used. Check each listing locale against the selected build.
-- **Mac and iPhone Duo screenshots.** Capture and upload them through the UI using [the metadata guide](appstore-metadata.md#before-submission). The uploader handles iPhone, iPad and Watch only.
+- **iPhone Duo screenshots.** Capture and upload them through the UI using [the metadata guide](appstore-metadata.md#before-submission). The uploader handles iPhone, iPad and Watch only.
+- **Mac compatibility.** Verify Compatibility for the iPad app on Apple silicon Macs is a button under Pricing and Availability; [the metadata guide](appstore-metadata.md#before-submission) says when to click it.
 - **In-app purchases.** Attaching one to a version is a UI decision, and `submit` refuses a submission that holds one.
 - **Phased release** for updates after the first.

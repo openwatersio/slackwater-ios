@@ -4,7 +4,9 @@ import SwiftUI
 struct PremiumComparison: View {
     @ScaledMetric(relativeTo: .caption) private var column: CGFloat = 76
     private let free: [LocalizedStringKey] = [
-        "Every tide and current, every date, offline", "Home screen widgets", "The watch app",
+        "Every tide and current, every date, offline",
+        SettingsPlatform.current == .mac ? "Desktop widgets" : "Home screen widgets",
+        "The watch app",
     ]
 
     var body: some View {

@@ -68,6 +68,11 @@ import UIKit
     }
 }
 
+extension UIView {
+    /// Whether a text field in this view has the cursor.
+    var isEditingText: Bool { (isFirstResponder && self is UITextInput) || subviews.contains(where: \.isEditingText) }
+}
+
 struct TimelineScrubber: UIViewRepresentable {
     let data: TimelineData
     let geo: TimelineGeo
@@ -149,6 +154,51 @@ struct TimelineScrubber: UIViewRepresentable {
         private var scrubber: Coordinator? { delegate as? Coordinator }
         override func accessibilityIncrement() { scrubber?.step(self, by: Timeline.accessibilityStep) }
         override func accessibilityDecrement() { scrubber?.step(self, by: -Timeline.accessibilityStep) }
+
+        /// A detail's strip answers a keyboard's Left and Right (spec § 15) by holding first responder
+        /// while no text field does. The strip is chronological in every language, so they never mirror.
+        var takesArrowKeys = false {
+            didSet { if takesArrowKeys != oldValue { claimKeys() } }
+        }
+        private var editingEnded: NSObjectProtocol?
+
+        override var canBecomeFirstResponder: Bool { takesArrowKeys }
+        override var keyCommands: [UIKeyCommand]? {
+            guard takesArrowKeys else { return nil }
+            return [UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow].map {
+                let command = UIKeyCommand(input: $0, modifierFlags: [], action: #selector(arrowKey))
+                // The iPad and Mac focus system takes the arrows first otherwise.
+                command.wantsPriorityOverSystemBehavior = true
+                command.allowsAutomaticMirroring = false
+                return command
+            }
+        }
+        @objc private func arrowKey(_ command: UIKeyCommand) {
+            scrubber?.step(self, by: command.input == UIKeyCommand.inputLeftArrow
+                           ? -Timeline.accessibilityStep : Timeline.accessibilityStep)
+        }
+        /// Under a sheet the arrows belong to the sheet.
+        override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+            if action == #selector(arrowKey) { return window?.rootViewController?.presentedViewController == nil }
+            return super.canPerformAction(action, withSender: sender)
+        }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if let editingEnded { NotificationCenter.default.removeObserver(editingEnded) }
+            editingEnded = nil
+            guard window != nil else { return }
+            editingEnded = NotificationCenter.default.addObserver(
+                forName: UITextField.textDidEndEditingNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                // After the field has let go, and only if no other field took over.
+                Task { @MainActor [weak self] in self?.claimKeys() }
+            }
+            claimKeys()
+        }
+        private func claimKeys() {
+            guard takesArrowKeys, !isFirstResponder, let window, !window.isEditingText else { return }
+            becomeFirstResponder()
+        }
     }
 
     func makeUIView(context: Context) -> UIScrollView {
@@ -162,6 +212,9 @@ struct TimelineScrubber: UIViewRepresentable {
         // The strip's SwiftUI mask clips instead, so it can reach into a trailing bleed.
         sv.clipsToBounds = false
         sv.delegate = context.coordinator
+        sv.takesArrowKeys = stationID != nil
+        // Holding first responder would otherwise add UIKit's own paging and Home/End scrolling.
+        sv.allowsKeyboardScrolling = false
         // Nothing mounted until the first update with a real width — the
         // opening data can already span two chunks, and mounting every tile
         // of it would allocate their textures for one throwaway frame.

@@ -119,6 +119,28 @@ final class PrintableTablesUITests: ScreenshotTestCase {
         save(app, "printable-share.png")
     }
 
+    /// The Mac's share menu has no Print, so the sheet carries its own button there.
+    func testOnAMacThePrintButtonOpensThePrintPanel() {
+        let app = launch("-locDenied", "-seedPremium", "-settingsPlatform", "mac")
+        openFridayHarbor(app)
+        openSheet(app)
+        _ = waitForPage(app)
+        save(app, "printable-week-mac.png")
+        app.buttons["printable-print"].firstMatch.tap()
+        XCTAssert(app.staticTexts["Printer"].firstMatch.appears(within: 10), "the print panel did not open")
+        save(app, "printable-print-mac.png")
+    }
+
+    /// ⌘P reaches the sheet, though the chart under it holds first responder.
+    func testOnAMacCommandPOpensThePrintPanel() {
+        let app = launch("-locDenied", "-seedPremium", "-settingsPlatform", "mac")
+        openFridayHarbor(app)
+        openSheet(app)
+        _ = waitForPage(app)
+        app.typeKey("p", modifierFlags: .command)
+        XCTAssert(app.staticTexts["Printer"].firstMatch.appears(within: 10), "⌘P did not open the print panel")
+    }
+
     /// The header's share button is unchanged: it still sends the link, which
     /// iOS offers to copy and has nothing to print.
     func testTheDetailShareButtonStillSendsTheLink() {
