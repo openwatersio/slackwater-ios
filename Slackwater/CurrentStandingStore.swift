@@ -19,34 +19,41 @@ import SlackwaterKit
     /// is the question the sheet is asking anyway.
     private(set) var floodMonths: [YearFigure.Month] = []
     private(set) var ebbMonths: [YearFigure.Month] = []
-    private var loaded: String?
-    private var loadedYear: String?
+    private var loaded: CurrentStationRecord?
+    private var loadedYear: CurrentStationRecord?
+    /// The record last asked for. A refit replaces it, and the older fit's scan can finish last.
+    private var wanted: CurrentStationRecord?
+    private var wantedYear: CurrentStationRecord?
 
     func load(record: CurrentStationRecord, around date: Date) async {
-        guard loaded != record.id else { return }
+        wanted = record
+        guard loaded != record else { return }
         let w = TideStanding.window(around: date, tz: record.tz)
         let station = record.engineStation
         let events = await Task.detached(priority: .userInitiated) {
             station.events(from: w.start, to: w.end)
         }.value
+        guard wanted == record else { return }
         floods = CurrentStanding.peaks(events, kind: .maxFlood)
         ebbs = CurrentStanding.peaks(events, kind: .maxEbb)
         window = w
-        loaded = record.id
+        loaded = record
     }
 
     /// The year, scanned only when the sheet that shows it opens — the tile
     /// reads no months, and this is the most expensive thing here.
     func loadYear(record: CurrentStationRecord, around date: Date) async {
-        guard loadedYear != record.id else { return }
+        wantedYear = record
+        guard loadedYear != record else { return }
         let w = TideStanding.yearWindow(around: date, tz: record.tz)
         let station = record.engineStation, tz = record.tz
         let events = await Task.detached(priority: .userInitiated) {
             station.events(from: w.start, to: w.end)
         }.value
+        guard wantedYear == record else { return }
         floodMonths = YearFigure.months(CurrentStanding.peaks(events, kind: .maxFlood), tz: tz, window: w)
         ebbMonths = YearFigure.months(CurrentStanding.peaks(events, kind: .maxEbb), tz: tz, window: w)
-        loadedYear = record.id
+        loadedYear = record
     }
 
     func months(_ kind: CurrentEventKind) -> [YearFigure.Month] {

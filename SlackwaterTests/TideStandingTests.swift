@@ -112,6 +112,25 @@ import SlackwaterKit
         XCTAssertFalse(store.months.isEmpty, "the fitted record's year was never scanned")
     }
 
+    /// A refit replaces the record while the older one is still being scanned.
+    /// The empty record scans at once, so the older scan always finishes last.
+    func testAnOlderRecordsScanNeverReplacesTheLatest() async {
+        let s = station
+        let latest = TideStationRecord(id: s.id, name: s.name, region: s.region, aliases: s.aliases,
+                                       latitude: s.latitude, longitude: s.longitude, timezone: s.timezone,
+                                       chartDatum: s.chartDatum, datumOffset: 0, constituents: [])
+        let store = TideStandingStore(), at = at
+        let olderScan = Task { await store.load(record: s, around: at) }
+        let olderYear = Task { await store.loadYear(record: s, around: at) }
+        await Task.yield()
+        await store.load(record: latest, around: at)
+        await store.loadYear(record: latest, around: at)
+        await olderScan.value
+        await olderYear.value
+        XCTAssertTrue(store.extremes.isEmpty, "the older record's scan replaced the latest")
+        XCTAssertTrue(store.months.isEmpty, "the older record's year replaced the latest")
+    }
+
     // MARK: - The Range tile's caption
 
     /// Real standings rather than fixtures: the caption rule is only

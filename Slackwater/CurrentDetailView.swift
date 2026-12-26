@@ -118,7 +118,7 @@ struct CurrentDetailView: View {
                                 VStack(spacing: 12) {
                                     if let gate = provisionalGate {
                                         ChsDownloadNotice(stationID: gate.id, tz: tz, gate: gate)
-                                    } else if let gate = record.chsGate, let bound = gate.slackBoundMinutes {
+                                    } else if let gate = record.chsGate, let bound = service.slackBound(gate) {
                                         Text(gate.boundHeadline(minutes: bound))
                                             .font(.caption).foregroundStyle(SN.foam.opacity(0.7))
                                             .multilineTextAlignment(.center)
@@ -194,7 +194,7 @@ struct CurrentDetailView: View {
             // After the strip, never before it: the scan only feeds a tile
             // caption and the sheet behind it, and the curve is what the
             // reader is waiting for.
-            .task(id: record.id) {
+            .task(id: record) {
                 await standings.load(record: record, around: live)
                 // The year costs about a second and only the sheet shows it.
                 await standings.loadYear(record: record, around: live)

@@ -16,9 +16,12 @@
 //
 // Deviations from the web, and why: no `paused` (the web pauses to protect a
 // scarce IWLS *daily* request budget it re-spends every week; here a station
-// is fitted once and is then offline forever, so there is nothing to ration),
-// and no `resetAll`/cache horizon (the web re-downloads a rolling 7-day cache;
-// a fitted harmonic model does not expire).
+// is fitted once and is then offline until an engine changes its recipe, so
+// there is nothing to ration), and no `resetAll`/cache horizon (the web
+// re-downloads a rolling 7-day cache; a fitted harmonic model does not expire).
+//
+// A model from an earlier recipe still works, so its job stays `.ready` and is
+// marked `outdated`. `nextRefit` hands those out once nothing is pending.
 import Foundation
 
 enum ChsJobStatus { case pending, downloading, ready, failed }
@@ -41,8 +44,13 @@ struct ChsJob: Identifiable, Hashable {
     var attempts = 0
     var retryAfter: Date?
     var lastError: String?
+    /// The stored model came from an earlier recipe: usable, and due a quiet refit.
+    var outdated = false
     var done = 0
     var total = 0
+
+    /// Waiting its turn, for a first download or a quiet refit.
+    var waits: Bool { status == .pending || status == .ready && outdated }
 
     var downloadProgress: Double {
         status == .ready ? 10 : total > 0 ? min(10, max(0, Double(done) / Double(total) * 10)) : 0
@@ -89,6 +97,32 @@ struct ChsQueue {
             if let empty = pending.first(where: { !$0.isCurrent && !previewedIDs.contains($0.id) }) { return empty }
         }
         return pending.first
+    }
+
+    /// The first usable station due a refit, in queue order. One that failed waits out its own backoff.
+    func nextRefit(at now: Date = appNow()) -> ChsJob? {
+        jobs.first { $0.status == .ready && $0.outdated && ($0.retryAfter ?? .distantPast) <= now }
+    }
+
+    /// A refit failed for now: only this station waits, and it stays ready throughout.
+    mutating func deferRefit(_ id: String, at now: Date = appNow()) {
+        guard let i = jobs.firstIndex(where: { $0.id == id }) else { return }
+        jobs[i].attempts += 1
+        jobs[i].retryAfter = now.addingTimeInterval(Self.backoff(attempts: jobs[i].attempts))
+    }
+
+    mutating func setOutdated(_ id: String, _ outdated: Bool) {
+        guard let i = jobs.firstIndex(where: { $0.id == id }) else { return }
+        jobs[i].outdated = outdated
+    }
+
+    /// The run left this job unfinished. A station with a usable model goes back
+    /// to ready, still outdated; any other waits for its download again. Returns
+    /// whether it was a refit.
+    mutating func interrupt(_ id: String) -> Bool {
+        guard let job = job(id) else { return false }
+        set(id, job.outdated ? .ready : .pending)
+        return job.outdated
     }
 
     func status(_ id: String) -> ChsJobStatus? { jobs.first { $0.id == id }?.status }
@@ -193,7 +227,7 @@ struct ChsQueue {
 
     func earliestRetry(after now: Date = appNow()) -> Date? {
         jobs.compactMap { job in
-            guard job.status == .pending, let due = job.retryAfter, due > now else { return nil }
+            guard job.waits, let due = job.retryAfter, due > now else { return nil }
             return due
         }.min()
     }
@@ -203,7 +237,7 @@ struct ChsQueue {
     /// under a pinned Debug clock, which stands still at the instant it was
     /// given.
     mutating func releaseRetries(dueBy due: Date) {
-        for i in jobs.indices where jobs[i].status == .pending && (jobs[i].retryAfter ?? .distantFuture) <= due {
+        for i in jobs.indices where jobs[i].waits && (jobs[i].retryAfter ?? .distantFuture) <= due {
             jobs[i].retryAfter = nil
         }
     }
@@ -213,7 +247,7 @@ struct ChsQueue {
     }
 
     mutating func clearBackoffs() {
-        for i in jobs.indices where jobs[i].status == .pending {
+        for i in jobs.indices where jobs[i].waits {
             jobs[i].retryAfter = nil
             jobs[i].attempts = 0
         }

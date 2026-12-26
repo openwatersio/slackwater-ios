@@ -21,14 +21,20 @@ import SlackwaterKit
     /// by id alone: a CHS port's preview identity shares its fitted record's
     /// id but has no constituents, and the same view receives both.
     private var loaded: TideStationRecord?
+    /// The record last asked for. A refit replaces it, and the older fit's scan can finish last.
+    private var wanted: TideStationRecord?
+    private var wantedYear: TideStationRecord?
 
     func load(record: TideStationRecord, around date: Date) async {
+        wanted = record
         guard loaded != record else { return }
         let w = TideStanding.window(around: date, tz: record.tz)
         let station = record.engineStation
-        extremes = await Task.detached(priority: .userInitiated) {
+        let scanned = await Task.detached(priority: .userInitiated) {
             station.extremes(from: w.start, to: w.end)
         }.value
+        guard wanted == record else { return }
+        extremes = scanned
         window = w
         loaded = record
     }
@@ -58,13 +64,16 @@ import SlackwaterKit
     /// across the year; Portland, which has them, varies 1.16×. The gate was
     /// hiding the stronger signal and showing the weaker one.
     func loadYear(record: TideStationRecord, around date: Date) async {
+        wantedYear = record
         guard loadedYear != record else { return }
         let w = TideStanding.yearWindow(around: date, tz: record.tz)
         let station = record.engineStation, tz = record.tz
-        months = await Task.detached(priority: .userInitiated) {
+        let scanned = await Task.detached(priority: .userInitiated) {
             YearFigure.months(station.extremes(from: w.start, to: w.end)
                 .map { Peak(time: $0.time, magnitude: $0.height) }, tz: tz, window: w)
         }.value
+        guard wantedYear == record else { return }
+        months = scanned
         loadedYear = record
     }
 

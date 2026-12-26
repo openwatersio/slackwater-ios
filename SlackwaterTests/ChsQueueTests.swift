@@ -4,6 +4,7 @@
 // failed station re-queues it.
 import XCTest
 import Combine
+import SlackwaterKit
 @testable import Slackwater
 
 final class ChsQueueTests: XCTestCase {
@@ -81,6 +82,256 @@ final class ChsQueueTests: XCTestCase {
         service.setAllCurrents(true)
         service.setAllCurrents(false)
         XCTAssertNotNil(service.queue.job(key("chs-johnstone-strait-central")), "unchecking bulk work must keep the earlier automatic download")
+    }
+
+    private func storedPort(recipe: String?) throws -> ChsStationInfo {
+        let port = try XCTUnwrap(ChsStationInfo.all.first {
+            ChsModelStore.load($0.id) == nil && ChsModelStore.loadTidePreview($0.id) == nil
+        })
+        try ChsModelStore.save(ChsModel(
+            stationID: port.id, iwlsID: "test", iwlsName: "Test", fittedAt: t0, fitStartMs: 0, fitEndMs: 1,
+            recipe: recipe, offset: 1, rms: 0.01, constituents: [Con(name: "M2", amplitude: 1, phase: 0)]))
+        return port
+    }
+
+    @MainActor
+    func testAnOutdatedTideFitKeepsShowingWhileItWaitsForAnother() throws {
+        for recipe in [nil, "bb3c78ac6991"] {
+            let markers = savedDownloadMarkers()
+            let port = try storedPort(recipe: recipe)
+            defer { restoreDownloadMarkers(markers); try? FileManager.default.removeItem(at: ChsModelStore.url(port.id)) }
+            let service = ChsFitService()
+            defer { service.resetOnlineStateForTesting() }
+            guard case .fitted = service.state(port.id) else { return XCTFail("the old fit must stay on screen") }
+            XCTAssertEqual(service.queue.status(port.id), .ready, "a working port must not read as waiting for a download")
+            XCTAssertTrue(service.queue.job(port.id)?.outdated == true, "the port must be fitted again")
+        }
+    }
+
+    @MainActor
+    func testAnOutdatedGateFitKeepsShowingWhileItWaitsForAnother() throws {
+        let markers = savedDownloadMarkers()
+        let gate = try XCTUnwrap(ChsCurrentGateInfo.all.first { $0.isBounded })
+        try? FileManager.default.removeItem(at: ChsModelStore.url(gate.id, suffix: "-current"))
+        try ChsModelStore.saveCurrent(ChsModel(
+            stationID: gate.id, iwlsID: "test", iwlsName: "Test", fittedAt: t0, fitStartMs: 0, fitEndMs: 1,
+            fitDays: gate.fitDays, recipe: "bb3c78ac6991", floodDirection: 45, ebbDirection: 225,
+            offset: 0, rms: 0.01, constituents: [Con(name: "M2", amplitude: 1, phase: 0)]))
+        defer { restoreDownloadMarkers(markers); try? FileManager.default.removeItem(at: ChsModelStore.url(gate.id, suffix: "-current")) }
+        let service = ChsFitService()
+        defer { service.resetOnlineStateForTesting() }
+        guard case .fitted = service.currentState(gate.id) else { return XCTFail("the old fit must stay on screen") }
+        XCTAssertEqual(service.queue.status(gate.id), .ready)
+        XCTAssertTrue(service.queue.job(gate.id)?.outdated == true, "the gate must be fitted again")
+        XCTAssertEqual(service.slackBound(gate), gate.slackBoundMinutes.map { $0 + 5 })
+        let other = try XCTUnwrap(ChsCurrentGateInfo.all.first { $0.isBounded && $0.id != gate.id })
+        XCTAssertEqual(service.slackBound(other), other.slackBoundMinutes)
+        XCTAssertFalse(service.isProvisional(gate.id))
+    }
+
+    private func samples(from start: Date, days: Int, without gap: Range<Int> = 0..<0, value: (Double) -> Double) -> [ChsSample] {
+        (0...days * 96).filter { !gap.contains($0 / 96) }.map {
+            let t = start.timeIntervalSince1970 + Double($0) * 900
+            return ChsSample(t: t * 1000, v: value(t))
+        }
+    }
+
+    func testOnlyAWholeWindowCounts() {
+        let end = t0.addingTimeInterval(60 * 86_400)
+        func covers(_ s: [ChsSample]) -> Bool { ChsFitService.coversWindow(s, start: t0, end: end, sampleMinutes: 15) }
+        let all = samples(from: t0, days: 60) { _ in 1 }
+        XCTAssertTrue(covers(all))
+        XCTAssertTrue(covers(all.enumerated().filter { $0.offset % 20 != 7 }.map(\.element)), "scattered gaps don't matter")
+        XCTAssertFalse(covers(samples(from: t0, days: 60, without: 0..<2) { _ in 1 }), "missing at the start")
+        XCTAssertFalse(covers(samples(from: t0, days: 60, without: 30..<32) { _ in 1 }), "missing in the middle")
+        XCTAssertFalse(covers(samples(from: t0, days: 60, without: 58..<61) { _ in 1 }), "missing at the end")
+        XCTAssertFalse(covers(all.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)), "thin throughout")
+        XCTAssertFalse(covers([]))
+    }
+
+    @MainActor
+    func testARefitFromMissingWeeksNeverReplacesAWorkingFit() async throws {
+        let markers = savedDownloadMarkers()
+        let port = try storedPort(recipe: "bb3c78ac6991")
+        let gate = try XCTUnwrap(ChsCurrentGateInfo.all.first { $0.isBounded })
+        try ChsModelStore.saveCurrent(ChsModel(
+            stationID: gate.id, iwlsID: "test", iwlsName: "Test", fittedAt: t0, fitStartMs: 0, fitEndMs: 1,
+            fitDays: gate.fitDays, recipe: "bb3c78ac6991", floodDirection: 45, ebbDirection: 225,
+            offset: 0, rms: 0.01, constituents: [Con(name: "M2", amplitude: 1, phase: 0)]))
+        defer {
+            restoreDownloadMarkers(markers)
+            try? FileManager.default.removeItem(at: ChsModelStore.url(port.id))
+            try? FileManager.default.removeItem(at: ChsModelStore.url(gate.id, suffix: "-current"))
+        }
+        let service = ChsFitService()
+        defer { service.resetOnlineStateForTesting() }
+        func assertWaits(_ message: String, _ work: () async throws -> Void) async {
+            do { try await work(); XCTFail(message) } catch { XCTAssertFalse(ChsError.isPermanent(error), "it must be tried again: \(error)") }
+        }
+
+        let tideEnd = t0.addingTimeInterval(ChsFitService.tideFitDays * 86_400)
+        let days = Int(ChsFitService.tideFitDays)
+        let height: (Double) -> Double = { 3 + sin($0 / 7_115) }
+        await assertWaits("a port") {
+            try service.requireFullWindow(self.samples(from: self.t0, days: days, without: 14..<28, value: height),
+                                          for: port.id, name: port.name, start: self.t0, end: tideEnd, sampleMinutes: 15)
+        }
+        try service.requireFullWindow(samples(from: t0, days: days, value: height),
+                                      for: port.id, name: port.name, start: t0, end: tideEnd, sampleMinutes: 15)
+
+        let gateEnd = t0.addingTimeInterval(210 * 86_400)
+        let station = IwlsStation(id: "test", officialName: "Test", latitude: 0, longitude: 0, timeSeries: [], code: nil)
+        let speeds = samples(from: t0, days: 210) { 2 * abs(sin($0 / 7_115)) }
+        let bearing: (Double) -> Double = { sin($0 / 7_115) >= 0 ? 45 : 225 }
+        func fit(_ dirs: [ChsSample], for gate: ChsCurrentGateInfo) async throws -> ChsModel {
+            try await service.model(gate: gate, station: station, flood: 45, ebb: 225, start: self.t0, end: gateEnd,
+                                    fitDays: gate.fitDays, speeds: speeds, dirs: dirs, fitter: ChsFitter())
+        }
+        let partial = samples(from: t0, days: 210, without: 70..<84, value: bearing)
+        await assertWaits("a gate whose directions are missing") { _ = try await fit(partial, for: gate) }
+        let full = try await fit(samples(from: t0, days: 210, value: bearing), for: gate)
+        XCTAssertEqual(full.recipe, ChsCurrentFit.stamp)
+        let other = try XCTUnwrap(ChsCurrentGateInfo.all.first { !$0.isOnline && $0.id != gate.id && service.currentRecords[$0.id] == nil })
+        _ = try await fit(partial, for: other)
+    }
+
+    @MainActor
+    func testAWatchTakesAnEarlierFullFitOverA60DayAnswerOnly() throws {
+        let markers = savedDownloadMarkers()
+        let gate = try XCTUnwrap(ChsCurrentGateInfo.all.first(where: \.offersProvisional))
+        let job = ChsJob(id: gate.id, name: gate.name, region: gate.region, isCurrent: true,
+                         latitude: gate.latitude, longitude: gate.longitude, fitDays: gate.fitDays)
+        let url = ChsModelStore.url(gate.id, suffix: "-current")
+        defer { restoreDownloadMarkers(markers); try? FileManager.default.removeItem(at: url) }
+        func model(days: Double, recipe: String = ChsCurrentFit.stamp) -> ChsModel {
+            ChsModel(stationID: gate.id, iwlsID: "test", iwlsName: "Test", fittedAt: t0, fitStartMs: 0, fitEndMs: 1,
+                     fitDays: days, recipe: recipe, floodDirection: 45, ebbDirection: 225,
+                     offset: 0, rms: 0.01, constituents: [Con(name: "M2", amplitude: 1, phase: 0)])
+        }
+        let earlier = model(days: gate.fitDays, recipe: "bb3c78ac6991")
+        for (days, taken) in [(60.0, true), (gate.fitDays, false)] {
+            try ChsModelStore.saveCurrent(model(days: days))
+            let service = ChsFitService()
+            defer { service.resetOnlineStateForTesting() }
+            XCTAssertEqual(service.improves(earlier, for: job), taken, "holding \(days) days")
+            XCTAssertTrue(service.improves(model(days: gate.fitDays), for: job))
+        }
+        try FileManager.default.removeItem(at: url)
+        let empty = ChsFitService()
+        defer { empty.resetOnlineStateForTesting() }
+        XCTAssertTrue(empty.improves(earlier, for: job))
+    }
+
+    @MainActor
+    func testACurrentTideFitIsNotDownloadedAgain() throws {
+        let markers = savedDownloadMarkers()
+        let port = try storedPort(recipe: ChsModel.tideRecipe)
+        defer { restoreDownloadMarkers(markers); try? FileManager.default.removeItem(at: ChsModelStore.url(port.id)) }
+        let service = ChsFitService()
+        defer { service.resetOnlineStateForTesting() }
+        XCTAssertEqual(service.queue.status(port.id), .ready)
+        XCTAssertTrue(service.queue.job(port.id)?.outdated == false)
+    }
+
+    func testRefitsWaitForEveryDownloadAndSurviveNarrowing() {
+        func job(_ id: String, _ status: ChsJobStatus, outdated: Bool = false) -> ChsJob {
+            var job = ChsJob(id: id, name: id, region: "", isCurrent: false, latitude: 48, longitude: -123, fitDays: 60)
+            job.status = status; job.outdated = outdated
+            return job
+        }
+        var queue = ChsQueue([job("old", .ready, outdated: true), job("new", .pending), job("done", .ready)])
+        XCTAssertEqual(queue.nextPending(previewedIDs: [])?.id, "new", "an outdated port must not pass a port with nothing")
+        XCTAssertEqual(queue.nextRefit()?.id, "old")
+        XCTAssertEqual(queue.ready, 2)
+        XCTAssertFalse(queue.retainDownloads([]))
+        XCTAssertEqual(queue.jobs.map(\.id), ["old", "done"], "narrowing keeps completed downloads, outdated or not")
+        queue.setOutdated("old", false)
+        XCTAssertNil(queue.nextRefit())
+    }
+
+    func testAnInterruptedRefitGoesBackToReadyNotToDownloading() {
+        func job(_ id: String, outdated: Bool) -> ChsJob {
+            var job = ChsJob(id: id, name: id, region: "", isCurrent: false, latitude: 48, longitude: -123, fitDays: 60)
+            job.status = .downloading; job.outdated = outdated
+            return job
+        }
+        var queue = ChsQueue([job("refit", outdated: true), job("new", outdated: false)])
+        XCTAssertTrue(queue.interrupt("refit"))
+        XCTAssertEqual(queue.status("refit"), .ready)
+        XCTAssertEqual(queue.nextRefit()?.id, "refit", "it must be tried again")
+        XCTAssertFalse(queue.interrupt("new"))
+        XCTAssertEqual(queue.status("new"), .pending)
+    }
+
+    func testAFailedRefitWaitsAloneAndStaysReady() {
+        func job(_ id: String) -> ChsJob {
+            var job = ChsJob(id: id, name: id, region: "", isCurrent: false, latitude: 48, longitude: -123, fitDays: 60)
+            job.status = .ready; job.outdated = true
+            return job
+        }
+        var queue = ChsQueue([job("a"), job("b")])
+        queue.deferRefit("a", at: t0)
+        XCTAssertEqual(queue.status("a"), .ready)
+        XCTAssertEqual(queue.nextRefit(at: t0)?.id, "b", "one station's failure must not stop the others")
+        queue.setOutdated("b", false)
+        XCTAssertNil(queue.nextRefit(at: t0))
+        XCTAssertEqual(queue.earliestRetry(after: t0), t0.addingTimeInterval(ChsQueue.backoff(attempts: 1)))
+        queue.clearBackoffs()
+        XCTAssertEqual(queue.nextRefit(at: t0)?.id, "a", "a reconnection tries again at once")
+    }
+
+    @MainActor
+    func testAnOnlineGateDownloadHoldsRefits() throws {
+        let markers = savedDownloadMarkers()
+        let port = try storedPort(recipe: nil)
+        defer { restoreDownloadMarkers(markers); try? FileManager.default.removeItem(at: ChsModelStore.url(port.id)) }
+        let service = ChsFitService()
+        defer { service.resetOnlineStateForTesting() }
+        let fetch = Task<ChsOnlineWindow, Error> { throw CancellationError() }
+        service.setOnlineFetch(fetch, for: "chs-test")
+        XCTAssertNil(service.nextRefit(constrained: false))
+        XCTAssertThrowsError(try service.yieldRefit(port.id, constrained: false))
+        service.setOnlineFetch(nil, for: "chs-test")
+        XCTAssertNotNil(service.nextRefit(constrained: false))
+    }
+
+    @MainActor
+    func testARefitYieldsToAWaitingDownload() throws {
+        let markers = savedDownloadMarkers()
+        let port = try storedPort(recipe: nil)
+        defer { restoreDownloadMarkers(markers); try? FileManager.default.removeItem(at: ChsModelStore.url(port.id)) }
+        let service = ChsFitService()
+        defer { service.resetOnlineStateForTesting() }
+        XCTAssertNoThrow(try service.yieldRefit(port.id, constrained: false))
+        XCTAssertThrowsError(try service.yieldRefit(port.id, constrained: true), "Low Data Mode stops a running refit")
+        let empty = try XCTUnwrap(ChsStationInfo.all.first { service.queue.job($0.id) == nil && ChsModelStore.load($0.id) == nil })
+        service.promote(empty.id)
+        XCTAssertThrowsError(try service.yieldRefit(port.id, constrained: false), "a waiting download comes first")
+        XCTAssertNoThrow(try service.yieldRefit(empty.id, constrained: true), "a first download never yields")
+    }
+
+    @MainActor
+    func testLowDataModeSkipsRefits() throws {
+        let markers = savedDownloadMarkers()
+        let port = try storedPort(recipe: nil)
+        defer { restoreDownloadMarkers(markers); try? FileManager.default.removeItem(at: ChsModelStore.url(port.id)) }
+        let service = ChsFitService()
+        defer { service.resetOnlineStateForTesting() }
+        XCTAssertNil(service.nextRefit(constrained: true))
+        XCTAssertNotNil(service.nextRefit(constrained: false))
+    }
+
+    @MainActor
+    func testACancelledPortKeepsItsOutdatedFitWithoutDownloading() throws {
+        let markers = savedDownloadMarkers()
+        let port = try storedPort(recipe: nil)
+        defer { restoreDownloadMarkers(markers); try? FileManager.default.removeItem(at: ChsModelStore.url(port.id)) }
+        AppGroup.defaults.set([port.id], forKey: AppGroup.cancelledDownloadsKey)
+        AppGroup.defaults.removeObject(forKey: AppGroup.requestedDownloadsKey)
+        let service = ChsFitService()
+        defer { service.resetOnlineStateForTesting() }
+        guard case .fitted = service.state(port.id) else { return XCTFail("cancelling must not hide a usable fit") }
+        XCTAssertTrue(service.queue.job(port.id)?.outdated == false, "a cancelled download must not restart by itself")
     }
 
     func testNewerCacheClearsStaleIncompleteCooldown() {
