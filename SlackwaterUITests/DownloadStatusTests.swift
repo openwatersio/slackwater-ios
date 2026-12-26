@@ -39,6 +39,11 @@ final class DownloadStatusTests: ScreenshotTestCase {
     func testSearchKeepsEveryStationAfterItsDownloadFinishes() {
         let app = launch(["-chsResetModels", "-connectivityOnline", "-chsFixture", UUID().uuidString,
                           "-fixLat", "48.4235", "-fixLon", "-123.3705"])
+        // These downloads would turn the nearby cards live for the next test on this simulator.
+        addTeardownBlock { @MainActor in
+            app.terminate()
+            self.launch("-chsResetModels").terminate()
+        }
         openSearch(app, "gorge at")
         // A finished card drops its download status, and so does one that vanished.
         let unfinished = app.descendants(matching: .any).matching(NSPredicate(

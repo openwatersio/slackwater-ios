@@ -253,12 +253,15 @@ final class OfflineTransitionTests: ScreenshotTestCase {
     func testTideFitPersistsOffline() {
         let (app, token) = fixture("hold-first", "chs-victoria", fix: ("48.4235", "-123.3705"))
         openSearch(app, "victoria")
+        // Prince Edward Island has a Victoria too, still waiting to download.
+        let downloaded = app.staticTexts.matching(NSPredicate(
+            format: "label == 'Victoria' AND NOT identifier BEGINSWITH 'chs-pending-'")).firstMatch
         let pending = app.descendants(matching: .any)["chs-pending-chs-victoria"].firstMatch
         XCTAssert(pending.appears(within: 10))
         XCTAssert(app.progressIndicators["chs-pending-chs-victoria"].firstMatch.exists)
         releaseFixture(token, "chs-victoria-first-chunk")
         XCTAssert(pending.disappears(within: 30), "fixture tide fit never landed")
-        pickSearchResult(app, app.staticTexts["Victoria"].firstMatch)
+        pickSearchResult(app, downloaded)
         XCTAssert(app.staticTexts["Today"].appears(within: 5))
         XCTAssert(app.staticTexts.matching(NSPredicate(
             format: "label CONTAINS 'computed on this device'"
@@ -268,7 +271,7 @@ final class OfflineTransitionTests: ScreenshotTestCase {
         app.launchArguments = testArguments(["-nowOffsetDays", "4.5"])
         app.launch()
         openSearch(app, "victoria")
-        pickSearchResult(app, app.staticTexts["Victoria"].firstMatch)
+        pickSearchResult(app, downloaded)
         XCTAssert(app.staticTexts["Today"].appears(within: 5))
         XCTAssertFalse(scheduleValues(app, "\\b\\d+\\.\\d+ (?:ft|m)\\b").isEmpty)
         XCTAssert(app.staticTexts.matching(NSPredicate(

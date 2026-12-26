@@ -22,8 +22,7 @@ final class MaxSheetTests: ScreenshotTestCase {
 
         let tile = nextMaxTile(app)
         XCTAssert(tile.appears(within: 10), "no Next max tile")
-        tile.tap()
-        XCTAssert(app.navigationBars["Next max"].appears(within: 5),
+        XCTAssert(openSheet(app, "Next max", from: tile),
                   "the Next max tile did not open its sheet — it is inert again")
         for id in ["max-section-peaks", "max-section-year"] {
             XCTAssert(app.descendants(matching: .any)[id].appears(within: 15), "\(id) missing")
