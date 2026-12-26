@@ -121,6 +121,7 @@ jobs:
           ruby scripts/nightly-workflow.test.rb
           sudo apt-get update && sudo apt-get install -y zsh
           zsh scripts/promote-nightly.test.sh
+          bash scripts/nightly-wait.test.sh
           ruby scripts/promote-workflow.test.rb
           ruby scripts/release-sync-workflow.test.rb
           node --test scripts/release-sync.test.mjs

@@ -21,6 +21,7 @@ workflow_step() {
   ruby -ryaml -e 'puts YAML.safe_load(File.read(ARGV[0]), aliases: true).dig("jobs", ARGV[1], "steps").find { |step| step[ARGV[2]] == ARGV[3] }.fetch("run")' "$ROOT/.github/workflows/nightly.yml" "$@"
 }
 (cd "$ROOT" && RUNNER_TEMP=$TMP bash -e -c "$(workflow_step release name 'Preserve the release scripts')")
+(cd "$ROOT" && RUNNER_TEMP=$TMP bash -e -c "$(workflow_step wait name 'Preserve the wait script')")
 # Load the copied client before installing the Node stub to catch missing imports.
 node "$TMP/asc.mjs" > /dev/null
 
@@ -129,6 +130,10 @@ if [[ "$1 $2" == 'api user' ]]; then
   [[ $GH_TOKEN == test-release-token ]] || { print -u2 'HTTP 401'; exit 1; }
   exit 0
 fi
+if [[ "$1" == api && $2 == */workflows/nightly.yml/runs* ]]; then
+  print "$NIGHTLY_LATEST_RUN"
+  exit
+fi
 if [[ "$1" == api ]]; then
   [[ ${NIGHTLY_API_ERROR:-} != yes ]] || exit 1
   python3 - "$NIGHTLY_REPO" "$*" <<'PYGH'
@@ -169,13 +174,17 @@ export TEST_RELEASE_TOKEN=test-release-token
 fail() { print -u2 "check failed: $1"; exit 1; }
 CHECK_CREDENTIAL=$(workflow_step authorize name 'Check the Nightly release credential')
 BUILD_COMMAND=$(workflow_step release id build)
+WAIT_COMMAND=$(workflow_step wait name 'Wait for processing and attach the release notes')
 PUBLISH_COMMAND=$(workflow_step publish name 'Create the prerelease')
+build_output() { sed -n "s/^$1=//p" "$STATE/build-output"; }
+wait_nightly() (
+  cd "$REPO"
+  NIGHTLY_VERSION=$(build_output version) NIGHTLY_BUILD=$(build_output build) bash -e -c "$WAIT_COMMAND"
+)
 publish_nightly() (
   cd "$REPO"
-  local tag_line title_line
-  { IFS= read -r tag_line; IFS= read -r title_line; } < "$STATE/build-output"
   export NIGHTLY_SHA=$(git rev-parse HEAD)
-  GH_TOKEN=$TEST_RELEASE_TOKEN NIGHTLY_TAG=${tag_line#tag=} NIGHTLY_TITLE=${title_line#title=} bash -e -c "$PUBLISH_COMMAND"
+  GH_TOKEN=$TEST_RELEASE_TOKEN NIGHTLY_TAG=$(build_output tag) NIGHTLY_TITLE=$(build_output title) bash -e -c "$PUBLISH_COMMAND"
 )
 nightly() (
   cd "$REPO"
@@ -183,7 +192,9 @@ nightly() (
   : > "$GITHUB_OUTPUT"
   GH_TOKEN=$TEST_RELEASE_TOKEN bash -e -c "$CHECK_CREDENTIAL" || return $?
   bash -e -c "$BUILD_COMMAND" || return $?
-  [[ ! -s "$GITHUB_OUTPUT" ]] || publish_nightly
+  [[ -s "$GITHUB_OUTPUT" ]] || return 0
+  wait_nightly || return $?
+  publish_nightly
 )
 new_commit() { print "$1" >> "$REPO/app.txt"; git -C "$REPO" commit -qam "$1"; }
 
@@ -227,7 +238,17 @@ diff -u <(printf 'upload:39\nrelease:nightly-1.13.0-39\n') "$STATE/events"
 git -C "$REPO" diff --quiet
 grep -q 'Feature after release' "$REPO/build/nightly-notes.md"
 
-# Nothing new since the tag: no upload.
+# A released commit is skipped at selection, before a macOS runner is needed.
+output=$(select_candidate "$head")
+[[ $output == *'No changes since nightly-1.13.0-39'* && ! -s "$STATE/output" ]] || fail "selected a released commit: $output"
+git -C "$REPO" tag v1.13.1-test "$head"
+git -C "$REPO" tag -d nightly-1.13.0-39 > /dev/null
+output=$(select_candidate "$head")
+[[ $output == *'No changes since v1.13.1-test'* && ! -s "$STATE/output" ]] || fail "selected a commit with a version tag: $output"
+git -C "$REPO" tag nightly-1.13.0-39 "$head"
+git -C "$REPO" tag -d v1.13.1-test > /dev/null
+
+# Rerunning only the upload job after the tag uploads nothing.
 before=$(wc -l < "$STATE/events")
 nightly
 [[ $(wc -l < "$STATE/events") == $before ]]
@@ -259,6 +280,20 @@ output=$(nightly 2>&1) && fail 'an unlisted build passed'
 [[ $output == *'never listed on App Store Connect after 15 minutes'* ]] || fail "$output"
 [[ $(< "$STATE/unlisted") == 68 ]] || fail 'listing wait exceeded its budget'
 rm "$STATE/unlisted"
+
+# Rerunning only the wait finishes the same build without another upload.
+print 99 > "$STATE/unlisted"
+output=$(wait_nightly 2>&1) && fail 'a rerun passed an unlisted build'
+print 1 > "$STATE/unlisted"
+before=$(wc -l < "$STATE/events")
+wait_nightly
+[[ $(wc -l < "$STATE/events") == $before ]] || fail 'rerunning the wait uploaded or released'
+
+# A rerun of an older run's wait stops once a newer Nightly has run.
+OVERTAKEN=$(workflow_step wait name 'Refuse an upload that a newer Nightly has overtaken')
+GITHUB_RUN_ID=7 NIGHTLY_LATEST_RUN=7 bash -e -c "$OVERTAKEN" || fail 'refused the latest run'
+output=$(GITHUB_RUN_ID=7 NIGHTLY_LATEST_RUN=8 bash -e -c "$OVERTAKEN" 2>&1) && fail 'accepted an overtaken run'
+[[ $output == *'run 8 is newer'* ]] || fail "$output"
 
 # A build that reaches an external group is not tagged.
 new_commit 'Third feature'
@@ -307,8 +342,8 @@ print 3 > "$STATE/list-errors-next"
 nightly
 tail -2 "$STATE/events" | diff -u - <(printf 'upload:50\nrelease:nightly-1.13.0-50\n')
 
-# Notes target each VALID upload, including builds that fail the group gate.
-diff -u <(printf '39\n40\n41\n42\n44\n45\n46\n50\n') "$STATE/notes"
+# Notes target each VALID upload, except one in an external group (44).
+diff -u <(printf '39\n40\n41\n42\n43\n45\n46\n50\n') "$STATE/notes"
 
 # Manual uploads still attach notes through the real nondeferred tail.
 (cd "$REPO" && BUILD_NUMBER=51 ./scripts/testflight.sh)

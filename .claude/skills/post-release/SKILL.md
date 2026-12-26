@@ -32,7 +32,7 @@ Website changes wait as draft PRs. App changes are opened only after the milesto
 Approval closes the version's train. App Store Connect then rejects every upload to it with errors 90186 and 90062, and Nightly fails until `MARKETING_VERSION` moves.
 
 1. Set the project-level `MARKETING_VERSION` in `Slackwater.xcodeproj/project.xcproj` to the next minor version and run `zsh scripts/nightly.test.sh`, and merge. #713 is the pattern.
-2. Once main CI passes on that commit, dispatch a fresh Nightly. Rerunning a failed Nightly job rebuilds its old commit on the closed train.
+2. Once main CI passes on that commit, dispatch a fresh Nightly. Rerunning a failed `Release to Nightly` job rebuilds its old commit on the closed train.
 3. File the issue for the following train ("Open the 1.N+1.0 train when App Review approves 1.N.0") and add it to the project as Approval for the new version.
 
 ## When the version is live
@@ -49,7 +49,7 @@ Approval closes the version's train. App Store Connect then rejects every upload
 |---|---|
 | Tagging the build named in the notes or the first submission | Tag the build App Review released |
 | Opening the version-bump PR before approval | It moves Nightly off the train under review; wait |
-| Rerunning the failed Nightly job after the bump | Dispatch a new run on the bumped commit |
+| Rerunning a failed `Release to Nightly` job after the bump | Dispatch a new run on the bumped commit |
 | Finding the released build with `asc.mjs builds` | It lists uploads, not which one App Review released |
 | Merging a website PR because its Release matches | Check the released build contains the change; a merge after the last upload ships in the next version |
 | Stopping at the tag | The `v` release is the record; `gh release list` must show it |
