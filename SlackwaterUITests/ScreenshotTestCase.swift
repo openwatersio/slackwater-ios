@@ -333,7 +333,8 @@ import notify
     func premiumContentFrame(in app: XCUIApplication) -> CGRect {
         let bar = app.navigationBars["Slackwater Premium"].frame
         let buy = app.buttons["premium-buy"]
-        let bottom = buy.exists ? buy.frame.minY
+        // The opaque footer starts 12 points above its button (PremiumPurchaseControls).
+        let bottom = buy.exists ? buy.frame.minY - 12
             : app.scrollViews.containing(.any, identifier: "premium-table").firstMatch.frame.maxY
         return CGRect(x: bar.minX, y: bar.maxY, width: bar.width, height: bottom - bar.maxY)
     }
@@ -437,6 +438,17 @@ import notify
         segment.tap()
         app.buttons["Done"].tap()
         XCTAssert(stationList(app).appears(within: 5))
+    }
+
+    /// Tap a detail tile until its sheet opens. A loaded machine can drop a tap made
+    /// as the page settles; an inert tile still never opens one.
+    func openSheet(_ app: XCUIApplication, _ title: String, from tile: XCUIElement) -> Bool {
+        let bar = app.navigationBars[title]
+        for _ in 0..<3 {
+            if tile.isHittable { tile.tap() }
+            if bar.appears(within: 5) { return true }
+        }
+        return false
     }
 
     /// Search "friday" via the FAB → tap the tide card → detail (the overlay

@@ -21,9 +21,7 @@ final class RangeSheetTests: ScreenshotTestCase {
         let tile = app.buttons.matching(
             NSPredicate(format: "label BEGINSWITH[c] 'Range,'")).firstMatch
         XCTAssert(tile.appears(within: 10), "no Range tile on the tide detail")
-        tile.tap()
-
-        XCTAssert(app.navigationBars["Range"].appears(within: 5),
+        XCTAssert(openSheet(app, "Range", from: tile),
                   "the Range tile did not open its sheet — it is inert again")
         for id in ["range-section-swings", "range-section-ends", "range-section-year"] {
             XCTAssert(app.descendants(matching: .any)[id].appears(within: 10),
