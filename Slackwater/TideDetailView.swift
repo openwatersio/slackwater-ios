@@ -217,6 +217,19 @@ struct TideDetailView: View {
                     nearbyCurrent = n
                 }
             }
+            // A refit lands under an open page: same port, new model. A fresh
+            // store, parked where the scrub already is.
+            .onChange(of: record) { _, r in
+                guard preview == nil, store != nil else { return }
+                let s = TimelineWindowStore(source: .tide(r))
+                s.start(anchor: anchor, now: live, focus: scrubTime)
+                store = s
+                if r.isChs { chsFittedAt = ChsModelStore.load(r.id)?.fittedAt }
+                Task {
+                    await standings.load(record: r, around: live)
+                    await standings.loadYear(record: r, around: live)
+                }
+            }
             .task(id: preview?.fetchedAt) {
                 if anchor == .distantPast { anchor = todayLocal(tz) }
                 if let preview, let coverage = preview.coverage {

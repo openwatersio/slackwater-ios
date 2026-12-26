@@ -10,8 +10,8 @@
 //
 // Deviations from the web, and why:
 //   - No pause. The web pauses to ration a weekly cache re-fetch; here a
-//     station is fitted once and never re-downloaded, so there is nothing to
-//     ration and nothing to pause for.
+//     station is fitted once, and again only when an engine changes its recipe,
+//     so there is nothing to ration and nothing to pause for.
 //   - No Clear cache / expiry / "offline through <date>". A fitted harmonic
 //     model does not expire — that whole axis of the web's UI has no meaning
 //     on device.

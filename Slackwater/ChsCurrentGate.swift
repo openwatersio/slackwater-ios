@@ -436,13 +436,25 @@ struct ChsOnlineStore: Codable {
     }
 }
 
+/// Earlier recipes whose fits stay in use until they are fitted again, so an
+/// update made offline never takes a gate away. Before adding a recipe, measure
+/// how far its fits move under the new engine (docs/chs-data-model.md).
+private let supersededCurrentFitStamps: Set<String> = [phaseTranslatedFitStamp, "bb3c78ac6991"]
+/// This recipe's fits store M3, S3 and M7 half a turn from the engine's argument.
+private let phaseTranslatedFitStamp = "8f85912ce223"
+
 extension ChsCurrentGateInfo {
     func usableModel(_ model: ChsModel) -> ChsModel? {
         guard !isOnline, model.stationID == id,
               let recipe, recipe == ChsCurrentFit.stamp, let days = model.fitDays else { return nil }
-        guard model.recipe == recipe else { return nil }
+        guard model.recipe == recipe || isOutdated(model) else { return nil }
         guard days == fitDays || (offersProvisional && days == Self.provisionalDays) else { return nil }
         return model
+    }
+
+    /// Whether a usable model came from an earlier recipe and should be fitted again.
+    func isOutdated(_ model: ChsModel) -> Bool {
+        model.recipe.map(supersededCurrentFitStamps.contains) == true && model.recipe != recipe
     }
 
     func isProvisional(_ model: ChsModel) -> Bool {
@@ -475,7 +487,8 @@ extension ChsCurrentGateInfo {
             // tide-port side, which never reaches here (the store suffixes).
             floodDirection: model.floodDirection ?? 0, ebbDirection: model.ebbDirection ?? 0,
             meanFlow: model.offset, tideReference: tideReference,
-            constituents: model.constituents)
+            constituents: model.recipe == phaseTranslatedFitStamp
+                ? translatedLegacyFitPhases(model.constituents) : model.constituents)
     }
 }
 
