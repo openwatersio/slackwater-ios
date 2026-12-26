@@ -162,6 +162,8 @@ private func seedTideModel(stationID: String) {
         stationID: stationID, iwlsID: "seeded", iwlsName: "\(stationID) (seeded)",
         fittedAt: now, fitStartMs: (now.timeIntervalSince1970 - 60 * 86_400) * 1000,
         fitEndMs: now.timeIntervalSince1970 * 1000,
+        // `-seedOutdatedFit`: as a version before tide fits recorded a recipe saved it.
+        recipe: CommandLine.arguments.contains("-seedOutdatedFit") ? nil : ChsModel.tideRecipe,
         offset: 3.0, rms: 0.05,
         constituents: [Con(name: "M2", amplitude: 1.5, phase: 0),
                        Con(name: "K1", amplitude: 0.9, phase: 90)])

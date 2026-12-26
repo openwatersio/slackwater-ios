@@ -116,6 +116,14 @@ struct DerivedGateDetailView: View {
                 }
                 RecentsStore.shared.record(gate.id)
             }
+            // The reference port was fitted again under an open page.
+            .onChange(of: record) { _, r in
+                guard store != nil else { return }
+                let s = TimelineWindowStore(source: .gate(r))
+                s.start(anchor: anchor, now: live, focus: scrubTime)
+                store = s
+                refreshSlacks()
+            }
             .onChange(of: scrubTime) { _, t in store?.focus(t, viewportPts: viewportPts) }
             .onChange(of: live) { _, now in store?.setNow(now) }
             // Chunks landing widen the strip; the phase readout's slacks must

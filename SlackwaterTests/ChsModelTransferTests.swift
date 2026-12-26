@@ -45,6 +45,9 @@ final class ChsModelTransferTests: XCTestCase {
         let request = ChsModelRequest(stationID: gate.id, isCurrent: true)
         XCTAssertNil(request.decode(try JSONEncoder().encode(model(gate.id, days: 60))))
         XCTAssertNotNil(request.decode(try JSONEncoder().encode(model(gate.id, days: gate.fitDays))))
+        var earlier = model(gate.id, days: gate.fitDays)
+        earlier.recipe = "bb3c78ac6991"
+        XCTAssertNotNil(request.decode(try JSONEncoder().encode(earlier)), "a phone on the earlier recipe can still help a new watch")
         var stale = model(gate.id, days: gate.fitDays)
         stale.recipe = "other"
         XCTAssertNil(request.decode(try JSONEncoder().encode(stale)))

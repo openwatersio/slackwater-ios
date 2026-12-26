@@ -67,6 +67,8 @@ final class ChsFitService: ObservableObject {
     /// Gates whose current record is the 60-day fast answer, not the full
     /// model. Published for the same reason.
     @Published private(set) var provisional: Set<String> = []
+    /// Gates whose saved fit came from an earlier recipe, whether or not a refit is due.
+    @Published private(set) var outdatedGates: Set<String> = []
     /// Bumped whenever an online gate's fetched window is saved
     /// (`fetchOnlineWindow`, below). An online gate has no `currentRecords`
     /// entry to publish — its data lives on disk (`ChsModelStore.loadOnline`)
@@ -91,6 +93,8 @@ final class ChsFitService: ObservableObject {
     func onlineFetch(for id: String) -> Task<ChsOnlineWindow, Error>? { onlineFetches[id] }
     func setOnlineFetch(_ task: Task<ChsOnlineWindow, Error>?, for id: String) {
         onlineFetches[id] = task
+        // A refit waits for these too.
+        if task == nil { pump() }
     }
     func bumpOnlineFetchStamp() { onlineFetchStamp += 1 }
 
@@ -362,11 +366,16 @@ final class ChsFitService: ObservableObject {
                let info = ChsStationInfo.all.first(where: { $0.id == job.id }) {
                 tideRecords[job.id] = info.record(with: model)
                 job.status = .ready
+                job.outdated = model.isOutdatedTide && !cancelledDownloads.contains(job.id)
             } else if stored, job.isCurrent, let model = ChsModelStore.usableCurrent(job.id),
                       let gate = ChsCurrentGateInfo.all.first(where: { $0.id == job.id }) {
                 currentRecords[job.id] = gate.record(with: model)
                 // A usable provisional model still needs the remaining download when selected.
-                if gate.isProvisional(model) { provisional.insert(job.id) } else { job.status = .ready }
+                if gate.isOutdated(model) { outdatedGates.insert(job.id) }
+                if gate.isProvisional(model) { provisional.insert(job.id) } else {
+                    job.status = .ready
+                    job.outdated = gate.isOutdated(model) && !cancelledDownloads.contains(job.id)
+                }
             } else if !job.isCurrent, files.contains(ChsModelStore.filename(job.id, suffix: "-tide-preview")),
                       let preview = ChsModelStore.loadTidePreview(job.id) {
                 tidePreviews[job.id] = preview
@@ -770,6 +779,13 @@ final class ChsFitService: ObservableObject {
     /// treatment in the UI hangs off this one question.
     func isProvisional(_ id: String) -> Bool { provisional.contains(id) }
 
+    /// The slack bound to state for a gate. The published one was measured on the
+    /// current recipe. A fit from an earlier one is usually less than five minutes
+    /// further off (docs/chs-data-model.md), so it states the next five-minute step.
+    func slackBound(_ gate: ChsCurrentGateInfo) -> Int? {
+        gate.slackBoundMinutes.map { $0 + (outdatedGates.contains(gate.id) ? 5 : 0) }
+    }
+
     /// Is this station in the download set at all? Outside it, "pending" means
     /// "open it and it downloads", not "wait your turn" — a different
     /// sentence, and the only honest one for the other 1,000-odd stations.
@@ -1154,6 +1170,7 @@ final class ChsFitService: ObservableObject {
                 _ = try? await Self.fetchOnlineWindow(for: gate, from: nil, automatic: true)
             }
             onlineRunning = false
+            pump()
         }
 #endif
     }
@@ -1224,10 +1241,35 @@ final class ChsFitService: ObservableObject {
         guard downloadsActive, !networkKillSwitch, Connectivity.shared.online else { return }
         if let due { queue.releaseRetries(dueBy: due) }
         guard !running else { return }
-        guard queue.nextPending() != nil else { return scheduleRetryPump() }
+        guard queue.nextPending() != nil || nextRefit() != nil else { return scheduleRetryPump() }
         running = true
         fitTask = Task.detached(priority: .utility) { [self] in await run() }
     }
+
+    /// Refits replace data that still works, so they wait for every download and skip Low Data Mode.
+    func nextRefit(constrained: Bool = refitsConstrained) -> ChsJob? {
+        constrained || onlineDownloadsWaiting ? nil : queue.nextRefit()
+    }
+
+    private var onlineDownloadsWaiting: Bool { onlineRunning || !onlinePending.isEmpty || !onlineFetches.isEmpty }
+
+    static var refitsConstrained: Bool {
+        #if os(watchOS)
+        // The watch always reads as constrained, to keep its auto-fit set small. Its few refits still run.
+        false
+        #else
+        Connectivity.shared.constrained
+        #endif
+    }
+
+    /// Stop a refit between requests once a download is waiting or Low Data Mode
+    /// starts. Its cached chunks survive, so the next attempt picks up from here.
+    func yieldRefit(_ id: String, constrained: Bool = refitsConstrained) throws {
+        guard queue.job(id)?.outdated == true,
+              queue.nextPending() != nil || onlineDownloadsWaiting || constrained else { return }
+        throw RefitYielded()
+    }
+    private struct RefitYielded: Error {}
 
     private func scheduleRetryPump() {
         guard downloadsActive, let due = queue.earliestRetry() else {
@@ -1297,7 +1339,9 @@ final class ChsFitService: ObservableObject {
         #else
         let pending = queue.nextPending()
         #endif
-        guard downloadsActive, let job = pending else { return nil }
+        guard downloadsActive else { return nil }
+        // A refit's job stays ready: the station works throughout.
+        guard let job = pending else { return nextRefit() }
         queue.set(job.id, .downloading)
         return job
     }
@@ -1316,18 +1360,13 @@ final class ChsFitService: ObservableObject {
         #if os(watchOS)
         var checked: Set<String> = []
         let pending = await MainActor.run {
-            self.queue.jobs.filter { $0.status == .pending && ($0.retryAfter ?? .distantPast) <= appNow() }
+            self.queue.jobs.filter { $0.outdated || $0.status == .pending && ($0.retryAfter ?? .distantPast) <= appNow() }
         }
         checked.formUnion(pending.map(\.id))
         try? await copyPhoneModels(pending)
-        let hasPending = await MainActor.run { self.queue.nextPending() != nil }
+        let hasPending = await MainActor.run { self.queue.nextPending() != nil || self.nextRefit() != nil }
         if Task.isCancelled || !hasPending {
-            await MainActor.run {
-                self.running = false
-                self.fitTask = nil
-                self.scheduleRetryPump()
-                if Task.isCancelled { self.pump() }
-            }
+            await MainActor.run { self.finishRun() }
             return
         }
         #endif
@@ -1337,7 +1376,9 @@ final class ChsFitService: ObservableObject {
                 #if os(watchOS)
                 if checked.insert(job.id).inserted {
                     try await copyPhoneModels([job])
-                    if await MainActor.run(body: { self.queue.job(job.id)?.status == .ready }) { continue }
+                    if await MainActor.run(body: {
+                        self.queue.job(job.id).map { $0.status == .ready && !$0.outdated } == true
+                    }) { continue }
                 }
                 #endif
                 if job.isCurrent {
@@ -1351,7 +1392,10 @@ final class ChsFitService: ObservableObject {
                     let station = try await fetcher.station(code: info.stationCode, name: info.name, latitude: info.latitude,
                                                             longitude: info.longitude, series: "wlp")
                     #if os(iOS)
-                    let hasPreview = await MainActor.run { self.tidePreviews[job.id]?.coverage?.contains(appNow()) == true }
+                    // A port that already shows a fit has no use for a preview.
+                    let hasPreview = await MainActor.run {
+                        job.outdated || self.tidePreviews[job.id]?.coverage?.contains(appNow()) == true
+                    }
                     if !hasPreview {
                         do {
                             let start = todayLocal(info.tz).addingTimeInterval(-Timeline.backHours * 3600)
@@ -1387,9 +1431,17 @@ final class ChsFitService: ObservableObject {
                     try await land(model, for: job)
                 }
             } catch {
-                if Task.isCancelled {
-                    await MainActor.run { self.queue.set(job.id, .pending) }
-                    break
+                // Read now, not at the claim: a model copied from the phone since may have made this a refit.
+                let refit = await MainActor.run { self.queue.interrupt(job.id) }
+                if Task.isCancelled { break }
+                if error is RefitYielded { continue }
+                if refit {
+                    print("CHS refit waits \(job.id): \(error)")
+                    await MainActor.run {
+                        // A permanent failure drops only this station's refit, until the next launch.
+                        if ChsError.isPermanent(error) { self.queue.setOutdated(job.id, false) } else { self.queue.deferRefit(job.id) }
+                    }
+                    continue
                 }
                 print("CHS fit FAILED \(job.id): \(error)")
                 await MainActor.run {
@@ -1404,31 +1456,50 @@ final class ChsFitService: ObservableObject {
                 }
             }
         }
-        await MainActor.run {
-            self.running = false
-            self.fitTask = nil
-            self.scheduleRetryPump()
-            if Task.isCancelled { self.pump() }
-        }
+        await MainActor.run { self.finishRun() }
+    }
+
+    /// A download added after the last claim found this run still going, so
+    /// check once more for work, or it would wait for the next event.
+    private func finishRun() {
+        running = false
+        fitTask = nil
+        scheduleRetryPump()
+        pump()
     }
 
     private nonisolated func land(_ model: ChsModel, for job: ChsJob) async throws {
         try Task.checkCancellation()
         if job.isCurrent { try ChsModelStore.saveCurrent(model) }
         else { try ChsModelStore.save(model) }
+        // Only a paired phone's model can land outdated: use it now, and still fit this station here.
+        let outdated = Self.isOutdated(model, for: job)
         await MainActor.run {
             if job.isCurrent, let gate = ChsCurrentGateInfo.all.first(where: { $0.id == job.id }) {
                 self.currentRecords[job.id] = gate.record(with: model)
                 self.provisional.remove(job.id)
+                if outdated { self.outdatedGates.insert(job.id) } else { self.outdatedGates.remove(job.id) }
             } else if let info = ChsStationInfo.all.first(where: { $0.id == job.id }) {
                 self.tideRecords[job.id] = info.record(with: model)
                 self.tidePreviews.removeValue(forKey: job.id)
             }
             self.queue.set(job.id, .ready)
+            self.queue.setOutdated(job.id, outdated)
             self.releaseRequest(job.id)
             self.modelRevision += 1
         }
-        IwlsFetcher.chunkCache.purge(model.iwlsID)
+        if !outdated { IwlsFetcher.chunkCache.purge(model.iwlsID) }
+    }
+
+    nonisolated static func isOutdated(_ model: ChsModel, for job: ChsJob) -> Bool {
+        job.isCurrent ? ChsCurrentGateInfo.all.first { $0.id == job.id }?.isOutdated(model) == true : model.isOutdatedTide
+    }
+
+    /// Whether a paired phone's model is better than what this device shows. One
+    /// from an earlier recipe beats nothing, or a 60-day answer, but not a full fit.
+    func improves(_ model: ChsModel, for job: ChsJob) -> Bool {
+        !Self.isOutdated(model, for: job) || provisional.contains(job.id)
+            || (tideRecords[job.id] == nil && currentRecords[job.id] == nil)
     }
 
     #if os(watchOS)
@@ -1437,6 +1508,7 @@ final class ChsFitService: ObservableObject {
         let models = try await ChsModelTransfer.shared.models(for: requests)
         for job in jobs {
             guard let model = models[job.id] else { continue }
+            guard await MainActor.run(body: { self.improves(model, for: job) }) else { continue }
             try await land(model, for: job)
             print("CHS model copied from phone: \(job.id)")
         }
@@ -1470,6 +1542,7 @@ final class ChsFitService: ObservableObject {
         await MainActor.run { self.queue.setProgress(info.id, done: 0, total: plan.count) }
         var samples: [ChsSample] = []
         for (index, chunk) in plan.enumerated() {
+            try await MainActor.run { try self.yieldRefit(info.id) }
             samples += try await fetcher.wlp(stationID: station.id, chunk: chunk)
             await MainActor.run {
                 self.queue.setProgress(info.id, done: index + 1, total: plan.count)
@@ -1483,13 +1556,35 @@ final class ChsFitService: ObservableObject {
             throw ChsError.permanent("\(info.name): IWLS served no wlp samples over \(Int(Self.tideFitDays)) d")
         }
         let start = plan.last?.start ?? end
+        try await requireFullWindow(samples, for: info.id, name: info.name, start: start, end: end,
+                                    sampleMinutes: ChsTideFit.sampleMinutes)
         let fit = try await fitter.fit(samples: samples, basis: ChsFitter.tideBasis)
         print("CHS fit \(info.id): \(samples.count) samples, \(Int(fit.fitMs)) ms, rms \(String(format: "%.1f", fit.rms * 100)) cm")
         return ChsModel(
             stationID: info.id, iwlsID: station.id, iwlsName: station.officialName,
             fittedAt: .now, fitStartMs: start.timeIntervalSince1970 * 1000,
-            fitEndMs: end.timeIntervalSince1970 * 1000,
+            fitEndMs: end.timeIntervalSince1970 * 1000, recipe: ChsModel.tideRecipe,
             offset: fit.offset, rms: fit.rms, constituents: translatedLegacyFitPhases(fit.constituents))
+    }
+
+    /// A fit from part of its window can be far off, and nothing would replace it
+    /// once it is stamped current. So a station already showing a fit from an
+    /// earlier recipe keeps that one until CHS serves the whole window. Read at
+    /// the end of the download: a model can arrive from the phone during it.
+    func requireFullWindow(_ samples: [ChsSample], for id: String, name: String, start: Date, end: Date,
+                           sampleMinutes: Int) throws {
+        guard queue.job(id)?.outdated == true || outdatedGates.contains(id),
+              !Self.coversWindow(samples, start: start, end: end, sampleMinutes: sampleMinutes) else { return }
+        throw ChsError.transient("\(name): IWLS served only part of the fit window")
+    }
+
+    /// No day without a sample, and at least nine in ten of those expected.
+    nonisolated static func coversWindow(_ samples: [ChsSample], start: Date, end: Date, sampleMinutes: Int) -> Bool {
+        let day = 86_400_000.0
+        let from = start.timeIntervalSince1970 * 1000, to = end.timeIntervalSince1970 * 1000
+        let times = Set(samples.lazy.map(\.t).filter { $0 >= from && $0 <= to }).sorted()
+        guard Double(times.count) >= 0.9 * (to - from) / (Double(sampleMinutes) * 60_000) else { return false }
+        return zip([from] + times, times + [to]).allSatisfy { $1 - $0 <= day }
     }
 
     /// wcsp1+wcdp1 over the gate's OWN validated window, projected onto the CHS
@@ -1509,7 +1604,10 @@ final class ChsFitService: ObservableObject {
         let end = IwlsFetch.localMidnight(now: appNow(), timeZone: gate.tz)
         let plan = Self.chunkPlan(days: gate.fitDays, end: end)
         let total = plan.count * 2 + 1
-        await MainActor.run { self.queue.setProgress(gate.id, done: 0, total: total) }
+        try await MainActor.run {
+            self.queue.setProgress(gate.id, done: 0, total: total)
+            try self.yieldRefit(gate.id)
+        }
         let meta = try await fetcher.metadata(stationID: station.id)
         await MainActor.run { self.queue.setProgress(gate.id, done: 1, total: total) }
         guard let flood = meta.floodDirection, let ebb = meta.ebbDirection else {
@@ -1517,13 +1615,17 @@ final class ChsFitService: ObservableObject {
         }
         let provisionalCut = end.addingTimeInterval(-ChsCurrentGateInfo.provisionalDays * 86_400)
         var speeds: [ChsSample] = [], dirs: [ChsSample] = []
-        var fastAnswerDone = !gate.offersProvisional
+        // A gate already showing a full fit from an earlier recipe keeps it until the new full fit lands.
+        let showsFullFit = await MainActor.run { self.currentRecords[gate.id] != nil && !self.provisional.contains(gate.id) }
+        var fastAnswerDone = !gate.offersProvisional || showsFullFit
 
         for (index, chunk) in plan.enumerated() {
+            try await MainActor.run { try self.yieldRefit(gate.id) }
             speeds += try await fetcher.series("wcsp1", stationID: station.id, chunk: chunk)
             await MainActor.run {
                 self.queue.setProgress(gate.id, done: index * 2 + 2, total: total)
             }
+            try await MainActor.run { try self.yieldRefit(gate.id) }
             dirs += try await fetcher.series("wcdp1", stationID: station.id, chunk: chunk)
             await MainActor.run {
                 self.queue.setProgress(gate.id, done: index * 2 + 3, total: total)
@@ -1531,10 +1633,10 @@ final class ChsFitService: ObservableObject {
             // The trailing 60 days are in: publish the fast answer and carry on.
             guard !fastAnswerDone, chunk.start <= provisionalCut else { continue }
             fastAnswerDone = true
-            let model = try await Self.model(gate: gate, station: station, flood: flood, ebb: ebb,
-                                             start: chunk.start, end: end,
-                                             fitDays: ChsCurrentGateInfo.provisionalDays,
-                                             speeds: speeds, dirs: dirs, fitter: fitter)
+            let model = try await model(gate: gate, station: station, flood: flood, ebb: ebb,
+                                        start: chunk.start, end: end,
+                                        fitDays: ChsCurrentGateInfo.provisionalDays,
+                                        speeds: speeds, dirs: dirs, fitter: fitter)
             try Task.checkCancellation()
             await MainActor.run { self.publishProvisional(gate, model) }
 #if DEBUG
@@ -1543,21 +1645,24 @@ final class ChsFitService: ObservableObject {
             }
 #endif
         }
-        return try await Self.model(gate: gate, station: station, flood: flood, ebb: ebb,
-                                    start: plan.last?.start ?? end, end: end, fitDays: gate.fitDays,
-                                    speeds: speeds, dirs: dirs, fitter: fitter)
+        return try await model(gate: gate, station: station, flood: flood, ebb: ebb,
+                               start: plan.last?.start ?? end, end: end, fitDays: gate.fitDays,
+                               speeds: speeds, dirs: dirs, fitter: fitter)
     }
 
     /// Project + fit + wrap. Refitting the widened sample set is 19–106 ms —
     /// cheap enough that the provisional stage costs nothing but the fit.
-    private nonisolated static func model(gate: ChsCurrentGateInfo, station: IwlsStation,
-                                          flood: Double, ebb: Double, start: Date, end: Date,
-                                          fitDays: Double, speeds: [ChsSample], dirs: [ChsSample],
-                                          fitter: ChsFitter) async throws -> ChsModel {
-        let samples = project(speeds: speeds.sorted { $0.t < $1.t }, dirs: dirs, floodDirection: flood)
+    nonisolated func model(gate: ChsCurrentGateInfo, station: IwlsStation,
+                           flood: Double, ebb: Double, start: Date, end: Date,
+                           fitDays: Double, speeds: [ChsSample], dirs: [ChsSample],
+                           fitter: ChsFitter) async throws -> ChsModel {
+        let samples = Self.project(speeds: speeds.sorted { $0.t < $1.t }, dirs: dirs, floodDirection: flood)
         guard !samples.isEmpty else {
             throw ChsError.permanent("\(gate.name): IWLS served no wcsp1/wcdp1 samples over \(Int(fitDays)) d")
         }
+        // After the projection, which drops speeds without a direction.
+        try await requireFullWindow(samples, for: gate.id, name: gate.name, start: start, end: end,
+                                    sampleMinutes: ChsCurrentFit.sampleMinutes)
         let fit = try await fitter.fit(samples: samples, basis: ChsFitter.currentBasis)
         print("CHS current fit \(gate.id) @ \(Int(fitDays)) d: \(samples.count) samples, \(Int(fit.fitMs)) ms, rms \(String(format: "%.2f", fit.rms)) kn")
         return ChsModel(

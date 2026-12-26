@@ -107,6 +107,8 @@ struct StationCardView: View {
     private let chsLive: Bool
     @State private var hasLinkedGauge = false
     private let preview: ChsTidePreview?
+    /// A refit replaces a Canadian port's record under a card that keeps its identity.
+    private let fitKey: Int
     private let status: CardStatus?
     private let statusDetail: String?
     private let downloadProgress: Double?
@@ -120,7 +122,7 @@ struct StationCardView: View {
     @Environment(\.cardRefreshTime) private var refreshTime
     @Environment(\.scenePhase) private var scenePhase
 
-    private var inputKey: String { "\(imperial)-\(preview?.fetchedAt.timeIntervalSince1970 ?? 0)" }
+    private var inputKey: String { "\(imperial)-\(preview?.fetchedAt.timeIntervalSince1970 ?? 0)-\(fitKey)" }
     private var refreshKey: String { "\(inputKey)-\(refreshTime?.timeIntervalSince1970 ?? 0)" }
 
     init(record: TideStationRecord, imperial: Bool, km: Double? = nil, eager: Bool = false,
@@ -130,6 +132,7 @@ struct StationCardView: View {
         self.imperial = imperial
         self.km = km
         resolve = { record }
+        fitKey = record.isChs ? record.hashValue : 0
         self.liveEnabled = liveEnabled
         self.chsLive = chsLive
         self.preview = preview
@@ -147,6 +150,7 @@ struct StationCardView: View {
         self.imperial = imperial
         self.km = km
         resolve = { await info.resolveTideRecord() }
+        fitKey = 0
         preview = nil
         status = nil
         statusDetail = nil
@@ -169,7 +173,7 @@ struct StationCardView: View {
         let now = appNow()
         if let preview, preview.coverage?.contains(now) != true { return }
         let station: any TidePredicting = preview.map { $0 as any TidePredicting } ?? record.engineStation
-        let seeded = tideSeeds.value(for: "\(record.id)-\(imperial)-\(preview?.fetchedAt.timeIntervalSince1970 ?? 0)", now: now) {
+        let seeded = tideSeeds.value(for: "\(record.id)-\(inputKey)", now: now) {
             (record.cardState(at: now, station: station), record.cardGraph(at: now, imperial: imperial, station: station))
         }
         _hasLinkedGauge = State(initialValue: linkedGauge(for: record) != nil)
@@ -601,7 +605,7 @@ struct CurrentCardView: View {
         let unit = AppGroup.defaults.string(forKey: speedUnitKey) ?? "kn"
         let now = appNow()
         let tilde = provisional != nil || bounded
-        let seeded = currentSeeds.value(for: "\(record.id)-\(unit)-\(tilde)-\(slackThresholdKn)", now: now) {
+        let seeded = currentSeeds.value(for: "\(record.id)-\(unit)-\(tilde)-\(slackThresholdKn)-\(record.isChs ? record.hashValue : 0)", now: now) {
             (record.cardState(at: now), record.cardGraph(at: now, unit: unit, tilde: tilde))
         }
         _record = State(initialValue: record)

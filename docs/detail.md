@@ -426,7 +426,7 @@ There is no separate “Refining” or “Fast answer” UI state. The station r
 
 On the phone, the bound sentence is secondary text, like the available-through date, both during the download and after it. Attention colour stays on the approximate readings it explains. It wraps at every text size and never truncates, since its last words carry the bound.
 
-A bounded full model keeps the same bound sentence after downloading completes, using its year-round bound. Its readings keep the approximate mark and attention colour, while the notice contains no download status or progress. Downloads lists it as downloaded. The watch shows the bound sentence without download wording.
+A bounded full model keeps the same bound sentence after downloading completes, using its year-round bound. A fit from an earlier recipe states a bound five minutes wider until the gate is fitted again. Its readings keep the approximate mark and attention colour, while the notice contains no download status or progress. Downloads lists it as downloaded. The watch shows the bound sentence without download wording.
 
 ### 12.3 Online honesty card
 
