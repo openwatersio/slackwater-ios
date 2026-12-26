@@ -174,6 +174,26 @@ final class OfflineTransitionTests: ScreenshotTestCase {
         XCTAssertFalse(notice.exists)
     }
 
+    func testAnOutdatedTideFitIsReplacedUnderAnOpenDetailWithoutReadingAsADownload() {
+        let token = UUID().uuidString
+        let app = XCUIApplication()
+        app.launchArguments = testArguments([
+            "-connectivityOnline", "-seedTideModel", "chs-victoria", "-seedOutdatedFit", "-chsFitOnly", "chs-victoria",
+            "-fixLat", "48.4235", "-fixLon", "-123.3705", "-chsFixture", token, "-chsFixtureScenario", "hold-first"])
+        app.launch()
+        openSearch(app, "victoria")
+        pickSearchResult(app, app.staticTexts["Victoria"].firstMatch)
+        XCTAssert(app.descendants(matching: .any)["timeline-strip"].firstMatch.appears(within: 10), "the old fit must open")
+        XCTAssertFalse(app.descendants(matching: .any)["chs-download-notice"].firstMatch.exists)
+        // One row, read whole: the number of rows can change as the new fit lands.
+        let first = app.buttons["schedule-row-d0"].firstMatch
+        XCTAssert(first.appears(within: 10))
+        let before = first.label
+        releaseFixture(token, "chs-victoria-first-chunk")
+        XCTAssert(eventually(within: 60) { first.exists && first.label != before }, "the open page must follow the new fit")
+        save(app, "tide-refit-landed.png")
+    }
+
     func testTidePreviewStaysUsableOfflineThenFinishesInOpenDetail() {
         let (app, token) = fixture("tide-preview-final", "chs-victoria", fix: ("48.4235", "-123.3705"))
         openSearch(app, "victoria")

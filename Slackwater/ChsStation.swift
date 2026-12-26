@@ -131,6 +131,15 @@ struct ChsModel: Codable {
     /// Fit residual: metres for a tide port, knots for a gate.
     let rms: Double
     let constituents: [Con]
+
+    /// The recipe a tide port's fit records. The current recipe's stamp also
+    /// covers tides: both share one basis, and the stamp changes when a basis
+    /// line's argument or nodal correction does. A change to the current recipe
+    /// alone refits the ports too, which costs a download and nothing else.
+    static let tideRecipe = ChsCurrentFit.stamp
+    /// Whether a tide port's fit came from another recipe. Its constants are
+    /// slightly off for this engine, so it stays in use only until it is fitted again.
+    var isOutdatedTide: Bool { recipe != Self.tideRecipe }
 }
 
 /// The app-only side effect of a fitted model landing on disk: reload the

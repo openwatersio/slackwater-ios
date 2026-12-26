@@ -62,13 +62,32 @@ final class ChsModelCompatibilityTests: XCTestCase {
         XCTAssertNil(gate(days: 60).usableModel(model()))
     }
 
-    func testFitsFromEarlierRecipesAreRefitted() throws {
+    func testFitsFromEveryEarlierRecipeStayUsableUntilReplaced() throws {
         let data = Data(try repoSource("tools/chs-current-recipe.json").utf8)
-        struct Recipe: Decodable { let stamp: String; let evidenceReleases: [String: String] }
+        struct Recipe: Decodable { let evidenceReleases: [String: String] }
         let earlier = Set(try JSONDecoder().decode(Recipe.self, from: data).evidenceReleases.values).subtracting([ChsCurrentFit.stamp])
         XCTAssertFalse(earlier.isEmpty)
-        // Their amplitudes were divided by another recipe's nodal factors.
-        for stamp in earlier { XCTAssertNil(gate().usableModel(model(recipe: stamp)), stamp) }
+        for stamp in earlier {
+            XCTAssertNotNil(gate().usableModel(model(recipe: stamp)), stamp)
+            XCTAssertTrue(gate().isOutdated(model(recipe: stamp)), stamp)
+        }
+        XCTAssertFalse(gate().isOutdated(model()))
+        XCTAssertFalse(gate().isOutdated(model(recipe: "other")))
+    }
+
+    func testTheTideRecipeStampCoversTheTideBasis() {
+        XCTAssertEqual(ChsCurrentFit.basis, ChsTideFit.basis, "tide ports need a stamp of their own once the bases differ")
+    }
+
+    func testTheOldestRecipeIsTranslatedOnReadWithoutRewritingStoredPhases() throws {
+        var old = model(recipe: "8f85912ce223")
+        old = ChsModel(stationID: old.stationID, iwlsID: "test", iwlsName: "Test", fittedAt: .now, fitStartMs: 0, fitEndMs: 1,
+                       fitDays: 210, recipe: old.recipe, floodDirection: 45, ebbDirection: 225, offset: 0, rms: 0,
+                       constituents: [.init(name: "M3", amplitude: 1, phase: 350), .init(name: "M2", amplitude: 2, phase: 12)])
+        let usable = try XCTUnwrap(gate().usableModel(old))
+        XCTAssertEqual(usable.constituents.map(\.phase), [350, 12])
+        XCTAssertEqual(gate().record(with: usable).constituents.map(\.phase), [170, 12])
+        XCTAssertEqual(gate().record(with: model(recipe: "bb3c78ac6991")).constituents.map(\.phase), [0])
     }
 
     func testRecipeMustMatchEvidenceAndEngine() {
