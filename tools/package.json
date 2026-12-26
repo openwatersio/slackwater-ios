@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@slackwater/database": "1.0.5-beta.20261224",
-    "@slackwater/datums": "0.1.0-beta.1",
-    "@slackwater/engine": "1.0.0-beta.16",
+    "@slackwater/database": "1.0.6-beta.20261226",
+    "@slackwater/datums": "2.0.0",
+    "@slackwater/engine": "2.0.0",
     "tz-lookup": "^6.1.25"
   },
   "scripts": {

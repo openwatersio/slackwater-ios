@@ -235,7 +235,7 @@ final class FillFieldTests: XCTestCase {
         // than that quantization, so this pins the provider's arithmetic
         // (decode, astronomy wiring, hypot/atan2 composition), not just "some
         // value in the right ballpark."
-        XCTAssertEqual(cell.speedKn, 1.4969466423542093, accuracy: 1e-6)
-        XCTAssertEqual(cell.bearingDeg, 35.747437152706084, accuracy: 1e-6)
+        XCTAssertEqual(cell.speedKn, 1.5035387754156724, accuracy: 1e-6)
+        XCTAssertEqual(cell.bearingDeg, 35.65641258445754, accuracy: 1e-6)
     }
 }
