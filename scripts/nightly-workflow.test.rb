@@ -25,7 +25,23 @@ raise "publishing must use the recorded build's notes" unless notes_download&.di
 publish = publish_job.fetch("steps").find { |step| step["name"] == "Create the prerelease" }
 raise "publishing must use the release token" unless publish&.dig("env", "GH_TOKEN") == "${{ secrets.NIGHTLY_RELEASE_TOKEN }}"
 raise "publish must tag the selected commit" unless publish.dig("env", "NIGHTLY_SHA") == "${{ needs.authorize.outputs.sha }}"
-raise "release needs time for archive/upload plus processing, group waits and retries" unless release.fetch("timeout-minutes") >= 90
+wait = workflow.fetch("jobs").fetch("wait")
+raise "waiting for App Store Connect must not hold a macOS runner" unless wait.fetch("runs-on").start_with?("ubuntu")
+raise "waiting must follow a recorded upload" unless wait.fetch("needs").include?("release") && wait.fetch("if").include?("needs.release.outputs.tag != ''")
+raise "publishing must wait for App Store Connect to accept the build" unless publish_job.fetch("needs").include?("wait")
+raise "a failed wait must block publishing" if publish_job.fetch("if").match?(/always\(\)|cancelled\(\)|failure\(\)/)
+guard = wait.fetch("steps").first
+raise "rerunning only the wait must refuse an overtaken upload" unless guard["if"] == "needs.release.outputs.attempt != github.run_attempt" && release.dig("outputs", "attempt") == "${{ github.run_attempt }}"
+raise "the overtaken check needs Actions read permission" unless wait.dig("permissions", "actions") == "read"
+wait_checkouts = wait.fetch("steps").select { |step| step["uses"]&.start_with?("actions/checkout@") }
+raise "the wait script must come from the trigger commit" unless wait_checkouts.first.dig("with", "ref") == "${{ github.sha }}"
+raise "What to Test notes must come from the uploaded commit" unless wait_checkouts.last.dig("with", "ref") == "${{ needs.authorize.outputs.sha }}"
+raise "the wait job must not receive the signing identity" if wait.to_s.include?("SIGNING_P12")
+raise "the wait job must not use the release token" if wait.to_s.include?("NIGHTLY_RELEASE_TOKEN")
+%w[version build].each do |name|
+  raise "release must export the uploaded #{name}" unless release.dig("outputs", name) == "${{ steps.build.outputs.#{name} }}"
+end
+raise "the wait needs time for processing, group assignment and retries" unless wait.fetch("timeout-minutes") >= 60
 
 ci = YAML.safe_load(File.read(File.expand_path("../.github/workflows/ci.yml", __dir__)), aliases: true)
 nightly_jobs = ci.fetch("jobs").select do |_, job|
@@ -35,4 +51,8 @@ raise "nightly fixture must run on both macOS build paths" unless nightly_jobs.k
 nightly_jobs.each do |name, job|
   raise "nightly fixture requires macOS plutil in #{name}" if job.fetch("runs-on").to_s.include?("ubuntu")
 end
+wait_jobs = ci.fetch("jobs").select do |_, job|
+  job.fetch("steps", []).any? { |step| step.fetch("run", "").include?("bash scripts/nightly-wait.test.sh") }
+end
+raise "the wait script must be tested on Linux, where it runs" unless wait_jobs.values.any? { |job| job.fetch("runs-on").to_s.start_with?("ubuntu") }
 puts "nightly workflow checks passed"
