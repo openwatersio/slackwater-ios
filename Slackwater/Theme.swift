@@ -23,6 +23,9 @@ private struct DetailTopHeightKey: PreferenceKey {
 /// `anchor` as well as the scrub, and only the detail view holds that. The
 /// strip takes it directly.
 struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: View {
+    #if STILLWELL_COMPARISON
+    @Environment(\.showComparisonAfterDatePick) private var showComparisonAfterDatePick
+    #endif
     @Environment(\.reviewForecastLoaded) private var reviewForecastLoaded
     @Environment(\.reviewVisitID) private var reviewVisitID
     @Environment(\.scenePhase) private var scenePhase
@@ -64,6 +67,7 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
     /// Whether the schedule's last row offers Add to Calendar. An online gate
     /// predicts only from the network, so it has no calendar (docs/alerts.md §8).
     var offersCalendar = true
+    var allowsSharing = true
     @State private var topHeight: CGFloat = 0
     @State private var settledScrubTime: Date?
 #if os(iOS)
@@ -128,7 +132,10 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
                             DetailHeader(name: name, region: region,
                                          favoriteId: favoriteId,
                                          topSafeInset: geo.safeAreaInsets.top,
-                                         shareInstant: scrubTime, tz: tz)
+                                         shareInstant: scrubTime, tz: tz, allowsSharing: allowsSharing)
+                                #if STILLWELL_COMPARISON
+                                .id("comparison-header")
+                                #endif
                             above().reservesPlanetSpace()
                         }
                             .background {
@@ -229,12 +236,13 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
             .environment(\.stripPressed, stripPressed)
             .environment(\.stripIsPressed, pressedMoment != nil && timeline?.isAtFogEnd(scrubTime) != true)
             .environment(\.stripAlertAction, stripAlertAction)
-            .environment(\.stripAlertMoments, alertMoments)
+            .environment(\.stripAlertMoments, alertOffer == nil ? [] : alertMoments)
             .task(id: scrubTime) { [time = scrubTime] in
                 settledScrubTime = nil
                 guard (try? await Task.sleep(for: Timeline.rest)) != nil else { return }
                 settledScrubTime = time
             }
+            .onChange(of: alertOffer != nil) { _, _ in refreshAlertMoments() }
             .onChange(of: alertRules.rules) { _, _ in refreshAlertMoments() }
             .onChange(of: slackWindowSpeedKn) { _, _ in refreshAlertMoments() }
             // A scrub, fling, return-to-now or shared link after a press drops the line back to
@@ -324,6 +332,11 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
                         scrubTime = noonLocal(picked, tz)
                     }
                     onPicked(picked)
+                    #if STILLWELL_COMPARISON
+                    if showComparisonAfterDatePick {
+                        scrollProxy.scrollTo("comparison-header", anchor: .top)
+                    }
+                    #endif
                 })
             }
             // The user's own swipe is as good as Next, which is the whole
@@ -783,6 +796,7 @@ struct DetailFooter<Note: View>: View {
     /// The moment the strip is parked on, so a report names what they saw.
     var scrubTime: Date? = nil
     var tz: TimeZone = .current
+    var allowsReporting = true
     @ViewBuilder var note: () -> Note
 
     var body: some View {
@@ -794,7 +808,9 @@ struct DetailFooter<Note: View>: View {
                       color: SN.foam.opacity(0.62), tracking: 1.4)
                 .frame(maxWidth: .infinity)
             note()
-            ReportProblemMenu(stationID: stationID, scrubTime: scrubTime, tz: tz)
+            if allowsReporting {
+                ReportProblemMenu(stationID: stationID, scrubTime: scrubTime, tz: tz)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 24)
@@ -1303,3 +1319,9 @@ extension EnvironmentValues {
         set { self[ReviewVisitIDKey.self] = newValue }
     }
 }
+
+#if STILLWELL_COMPARISON
+extension EnvironmentValues {
+    @Entry var showComparisonAfterDatePick = false
+}
+#endif

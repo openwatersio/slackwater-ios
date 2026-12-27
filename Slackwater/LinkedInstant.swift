@@ -16,6 +16,14 @@ import SwiftUI
     }
     static let shared = LinkedInstant()
     var pending: Link?
+    #if STILLWELL_COMPARISON
+    // A repeated link may have no instant and may leave the navigation path unchanged.
+    struct Request: Equatable {
+        let station: String
+        let id = UUID()
+    }
+    var request: Request?
+    #endif
 
     /// The instant for `station`, if one is waiting — and it stops waiting.
     func take(for station: String) -> Date? {

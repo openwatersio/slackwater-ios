@@ -173,6 +173,11 @@ extension TypeScaleTests {
             // the Dynamic-Type-scaled size (Theme.swift).
             "TideLead.swift:reading",
             "CurrentLead.swift:currentLeadReading",
+            // The weak-direction reading also uses LeadCard. Comparison rows
+            // use the schedule value Text and the peak sheet's full-speed Text.
+            "CurrentLead.swift:reading",
+            "StillwellDemo.swift:entries",
+            "CurrentDetailView.swift:maxDetail",
             // The list card's and widget's current value: formatted where it is
             // known and consumed by `ConditionsItem`'s value Text, which carries
             // `.title3.monospacedDigit()` (StationCardFace.swift).

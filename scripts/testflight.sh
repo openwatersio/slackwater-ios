@@ -5,11 +5,31 @@
 #   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY    App Store Connect API key (.p8 contents)
 #   SIGNING_P12, SIGNING_P12_PASSWORD     Apple Distribution identity, base64 .p12
 set -euo pipefail
+script=${0:A}
 cd "$(dirname "$0")/.."
 (( $# == 0 )) || { print -u2 'testflight.sh takes no arguments; use Promote Nightly to Beta for releases'; exit 1; }
 
 : "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}" "${ASC_KEY:?}" "${SIGNING_P12:?}" "${SIGNING_P12_PASSWORD:?}"
 mkdir -p build
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+if [[ -z ${SLACKWATER_ARCHIVE_LOCK:-} ]]; then
+  export SLACKWATER_ARCHIVE_LOCK=1
+  exec lockf -t 0 build/xcodebuild.lock zsh "$script"
+fi
+comparison=()
+if [[ ${STILLWELL_COMPARISON:-0} == 1 ]]; then
+  [[ ${BUILD_NUMBER:-} == <->.4.9 ]] || { echo "Expected a comparison build number" >&2; exit 1; }
+  [[ ! -e build/StillwellBundle.swift ]] || { echo "Existing Stillwell input in build/" >&2; exit 1; }
+  trap 'rm -f build/StillwellBundle.swift' EXIT
+  node scripts/stillwell.mjs stage
+  comparison=(STILLWELL_EXCLUDE= STILLWELL_FLAG=STILLWELL_COMPARISON)
+elif [[ ${BUILD_NUMBER:-} == <->.4.9 ]]; then
+  echo "Reserved comparison build number" >&2
+  exit 1
+fi
+unset STILLWELL_MODELS
 TMP=$(mktemp -d)
 P8=$TMP/AuthKey_$ASC_KEY_ID.p8
 print -r -- "$ASC_KEY" > $P8
@@ -21,6 +41,7 @@ KC=$TMP/signing.keychain-db
 KC_PASS=$(uuidgen)
 OLD_KCS=("${(@f)$(security list-keychains -d user | tr -d ' "')}")
 cleanup() {
+  if (( ${#comparison} )); then rm -f build/StillwellBundle.swift; fi
   security list-keychains -d user -s "${OLD_KCS[@]}"
   security delete-keychain $KC 2>/dev/null || true
   rm -rf $TMP
@@ -46,7 +67,12 @@ node scripts/asc.mjs install-profiles "Slackwater App Store" "Slackwater Widgets
 xcodebuild archive -project Slackwater.xcodeproj -scheme Slackwater \
   -destination 'generic/platform=iOS' -archivePath build/Slackwater.xcarchive \
   -clonedSourcePackagesDirPath build/SourcePackages \
-  ${BUILD_NUMBER:+CURRENT_PROJECT_VERSION=$BUILD_NUMBER}
+  "${comparison[@]}" ${BUILD_NUMBER:+CURRENT_PROJECT_VERSION=$BUILD_NUMBER}
+
+archived=$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleVersion' build/Slackwater.xcarchive/Info.plist)
+if [[ $archived == <->.4.9 || ${#comparison} != 0 ]]; then
+  [[ ${#comparison} != 0 && $archived == "$BUILD_NUMBER" ]] || { echo "Comparison archive identity mismatch" >&2; exit 1; }
+fi
 
 cat > build/exportUpload.plist <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -106,6 +132,8 @@ fi
 NOTES=docs/release-notes/$VERSION.md
 if [[ -f $NOTES ]]; then
   node scripts/asc.mjs notes "$BUILD" "$NOTES"
+elif [[ $BUILD == <->.4.9 ]]; then
+  node scripts/asc.mjs notes "$BUILD" /dev/null
 else
   echo "no $NOTES — build $BUILD ships with no release notes"
 fi

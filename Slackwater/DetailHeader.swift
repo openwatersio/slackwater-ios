@@ -38,6 +38,7 @@ struct DetailHeader: View {
     /// Share and distance need no flag: both already resolve through the
     /// catalog and come back empty for a station that is not in it.
     var favoritable = true
+    var allowsSharing = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openMapFocused) private var openMapFocused
     @ObservedObject private var favorites = FavoritesStore.shared
@@ -71,7 +72,7 @@ struct DetailHeader: View {
                     Spacer()
                     // No published slug, no button: a share that mints nothing
                     // is worse than no share at all.
-                    if let url = detailShareURL(stationID: favoriteId,
+                    if allowsSharing, let url = detailShareURL(stationID: favoriteId,
                                                 scrubTime: shareInstant, tz: tz) {
                         ShareLink(item: url, preview: SharePreview(name)) {
                             Image(systemName: "square.and.arrow.up")

@@ -29,6 +29,22 @@ class Completeness(unittest.TestCase):
         plutil.start()
         self.addCleanup(plutil.stop)
 
+    def test_comparison_strings_export_without_private_inputs(self):
+        generated = Path("build/StillwellBundle.swift")
+        self.export_project([{"path": "Slackwater"}, {"path": str(generated)}])
+
+        def export(args, *, cwd, **kwargs):
+            self.assertIn("STILLWELL_FLAG=STILLWELL_COMPARISON", args)
+            self.assertIn("STILLWELL_EXCLUDE=", args)
+            self.assertIn("[String: Data] = [:]", (cwd / generated).read_text())
+            return subprocess.CompletedProcess(args, 0)
+
+        with patch.object(subprocess, "run", side_effect=export):
+            self.assertFalse(module.main(Path("cache")))
+            generated.write_text("private")
+            self.assertFalse(module.main(Path("cache")))
+            self.assertEqual(generated.read_text(), "private")
+
     def test_failed_or_interrupted_export_leaves_current_work_intact(self):
         self.export_project([{"name": "App", "children": [{"name": "Sources", "children": [
             {"path": "Slackwater"}, {"path": "Extras/Standalone.swift"}, {"path": "<PRODUCTS>/Slackwater.app"},

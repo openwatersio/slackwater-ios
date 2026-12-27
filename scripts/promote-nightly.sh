@@ -7,7 +7,7 @@ fail() { print -u2 -- "$1"; exit 1; }
 
 (( $# == 1 )) || fail 'usage: promote-nightly.sh <build>'
 build=$1
-[[ $build == <-> ]] || fail 'build must contain digits only'
+[[ $build == <-> || $build == <->.4.9 ]] || fail 'expected an integer Nightly build or N.4.9 for a Stillwell comparison'
 tag_output=$(git tag --list "nightly-*-$build")
 tags=()
 [[ -z $tag_output ]] || tags=("${(@f)tag_output}")

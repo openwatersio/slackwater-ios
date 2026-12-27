@@ -121,8 +121,13 @@ function expectedGroups(file) {
   return lines.sort();
 }
 
+// The build number travels with the binary, even when a person reassigns it
+// in App Store Connect or replaces its tester notes.
+const comparisonBuild = (number) => /^\d+\.4\.9$/.test(number);
+const nightlyBuild = (number) => /^\d+$/.test(number) || comparisonBuild(number);
+
 async function verifiedPromotion(version, buildNumber, groupFile) {
-  if (!version || !/^\d+$/.test(buildNumber ?? '') || !groupFile) throw new Error('verify and promote require version, build number, and group file');
+  if (!version || !nightlyBuild(buildNumber) || !groupFile) throw new Error('verify and promote require version, build number, and group file');
   const groups = await externalGroups();
   const expected = expectedGroups(groupFile);
   const actual = groups.map((group) => group.attributes.name).sort();
@@ -250,11 +255,24 @@ async function pushReviewDetail(v, l) {
   console.log(`version ${v.attributes.versionString}: review contact and notes`);
 }
 
+function requireStoreBuild(number) {
+  if (comparisonBuild(number)) fail(`Stillwell comparison build ${number} is TestFlight only`);
+  if (!/^\d+$/.test(number)) fail('App Store releases require an integer Nightly build');
+}
+
+async function attachedStoreBuild(v) {
+  const build = (await api('GET', `/v1/appStoreVersions/${v.id}/build`)).data?.attributes?.version;
+  if (!build) fail(`version ${v.attributes.versionString} has no attached build`);
+  requireStoreBuild(build);
+  return build;
+}
+
 async function attachBuild(v, number) {
   const version = v.attributes.versionString;
   const r = await api('GET', `/v1/builds?filter[app]=${await appId()}&filter[version]=${number}&filter[preReleaseVersion.version]=${version}`);
   const b = need(r.data[0], 'builds', `no build ${version} (${number}) on App Store Connect`);
   const a = b.attributes;
+  if (!OFFLINE && a.version !== number) fail(`expected build ${number}, got ${a.version}`);
   if (!OFFLINE && (a.processingState !== 'VALID' || a.expired || a.buildAudienceType === 'INTERNAL_ONLY')) {
     fail(`build ${version} (${number}) is ${a.processingState}${a.expired ? ', expired' : ''}${a.buildAudienceType === 'INTERNAL_ONLY' ? ', internal only' : ''}`);
   }
@@ -329,6 +347,7 @@ async function waitForScreenshots(setId, count) {
 // Only the version goes in the submission. One already holding anything else,
 // say an in-app purchase, is left for a person to sort out in the UI.
 async function submitForReview(v) {
+  if (!OFFLINE) await attachedStoreBuild(v);
   const app = await appId();
   const open = (await api('GET', `/v1/reviewSubmissions?filter[app]=${app}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW,WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES`)).data;
   const busy = open.find((s) => s.attributes.state !== 'READY_FOR_REVIEW');
@@ -388,8 +407,7 @@ if (cmd === 'create-cert') {
     const state = versionState(v);
     if (!publishableAppStoreStates.has(state)) continue;
     if (minimum && v.attributes.versionString.localeCompare(minimum, 'en', { numeric: true }) < 0) continue;
-    const build = (await api('GET', `/v1/appStoreVersions/${v.id}/build`)).data?.attributes?.version;
-    if (!/^\d+$/.test(build ?? '')) fail(`version ${v.attributes.versionString} has no attached build`);
+    const build = await attachedStoreBuild(v);
     released.push({ version: v.attributes.versionString, build, state });
   }
   console.log(JSON.stringify(released));
@@ -398,7 +416,7 @@ if (cmd === 'create-cert') {
   const id = await appId();
   let highest = 0;
   function count(version, source) {
-    // Nightly uses whole numbers. The next integer after 109.1.3 is 110.
+    // Each Nightly advances the integer part. After 109.4.9 the next is 110.
     const match = typeof version === 'string' && /^(\d+)(?:\.\d+){0,2}$/.exec(version);
     if (!match || !Number.isSafeInteger(Number(match[1]))) fail(`invalid build number ${version} on ${source}`);
     highest = Math.max(highest, Number(match[1]));
@@ -422,17 +440,15 @@ if (cmd === 'create-cert') {
     console.log(`${v} (${b.attributes.version})  ${b.attributes.processingState}  ${b.attributes.uploadedDate}  [${groups.join(', ')}]`);
   }
 } else if (cmd === 'previous-beta') {
-  if (!/^\d+$/.test(args[0] ?? '')) throw new Error('previous-beta requires a build number');
-  let previous = 0;
+  if (!nightlyBuild(args[0])) throw new Error('previous-beta requires a build number');
+  const compare = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+  let previous;
   for (const group of await externalGroups()) {
-    let next = `/v1/betaGroups/${group.id}/builds?limit=200`;
-    while (next) {
-      const response = await api('GET', next);
-      for (const build of response.data) {
-        const number = Number(build.attributes.version);
-        if (Number.isSafeInteger(number) && number < Number(args[0])) previous = Math.max(previous, number);
+    for await (const build of records(`/v1/betaGroups/${group.id}/builds?limit=200`)) {
+      const number = build.attributes.version;
+      if (nightlyBuild(number) && compare(number, args[0]) < 0 && (!previous || compare(number, previous) > 0)) {
+        previous = number;
       }
-      next = response.links?.next ? new URL(response.links.next).pathname + new URL(response.links.next).search : undefined;
     }
   }
   if (previous) console.log(previous);
@@ -476,14 +492,18 @@ if (cmd === 'create-cert') {
   // start empty — so this PATCHes them, it never POSTs a second one. Every
   // locale gets the same release notes.
   const build = await waitForBuild(undefined, args[0]);
-  const whatsNew = fs.readFileSync(args[1], 'utf8');
-  const locs = await api('GET', `/v1/builds/${build.id}/betaBuildLocalizations`);
-  for (const l of locs.data) {
+  const comparison = comparisonBuild(build.attributes.version);
+  const warning = 'TestFlight only. Experimental Stillwell comparison at Deception Pass. Not for navigation. Do not submit this build to the App Store.';
+  const whatsNew = (comparison ? warning + '\n\n' : '') + fs.readFileSync(args[1], 'utf8');
+  let count = 0;
+  for await (const l of records(`/v1/builds/${build.id}/betaBuildLocalizations`)) {
+    count++;
     await api('PATCH', `/v1/betaBuildLocalizations/${l.id}`, {
       data: { type: 'betaBuildLocalizations', id: l.id, attributes: { whatsNew } },
     });
     console.log(`build ${build.attributes.version} notes -> ${l.attributes.locale}`);
   }
+  if (comparison && !count) fail('no TestFlight localizations for the Stillwell warning');
 } else if (cmd === 'create-profile') {
   const [bundleIdRes, certId, outPath, profileName = 'Slackwater App Store'] = args;
   // filter[identifier] is a PREFIX match, not an exact one: it returns both
@@ -541,6 +561,7 @@ if (cmd === 'create-cert') {
   // Everything App Review reads, in the order the UI would fill it in.
   const [version, build, dir = SHOTS] = args;
   if (!version || !build) fail('usage: asc.mjs prepare <version> <build> [screenshotDir]');
+  requireStoreBuild(build);
   const l = loadListing();
   const v = await ensureVersion(version);
   await pushAppInfo(l);
@@ -558,6 +579,7 @@ if (cmd === 'create-cert') {
   await pushReviewDetail(await findVersion(args[0] ?? fail('usage: asc.mjs review-details <version>')), loadListing());
 } else if (cmd === 'attach-build') {
   if (!args[1]) fail('usage: asc.mjs attach-build <version> <build>');
+  requireStoreBuild(args[1]);
   await attachBuild(await findVersion(args[0]), args[1]);
 } else if (cmd === 'screenshots') {
   const l = loadListing();
@@ -576,6 +598,7 @@ if (cmd === 'create-cert') {
   confirm(`release puts ${version} on the App Store`);
   const v = await findVersion(version, ['PENDING_DEVELOPER_RELEASE', 'PROCESSING_FOR_DISTRIBUTION', 'READY_FOR_DISTRIBUTION', 'PENDING_APPLE_RELEASE', 'PROCESSING_FOR_APP_STORE', 'READY_FOR_SALE']);
   if (OFFLINE || versionState(v) === 'PENDING_DEVELOPER_RELEASE') {
+    if (!OFFLINE) await attachedStoreBuild(v);
     await api('POST', '/v1/appStoreVersionReleaseRequests', body('appStoreVersionReleaseRequests', {
       rels: { appStoreVersion: ['appStoreVersions', v.id] },
     }));

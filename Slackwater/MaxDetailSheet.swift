@@ -35,6 +35,10 @@ struct MaxDetailSheet: View {
     var now: Date = appNow()
     var onJump: ((Date) -> Void)? = nil
 
+    #if STILLWELL_COMPARISON
+    var comparison: (terms: Int, speed: String?)?
+    #endif
+
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -98,7 +102,11 @@ struct MaxDetailSheet: View {
             }
             .background(CanvasBackground())
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+            #if STILLWELL_COMPARISON
+            .navigationTitle(comparison == nil ? String(localized: "Next max") : String(localized: "Next axis peak"))
+            #else
             .navigationTitle("Next max")
+            #endif
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
@@ -116,11 +124,32 @@ struct MaxDetailSheet: View {
             Text(value)
                 .font(ReadoutType.hero.monospacedDigit())
                 .foregroundStyle(.white)
-            Text("The hardest the water runs before it turns, at \(place).",
-                 comment: "Explains what the next-maximum number measures. The value is a place name.")
-                .font(.callout)
-                .foregroundStyle(SN.foam.opacity(0.75))
+            #if STILLWELL_COMPARISON
+            if let comparison {
+                Text(verbatim: "Stillwell \(comparison.terms) · " + ComparisonPeriod.warning)
+                    .font(.caption).foregroundStyle(.yellow)
+                    .accessibilityIdentifier("stillwell-peak-source")
+                Text(ComparisonPeriod.depth + "\n" + ComparisonPeriod.axis)
+                    .accessibilityIdentifier("stillwell-peak-depth")
+                    .font(.callout)
+                Text(comparison.speed.map { String(localized: "Full speed at this time: \($0)") } ?? String(localized: "Predictions unavailable"))
+                    .font(.callout)
+                    .monospacedDigit()
+                    .accessibilityIdentifier("stillwell-peak-speed")
+            } else {
+                explanation
+            }
+            #else
+            explanation
+            #endif
         }
+    }
+
+    private var explanation: some View {
+        Text("The hardest the water runs before it turns, at \(place).",
+             comment: "Explains what the next-maximum number measures. The value is a place name.")
+            .font(.callout)
+            .foregroundStyle(SN.foam.opacity(0.75))
     }
 
     /// The ranking in words, then what it costs at slack — the fact that is

@@ -13,6 +13,7 @@ const groupsFile = path.join(dir, 'groups.txt');
 fs.writeFileSync(groupsFile, 'Beta\n');
 
 const calls = [];
+let listedBuild = '48';
 let externalName = 'Beta';
 let externalState = 'READY_FOR_BETA_SUBMISSION';
 let attached = false;
@@ -30,10 +31,10 @@ globalThis.fetch = async (url, options = {}) => {
   } else if (pathname === '/v1/betaGroups/beta/builds?limit=200') {
     body = { data: [{ attributes: { version: '48' } }, { attributes: { version: '42' } }], links: { next: 'https://api.appstoreconnect.apple.com/v1/betaGroups/beta/builds?cursor=next' } };
   } else if (pathname === '/v1/betaGroups/beta/builds?cursor=next') {
-    body = { data: [{ attributes: { version: '47' } }, { attributes: { version: '49' } }] };
+    body = { data: [{ attributes: { version: '47' } }, { attributes: { version: '49.4.9' } }] };
   } else if (pathname.startsWith('/v1/builds?')) {
     body = {
-      data: [{ id: 'build-48', attributes: { version: '48', processingState: 'VALID' }, relationships: {
+      data: [{ id: 'build-48', attributes: { version: listedBuild, processingState: 'VALID' }, relationships: {
         preReleaseVersion: { data: { id: 'train-115' } }, betaGroups: { data: attached ? [{ id: 'beta' }] : [] },
       } }],
       included: [
@@ -81,6 +82,18 @@ assert.equal(calls.filter(([method]) => method === 'POST').length, 2, 'first pro
 process.argv = ['node', 'asc.mjs', 'promote', '1.15.0', '48', groupsFile];
 await import(`./asc.mjs?rerun=${Date.now()}`);
 assert.equal(calls.filter(([method]) => method === 'POST').length, 2, 'rerun repeated a completed mutation');
+
+for (const [current, previous] of [['49.4.9', '48'], ['100', '49.4.9']]) {
+  process.argv = ['node', 'asc.mjs', 'previous-beta', current];
+  await import(`./asc.mjs?previous=${current}`);
+  assert.equal(output.pop(), previous);
+}
+listedBuild = '49.4.9';
+for (const command of ['verify', 'promote']) {
+  process.argv = ['node', 'asc.mjs', command, '1.15.0', listedBuild, groupsFile];
+  await import(`./asc.mjs?comparison=${command}`);
+  assert.ok(calls.some(([, , url]) => url.includes('filter[version]=49.4.9')));
+}
 
 console.log = originalLog;
 fs.rmSync(dir, { recursive: true });

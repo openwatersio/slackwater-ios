@@ -40,7 +40,10 @@ set -euo pipefail
 if [[ "$1" == scripts/asc.mjs ]]; then
   [[ $2 != previous-beta ]] || exit 0
   print "asc:${2}" >> "$PROMOTE_STATE/events"
-  [[ $2 != notes ]] || cp "$4" "$PROMOTE_STATE/notes"
+  if [[ $2 == notes ]]; then
+    cp "$4" "$PROMOTE_STATE/notes"
+    print "$3" > "$PROMOTE_STATE/number"
+  fi
   [[ -f "$PROMOTE_STATE/asc-fail" ]] && { print -u2 'App Store Connect mismatch'; exit 1; }
   exit 0
 fi
@@ -149,5 +152,11 @@ mkdir -p "$REPO/docs/release-notes"
 print 'Collected notes for build 48' > "$REPO/docs/release-notes/1.15.0-48.md"
 promote 48
 grep -qx 'Collected notes for build 48' "$STATE/notes"
+
+git -C "$REPO" tag nightly-1.15.0-49.4.9 "$NIGHTLY_COMMIT"
+promote 49.4.9
+[[ $(< "$STATE/number") == 49.4.9 ]] || fail 'comparison notes lost their build identity'
+grep -Fxq '1.15.0 (49.4.9)' "$STATE/notes"
+! promote 49.4 || fail 'accepted a partial marker'
 
 print 'direct nightly promotion checks passed'

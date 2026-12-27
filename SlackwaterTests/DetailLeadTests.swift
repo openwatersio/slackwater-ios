@@ -38,6 +38,36 @@ import SlackwaterKit
     /// Drawn samples covering every stop these fixtures name.
     private var wholeDay: ClosedRange<Date> { at(-86_400)...at(86_400) }
 
+    #if STILLWELL_COMPARISON
+    func testStillwellWeakDirectionUsesFullSpeedAndHidesSet() {
+        for magnitude in [0.2, 0.5, 0.501, 1.2] {
+            let point = CurrentPoint(time: t0, speed: -0.1, magnitude: magnitude, direction: 273)
+            var comparison = lead(scrub: t0, point: point)
+            let normal = comparison.reading
+            XCTAssertFalse(normal.spoken.contains("Direction uncertain"))
+            XCTAssertEqual(comparison.spoken, normal.spoken)
+            XCTAssertEqual(comparison.stripBearing(273), 273)
+            comparison.stillwellComparison = true
+            XCTAssertNil(comparison.stripBearing(273))
+            XCTAssertTrue(comparison.spoken.contains("Stillwell. Experimental · Not for navigation. Nominal depth 5.36 m."))
+            XCTAssertNotNil(normal.setDegrees)
+            if magnitude <= 0.5 {
+                XCTAssertNil(comparison.reading.setDegrees)
+                XCTAssertNil(comparison.reading.set)
+                XCTAssertEqual(comparison.reading.glyph, "arrow.triangle.2.circlepath")
+                XCTAssertEqual(comparison.reading.spoken, "Direction uncertain " + normal.value + " knots")
+            }
+            XCTAssertEqual(comparison.reading.value, normal.value)
+            XCTAssertEqual(comparison.spoken.contains("Direction uncertain"), magnitude <= 0.5)
+            if magnitude > 0.5 { XCTAssertEqual(comparison.reading, normal) }
+        }
+        var stopped = lead(scrub: t0, signed: 0)
+        stopped.stillwellComparison = true
+        XCTAssertNil(stopped.reading.setDegrees)
+        XCTAssertFalse(stopped.spoken.contains("Direction uncertain"))
+    }
+    #endif
+
     // MARK: - Commentary
 
     /// Catches sentence glue in visual copy, incomplete spoken units, and missing or swapped tide arrows.

@@ -32,6 +32,10 @@ The following are deliberately outside this specification because they are separ
 
 This specification covers their selection handoff to the scrubber. Date taps open the picker. A picked day moves the selection to its station-local noon, unless the selection already lies inside `Timeline.window(anchor:)` for that day (48 hours before its midnight through 180 hours after), in which case it stays. Shared links and schedule-row and sheet jumps land on their exact instant. Each of these moves the strip by the rule in §8. The schedule follows a settled selection (§4.2). Their remaining layout and behavior are defined in [`detail.md`](detail.md).
 
+### Deception Pass comparison
+
+In a [comparison build](detail.md#offline-deception-pass-comparison), append the station time zone to the lead clock for NOAA and both Stillwell models so the repeated hour in autumn is distinguishable. Switching models keeps the scrub instant. For Stillwell only, plot along-channel velocity but show the full vector speed in the lead. At nonzero speeds up to and including 0.5 kn, show “Direction uncertain” and suppress the bearing. Omit fixed flood and ebb arrows from the strip, hide slack windows and disable the alert gesture. Keep the experimental warning visible while scrolling.
+
 ## 2. Product idea
 
 The scrubber is a continuous timeline moving beneath a stationary reader.

@@ -55,6 +55,9 @@ while true; do
       RELEASE_NOTES=docs/release-notes/$VERSION.md
       if [[ -f $RELEASE_NOTES ]]; then
         node scripts/asc.mjs notes "$BUILD" "$RELEASE_NOTES"
+      elif [[ $BUILD =~ ^[0-9]+\.4\.9$ ]]; then
+        # asc.mjs adds the comparison warning even without version notes.
+        node scripts/asc.mjs notes "$BUILD" /dev/null
       else
         echo "no $RELEASE_NOTES — build $BUILD ships with no release notes"
       fi

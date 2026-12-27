@@ -10,6 +10,33 @@ STATE=$TMP/state
 FAKEBIN=$TMP/bin
 mkdir -p "$STATE" "$FAKEBIN"
 
+# Exercise the real relative-path lock re-entry and cleanup without signing.
+mkdir -p "$TMP/interrupt"/{scripts,bin}
+cp "$ROOT"/scripts/{testflight,stillwell-test}.sh "$TMP/interrupt/scripts/"
+cat > "$TMP/interrupt/bin/lockf" <<'EOF'
+#!/bin/zsh
+shift 3
+exec "$@"
+EOF
+cat > "$TMP/interrupt/bin/node" <<'EOF'
+#!/bin/zsh
+[[ $2 == stage ]] || exit 1
+touch build/StillwellBundle.swift
+kill -TERM "$PPID"
+exit 1
+EOF
+chmod +x "$TMP/interrupt/bin/"*
+(
+  cd "$TMP/interrupt/scripts"
+  export PATH="$TMP/interrupt/bin:$PATH" STILLWELL_COMPARISON=1 BUILD_NUMBER=201.4.9
+  export ASC_KEY_ID=test ASC_ISSUER_ID=test ASC_KEY=test SIGNING_P12=test SIGNING_P12_PASSWORD=test
+  for entry in testflight.sh stillwell-test.sh; do
+    result=0
+    zsh "$entry" || result=$?
+    [[ $result == 143 && ! -e ../build/StillwellBundle.swift ]] || exit 1
+  done
+)
+
 git init --bare -q "$ORIGIN"
 git init -q -b main "$REPO"
 git -C "$REPO" config user.name 'Nightly Test'
@@ -210,12 +237,16 @@ select_candidate() {
 # No candidate skips release; an API outage must still fail the workflow step.
 NIGHTLY_CI_CONCLUSION=failure select_candidate "$head"
 [[ ! -s "$STATE/output" ]] || fail 'selection emitted an unvalidated SHA'
+! STILLWELL=true NIGHTLY_CI_CONCLUSION=failure select_candidate "$head" || fail 'comparison silently skipped missing CI'
+STILLWELL=true select_candidate "$head"
+[[ $(< "$STATE/output") == "sha=$head" ]] || fail 'comparison did not select its validated SHA'
 ! NIGHTLY_API_ERROR=yes select_candidate "$head" || fail 'selection swallowed an API failure'
 [[ ! -s "$STATE/output" ]] || fail 'API failure emitted a SHA'
 
 export NIGHTLY_GREEN_SHA=$head
 new_commit 'Still running CI'
 export NIGHTLY_NEWER_SHA=$(git -C "$REPO" rev-parse HEAD)
+! STILLWELL=true select_candidate "$NIGHTLY_NEWER_SHA" || fail 'comparison fell back to an older green commit'
 select_candidate "$NIGHTLY_NEWER_SHA"
 selected=$(< "$STATE/output")
 [[ $selected == "sha=$head" ]] || fail "selected the pending commit: $selected"
@@ -239,6 +270,7 @@ git -C "$REPO" diff --quiet
 grep -q 'Feature after release' "$REPO/build/nightly-notes.md"
 
 # A released commit is skipped at selection, before a macOS runner is needed.
+! STILLWELL=true select_candidate "$head" || fail 'comparison silently skipped a tagged commit'
 output=$(select_candidate "$head")
 [[ $output == *'No changes since nightly-1.13.0-39'* && ! -s "$STATE/output" ]] || fail "selected a released commit: $output"
 git -C "$REPO" tag v1.13.1-test "$head"
@@ -364,6 +396,17 @@ output=$(NIGHTLY_NUMBER_ERROR=yes nightly 2>&1) && fail 'archived without checki
 [[ $output == *'upload lookup failed'* && $(wc -l < "$STATE/events") == $before ]] || fail "$output"
 NIGHTLY_RESERVED=109 nightly
 tail -2 "$STATE/events" | diff -u - <(printf 'upload:110\nrelease:nightly-1.13.0-110\n')
+
+new_commit 'Opt-in comparison'
+STILLWELL_COMPARISON=1 nightly
+tail -2 "$STATE/events" | diff -u - <(printf 'upload:111.4.9\nrelease:nightly-1.13.0-111.4.9\n')
+[[ $(tail -1 "$STATE/notes") == 111.4.9 ]] || fail 'comparison build number lost when attaching notes'
+grep -q 'Not for navigation' "$REPO/build/nightly-notes.md"
+! STILLWELL_COMPARISON=1 nightly || fail 'comparison quietly skipped a duplicate upload'
+
+mv "$REPO/docs/release-notes/1.13.0.md" "$STATE/saved.md"
+(cd "$REPO" && BUILD_NUMBER=112.4.9 ./scripts/testflight.sh)
+[[ $(tail -1 "$STATE/notes") == 112.4.9 ]] || fail 'manual comparison upload omitted the warning'
 
 ! grep -q 'test-called' "$STATE/events" || fail 'nightly ran the test suite'
 print 'nightly release checks passed'

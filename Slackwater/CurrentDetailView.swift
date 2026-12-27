@@ -28,6 +28,12 @@ func scheduleEntries(_ tl: TimelineData, floodDeg: Double, ebbDeg: Double, speed
     return out.sorted { $0.time < $1.time }
 }
 
+// A comparison fit can draw a curve without claiming a passage window.
+// Zero is the existing window-off setting. Keep the saved preference intact.
+func currentDetailSource(_ record: CurrentStationRecord, experimental: Bool, windowSpeed: Double) -> TimelineSource {
+    .current(record, threshold: experimental ? 0 : normalizedSlackThresholdKn(windowSpeed))
+}
+
 func subordinateCurrentFooter(stationName: String, referenceName: String) -> String {
     stationName == referenceName
         ? String(localized: "NOAA subordinate station: slacks and maxima, corrected by published offsets", comment: "Station provenance. Keep NOAA exact.")
@@ -35,7 +41,41 @@ func subordinateCurrentFooter(stationName: String, referenceName: String) -> Str
 }
 
 struct CurrentDetailView: View {
-    let record: CurrentStationRecord
+    private let station: CurrentStationRecord
+    #if STILLWELL_COMPARISON
+    private let comparisonAvailable: Bool
+    #endif
+
+    init(record: CurrentStationRecord) {
+        station = record
+        #if STILLWELL_COMPARISON
+        comparisonAvailable = ComparisonReference.matchesBin33(record)
+        #endif
+    }
+
+    #if STILLWELL_COMPARISON
+    @State private var selection: CurrentStationRecord?
+    private var experiment: CurrentStationRecord? { comparisonAvailable ? selection : nil }
+    @State private var pickerVisible = false
+    @State private var comparisonSchedule = ComparisonSchedule()
+    @State private var comparisonStandings = CurrentStandingStore()
+    private var record: CurrentStationRecord { experiment ?? station }
+    private var experimental: Bool { experiment != nil }
+    #else
+    private var record: CurrentStationRecord { station }
+    private var experimental: Bool { false }
+    #endif
+
+    @ViewBuilder private var modelPicker: some View {
+        #if STILLWELL_COMPARISON
+        if comparisonAvailable {
+            StillwellDemo(referenceStation: station, selection: $selection, instant: scrubTime)
+                .id(record.id)
+                .onScrollVisibilityChange(threshold: 0.98) { pickerVisible = $0 }
+        }
+        #endif
+    }
+
     @AppStorage(speedUnitKey, store: AppGroup.defaults) private var speedUnit = "kn"
     @AppStorage(AppGroup.slackWindowSpeedKey, store: AppGroup.defaults)
     private var slackWindowSpeed = defaultSlackThresholdKn
@@ -60,6 +100,12 @@ struct CurrentDetailView: View {
     /// discovery fallback when no curated `tideReference` pairs this station.
     /// Computed once on appear; the body re-evaluates on every scrub tick.
     @State private var nearbyTide: (item: StationItem, km: Double)?
+    private var activeStandings: CurrentStandingStore {
+        #if STILLWELL_COMPARISON
+        if experimental { return comparisonStandings }
+        #endif
+        return standings
+    }
     private var timeline: TimelineData? { store?.timeline }
 
     /// The gate identity behind a provisional fast answer — nil for a final
@@ -76,33 +122,48 @@ struct CurrentDetailView: View {
         var l = CurrentLead(timeline: tl, scrubTime: scrubTime, now: live, point: exactPoint(at: scrubTime),
                             floodDeg: record.floodDirection, ebbDeg: record.ebbDirection,
                             speedUnit: speedUnit, tz: tz, ink: ink, provisional: provisionalGate != nil, bounded: record.chsGate?.isBounded == true)
+        #if STILLWELL_COMPARISON
+        l.stillwellComparison = experimental
+        l.showStationZone = comparisonAvailable
+        #endif
         // The tile ranks the maximum it prints, against its own direction's.
         l.standing = l.nextMaxEvent.flatMap {
-            standings.standing(speed: $0.speed, time: $0.time, kind: $0.kind)
+            activeStandings.standing(speed: $0.speed, time: $0.time, kind: $0.kind)
         }
         return l
+    }
+
+    private func detailSchedule(_ tl: TimelineData) -> [ScheduleEntry] {
+        #if STILLWELL_COMPARISON
+        if let experiment {
+            return comparisonSchedule.entries(tl, record: experiment, unit: speedUnit)
+        }
+        #endif
+        return scheduleEntries(tl, floodDeg: record.floodDirection,
+                               ebbDeg: record.ebbDirection, speedUnit: speedUnit)
     }
 
     var body: some View {
         let sky = SkyState(time: scrubTime, latitude: record.latitude, longitude: record.longitude,
                            days: timeline?.days ?? [],
                            eclipses: timeline?.eclipses ?? [])
-        ScrubDetailScaffold(name: record.name, region: record.region,
-                            favoriteId: record.itemId, tz: tz,
+        ScrubDetailScaffold(name: station.name, region: station.region,
+                            favoriteId: station.itemId, tz: tz,
                             timeline: timeline,
-                            entries: { scheduleEntries($0, floodDeg: record.floodDirection,
-                                                       ebbDeg: record.ebbDirection, speedUnit: speedUnit) },
+                            entries: detailSchedule,
                             scrubTime: $scrubTime,
                             anchor: $anchor,
                             onPicked: { picked in store?.jump(to: scrubTime, anchor: picked) },
                             topBackdrop: AnyView(SkyBackdrop(sky: sky)),
-                            alertOffer: currentAlertOffer(
+                            alertOffer: experimental ? nil : currentAlertOffer(
                                 maxIsFlood: timeline?.currentEvents.first {
                                     $0.kind.isMaximum && abs($0.time.timeIntervalSince(scrubTime)) < 1
                                 }.map { $0.kind == .maxFlood },
                                 onEclipseContact: isOnEclipseContact(scrubTime, timeline?.eclipses ?? [])),
-                            printable: printable,
-                            above: { EmptyView() },
+                            printable: experimental ? nil : printable,
+                            offersCalendar: !experimental,
+                            allowsSharing: !experimental,
+                            above: { modelPicker },
                             card: { tl in
                                 CurrentScrubCard(lead: lead(tl, ink: sky.ink), data: tl,
                                                  speedUnit: speedUnit, now: live,
@@ -137,7 +198,11 @@ struct CurrentDetailView: View {
                                                  solarObscuration: sky.obscuration,
                                                  onJump: jump,
                                                  latitude: record.latitude, longitude: record.longitude)
-                                    StationLinksRow(stationId: record.itemId) {
+                                        #if STILLWELL_COMPARISON
+                                        // Changing the fit invalidates the previous peak sheet.
+                                        .id(record.id)
+                                        #endif
+                                    StationLinksRow(stationId: station.itemId) {
                                         if let port = pairedTide {
                                             TideAtPortLink(port: port)
                                         } else if let nearby = nearbyTide {
@@ -159,9 +224,9 @@ struct CurrentDetailView: View {
                     // or the first build covers now and the strip clamps it away.
                     let linked = anchor != .distantPast
                     if !linked { anchor = todayLocal(tz) }
-                    resetStore(focus: linked ? scrubTime : FoldHandoff.pending(record.itemId))
+                    resetStore(focus: linked ? scrubTime : FoldHandoff.pending(station.itemId))
                 }
-                RecentsStore.shared.record(record.itemId)
+                RecentsStore.shared.record(station.itemId)
                 if record.isChs { chsModel = ChsModelStore.usableCurrent(record.id) }
                 if pairedTide == nil, nearbyTide == nil,
                    let n = StationItem.nearest(.tide, toLat: record.latitude, lon: record.longitude),
@@ -169,6 +234,27 @@ struct CurrentDetailView: View {
                     nearbyTide = n
                 }
             }
+            #if STILLWELL_COMPARISON
+            .environment(\.showComparisonAfterDatePick, comparisonAvailable)
+            .onChange(of: LinkedInstant.shared.request) { _, request in
+                if request?.station == station.itemId { selection = nil }
+            }
+            // Keep the source visible while the schedule is scrolled away from the picker.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let experiment, !pickerVisible {
+                    Text(verbatim: "Stillwell \(experiment.constituents.count) · " + ComparisonPeriod.warning)
+                        .font(.caption.bold())
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(.yellow)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity)
+                        .background(.black)
+                        .accessibilityIdentifier("stillwell-pinned-warning")
+                }
+            }
+            #endif
             .onChange(of: scrubTime) { _, t in store?.focus(t, viewportPts: viewportPts) }
             .onChange(of: live) { _, now in store?.setNow(now) }
             // The schedule follows a scrub that has settled outside its window —
@@ -187,6 +273,10 @@ struct CurrentDetailView: View {
             // curve, the schedule and the amber marking all have to follow it —
             // a fresh store, parked where the scrub already is.
             .onChange(of: record) { _, r in
+                #if STILLWELL_COMPARISON
+                comparisonSchedule = ComparisonSchedule()
+                if experimental { comparisonStandings = CurrentStandingStore() }
+                #endif
                 resetStore(focus: scrubTime)
                 if r.isChs { chsModel = ChsModelStore.usableCurrent(r.id) }
             }
@@ -195,8 +285,16 @@ struct CurrentDetailView: View {
             // caption and the sheet behind it, and the curve is what the
             // reader is waiting for.
             .task(id: record) {
+                #if STILLWELL_COMPARISON
+                // A month of measurements cannot establish seasonal patterns.
+                if experimental {
+                    await comparisonStandings.load(record: record, around: live)
+                    return
+                }
+                #endif
                 await standings.load(record: record, around: live)
                 // The year costs about a second and only the sheet shows it.
+                guard !Task.isCancelled else { return }
                 await standings.loadYear(record: record, around: live)
             }
     }
@@ -211,22 +309,35 @@ struct CurrentDetailView: View {
     }
 
     private var footer: some View {
-        DetailFooter(stationID: record.itemId, scrubTime: scrubTime, tz: tz) {
-            if record.isChs {
-                // Same register as the CHS tide footer (TideDetailView).
-                Text("Downloaded from CHS (IWLS), then fitted and computed on this device. These are not CHS-published predictions. Flood direction \(Int(record.floodDirection.rounded()))°T.")
-                    .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
-                    .multilineTextAlignment(.center)
-            } else if let ref = record.referenceRecord {
-                // A different accuracy class: NOAA's table offsets against the
-                // reference's events, with a drawn curve between them.
-                Text("\(subordinateCurrentFooter(stationName: record.name, referenceName: ref.name)). Flood direction \(Int(record.floodDirection.rounded()))°T.")
-                    .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
-                    .multilineTextAlignment(.center)
+        DetailFooter(stationID: station.itemId, scrubTime: scrubTime, tz: tz, allowsReporting: !experimental) {
+            #if STILLWELL_COMPARISON
+            if experimental {
+                Text("Stillwell · NOAA CO-OPS · 2017 · " + ComparisonPeriod.warning + "\n" + ComparisonPeriod.axis)
+                    .font(.caption).foregroundStyle(.yellow)
             } else {
-                Text("NOAA harmonic current prediction. Flood direction \(Int(record.floodDirection.rounded()))°T. Speeds use \(footerSpeedUnit(speedUnit)).")
-                    .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
+                standardProvenance
             }
+            #else
+            standardProvenance
+            #endif
+        }
+    }
+
+    @ViewBuilder private var standardProvenance: some View {
+        if record.isChs {
+            // Same register as the CHS tide footer (TideDetailView).
+            Text("Downloaded from CHS (IWLS), then fitted and computed on this device. These are not CHS-published predictions. Flood direction \(Int(record.floodDirection.rounded()))°T.")
+                .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
+                .multilineTextAlignment(.center)
+        } else if let ref = record.referenceRecord {
+            // A different accuracy class: NOAA's table offsets against the
+            // reference's events, with a drawn curve between them.
+            Text("\(subordinateCurrentFooter(stationName: record.name, referenceName: ref.name)). Flood direction \(Int(record.floodDirection.rounded()))°T.")
+                .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
+                .multilineTextAlignment(.center)
+        } else {
+            Text("NOAA harmonic current prediction. Flood direction \(Int(record.floodDirection.rounded()))°T. Speeds use \(footerSpeedUnit(speedUnit)).")
+                .font(.caption2).foregroundStyle(SN.foam.opacity(0.3))
         }
     }
 
@@ -235,7 +346,12 @@ struct CurrentDetailView: View {
     /// none of it costs the reader who only wants the next slack anything.
     private var stationDetails: some View {
         StationDetails {
-            StationDetailRow("Station", record.id)
+            StationDetailRow("Station", station.id)
+            #if STILLWELL_COMPARISON
+            if experimental {
+                StationDetailRow(String(localized: "Bin 33"), ComparisonPeriod.depth)
+            }
+            #endif
             StationDetailRow("Position", formatCoord(lat: record.latitude, lon: record.longitude))
             StationDetailRow("Time zone", record.timezone)
             // Localized here, unlike the rows around them: the other
@@ -251,7 +367,15 @@ struct CurrentDetailView: View {
             if let ref = record.referenceRecord {
                 StationDetailRow("Reference", "\(ref.name), \(Int(distanceKm(record.latitude, record.longitude, ref.latitude, ref.longitude).rounded())) km away")
             }
+            #if STILLWELL_COMPARISON
+            if experimental {
+                StationDetailRow(String(localized: "Predictions"), "Stillwell \(record.constituents.count)")
+            } else {
+                StationDetailRow("Prediction", record.detailsPrediction)
+            }
+            #else
             StationDetailRow("Prediction", record.detailsPrediction)
+            #endif
             if let offsets = record.detailsOffsets {
                 StationDetailRow("Time offsets", offsets.times)
                 StationDetailRow("Speed ratios", offsets.ratios)
@@ -295,10 +419,13 @@ struct CurrentDetailView: View {
         let l = lead(tl)
         guard let standing = l.standing, let e = l.nextMaxEvent, let value = l.nextMax?.value
         else { return nil }
-        let place = record.name, months = standings.months(e.kind), tz = tz, now = live
+        let place = record.name, months = activeStandings.months(e.kind), tz = tz, now = live
         let speedUnit = speedUnit
         // Slack itself, which the sentence names and which survives the window being off.
         let slackRuns = tl.slackCores
+        #if STILLWELL_COMPARISON
+        let selectedFit = experiment
+        #endif
         let direction = e.kind == .maxFlood
             ? String(localized: "Flood", comment: "Current direction, used in a sentence.")
             : String(localized: "Ebb", comment: "Current direction, used in a sentence.")
@@ -307,10 +434,19 @@ struct CurrentDetailView: View {
             // sheet is shown, not on the timeline's ticks while it is closed.
             let phases = SwingFigure.moonPhases(in: standing.window)
             let seasons = YearFigure.seasonsAround(TideStanding.yearWindow(around: now, tz: tz), tz: tz)
-            return AnyView(MaxDetailSheet(value: value, direction: direction, place: place,
+            var sheet = MaxDetailSheet(value: value, direction: direction, place: place,
                                    standing: standing, phases: phases, months: months, seasons: seasons,
                                    slackRuns: slackRuns, maximumAt: e.time,
-                                   speedUnit: speedUnit, tz: tz, now: now, onJump: jump))
+                                   speedUnit: speedUnit, tz: tz, now: now, onJump: jump)
+            #if STILLWELL_COMPARISON
+            if let selectedFit {
+                let speed = ComparisonReading(selectedFit, at: e.time).map {
+                    formatSpeed($0.knots, unit: speedUnit) + " " + speedUnitLabel(speedUnit)
+                }
+                sheet.comparison = (selectedFit.constituents.count, speed)
+            }
+            #endif
+            return AnyView(sheet)
         }
     }
 
@@ -328,13 +464,13 @@ struct CurrentDetailView: View {
             facts: PrintFacts(name: record.name, region: record.region,
                               units: printableUnitName(speedUnitLabel(speedUnit)), datum: nil,
                               source: printSourceLabel(id: record.id),
-                              link: shareURL(forStationID: record.itemId, at: nil, tz: tz)),
+                              link: shareURL(forStationID: station.itemId, at: nil, tz: tz)),
             entries: { scheduleEntries($0, floodDeg: flood, ebbDeg: ebb, speedUnit: speedUnit) })
     }
 
     /// nil opens around now (the intro); a focus keeps a parked scrub parked.
     private func resetStore(focus: Date?) {
-        let s = TimelineWindowStore(source: .current(record, threshold: normalizedSlackThresholdKn(slackWindowSpeed)))
+        let s = TimelineWindowStore(source: currentDetailSource(record, experimental: experimental, windowSpeed: slackWindowSpeed))
         s.start(anchor: anchor, now: live, focus: focus)
         store = s
     }
@@ -350,8 +486,8 @@ struct CurrentDetailView: View {
 /// km/h and m/s as their symbols. Its own key, not `spokenUnit`'s: the spoken
 /// word follows a number, and some languages inflect it there (Finnish
 /// "2 solmua", where the footer needs "solmu").
-private func footerSpeedUnit(_ unit: String) -> String {
+func footerSpeedUnit(_ unit: String) -> String {
     guard unit == "kn" else { return speedUnitLabel(unit) }
     return String(localized: "current.footer.unit.kn", defaultValue: "knots",
-                  comment: "NOAA harmonic current footer: the nautical speed unit, written out. It stands alone after \"Speeds use\", not after a number, so use the form that reads as the unit's name.")
+                  comment: "Write out the nautical speed unit as a standalone name. It follows the speed label in the NOAA footer and appears between the time and bearing unit in the comparison sheet.")
 }
