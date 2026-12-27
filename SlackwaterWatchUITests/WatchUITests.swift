@@ -110,12 +110,17 @@ import XCTest
     }
 
     func testDetailSaysNotForNavigation() {
+        // Just after midnight in Annapolis with four tides still to come, so
+        // the disclaimer starts well below the fold.
+        app.launchArguments += ["-nowEpoch", "1798264680"]
         app.launch()
         openFirstPlace()
         app.buttons["reading-card"].tap()
+        XCTAssertTrue(app.buttons["close-sheet"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        // The list builds this row only once it scrolls into view.
         let line = app.staticTexts["not-for-navigation"]
-        XCTAssertTrue(line.waitForExistence(timeout: 5), app.debugDescription)
         scrollIntoView(line)
+        XCTAssertTrue(line.exists, app.debugDescription)
         XCTAssertTrue(line.isHittable, "the disclaimer is off screen: \(line.frame)")
         snapshot("watch-not-for-navigation")
     }
