@@ -7,6 +7,76 @@ import UIKit
 import XCTest
 
 final class DetailAndScrubTests: ScreenshotTestCase {
+    #if STILLWELL_COMPARISON
+    func testStillwellOfflineSwitch() {
+        let app = launch(["-locDenied", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                          "-nowEpoch", "1790812800", "-scrubInstant", "2026-10-01T00:00:00Z"])
+        openDeepLink(URL(string: "slackwater://station/current%3Anoaa%2FPUG1701")!)
+        let noaa = app.staticTexts["comparison-noaa-depth"]
+        let warning = app.staticTexts["stillwell-warning"]
+        let hidden = app.staticTexts["stillwell-windows-hidden"]
+        XCTAssertTrue(noaa.appears(within: 20))
+        settleScrub(app)
+        let original = leadReading(app).label
+        let clock = scrubClock(app)
+        XCTAssertFalse(warning.exists)
+        XCTAssertTrue(app.buttons["detail-share"].exists)
+        save(app, "stillwell-before-noaa.png")
+        for model in ["Stillwell 23", "Stillwell 25"] {
+            app.buttons[model].tap()
+            XCTAssertTrue(warning.appears(within: 5))
+            settleScrub(app)
+            XCTAssertEqual(scrubClock(app), clock)
+            XCTAssertNotEqual(leadReading(app).label, original)
+            XCTAssertFalse(noaa.exists)
+            XCTAssertTrue(hidden.exists)
+            XCTAssertFalse(app.buttons["detail-share"].exists)
+            for id in ["alert-line", "add-to-calendar-row", "printable-tables-row", "detail-report"] {
+                XCTAssertFalse(app.descendants(matching: .any)[id].firstMatch.exists, id)
+            }
+            XCTAssertTrue(app.buttons["stillwell-fit-period"].exists)
+            XCTAssertTrue(app.buttons[model].isSelected)
+            save(app, model == "Stillwell 23" ? "stillwell-after-23.png" : "stillwell-after-25.png")
+
+            app.buttons["stillwell-fit-period"].tap()
+            let count = app.staticTexts["stillwell-observation-count"].firstMatch
+            XCTAssertTrue(count.waitForExistence(timeout: 5))
+            XCTAssertTrue(count.label.contains("7,435"))
+            let refit = app.descendants(matching: .any)["stillwell-tested-refit"].firstMatch
+            for _ in 0..<4 {
+                if refit.exists { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(refit.label.contains(model == "Stillwell 23" ? "d852ecee5a6c" : "4f1f52368e10"))
+            let error = app.descendants(matching: .any)["stillwell-speed-error"].firstMatch
+            for _ in 0..<4 {
+                if error.exists { break }
+                app.swipeUp()
+            }
+            let reading = error.label + " " + (error.value as? String ?? "")
+            XCTAssertTrue(reading.contains(model == "Stillwell 23" ? "0.53 kn" : "0.48 kn"), reading)
+            app.buttons["Done"].firstMatch.tap()
+            XCTAssertTrue(warning.appears(within: 5))
+        }
+        app.buttons["NOAA"].tap()
+        XCTAssertTrue(noaa.appears(within: 5))
+        settleScrub(app)
+        XCTAssertEqual(scrubClock(app), clock)
+        XCTAssertEqual(leadReading(app).label, original)
+        XCTAssertFalse(warning.exists)
+        XCTAssertFalse(hidden.exists)
+        XCTAssertFalse(app.buttons["stillwell-fit-period"].exists)
+
+        // A second request for the same station must restore its catalogue model.
+        app.buttons["Stillwell 25"].tap()
+        XCTAssertTrue(warning.appears(within: 5))
+        openDeepLink(URL(string: "slackwater://station/current%3Anoaa%2FPUG1701")!)
+        XCTAssertTrue(noaa.appears(within: 10))
+        XCTAssertFalse(warning.exists)
+        XCTAssertTrue(app.buttons["detail-share"].exists)
+    }
+    #endif
+
     func testVenusIsNamedInTheDawnSkyWhenSkyObjectsAreOn() {
         let dawn = ["-locDenied", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                     "-scrubInstant", "2026-12-04T15:30:00Z"]

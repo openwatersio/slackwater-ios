@@ -22,6 +22,10 @@ struct CurrentLead: View {
     /// A fast answer marks every number with a tilde and paints them amber.
     var provisional = false
     var bounded = false
+    #if STILLWELL_COMPARISON
+    var stillwellComparison = false
+    var showStationZone = false
+    #endif
     /// Where the next maximum stands among its own direction's maxima over the
     /// fortnight. Nil on an online gate, which has no fortnight to rank against.
     var standing: PeakStanding? = nil
@@ -87,7 +91,11 @@ struct CurrentLead: View {
     /// is how hard it will be running when they get there.
     var nextMax: (label: String, value: String, caption: String)? {
         guard let e = nextMaxEvent else { return nil }
-        return (String(localized: "Next max", comment: "Current summary label for the next maximum speed."),
+        var label = String(localized: "Next max", comment: "Current summary label for the next maximum speed.")
+        #if STILLWELL_COMPARISON
+        if stillwellComparison { label = String(localized: "Next axis peak") }
+        #endif
+        return (label,
                 "\(tilde)\(formatSpeed(abs(e.speed), unit: speedUnit))\u{00a0}\(speedUnitLabel(speedUnit))",
                 maxCaption(standing: standing, kind: e.kind, time: chartTime(e.time, tz)))
     }
@@ -114,19 +122,52 @@ struct CurrentLead: View {
 
     /// What the lead shows and says, apart from its clock and tilde.
     var reading: CurrentLeadReading {
-        currentLeadReading(state, isSlack: isSlack, point: point, floodDeg: floodDeg, ebbDeg: ebbDeg,
-                           speedUnit: speedUnit, setFormat: setFormat)
+        #if STILLWELL_COMPARISON
+        if stillwellComparison && point.magnitude > 0 && !ComparisonReading.showsSet(at: point.magnitude) {
+            let warning = String(localized: "Direction uncertain")
+            let value = formatSpeed(point.magnitude, unit: speedUnit)
+            return CurrentLeadReading(state: warning, value: value, setDegrees: nil, set: nil,
+                                      tint: point.speed >= 0 ? .flood : .ebb,
+                                      spoken: spokenReading(warning, value, unit: speedUnitLabel(speedUnit)),
+                                      rotaryDirectionUnknown: true)
+        }
+        #endif
+        return currentLeadReading(state, isSlack: isSlack, point: point, floodDeg: floodDeg, ebbDeg: ebbDeg,
+                                  speedUnit: speedUnit, setFormat: setFormat)
+    }
+
+    // The strip draws a single fixed arrow for every event on a given axis.
+    // A rotary comparison needs the instantaneous set shown in its schedule.
+    func stripBearing(_ degrees: Double) -> Double? {
+        #if STILLWELL_COMPARISON
+        if stillwellComparison { return nil }
+        #endif
+        return degrees
     }
 
     /// The lead in words, for the strip's spoken value.
-    var spoken: String { reading.spoken }
+    var spoken: String {
+        #if STILLWELL_COMPARISON
+        if stillwellComparison {
+            return "\(reading.spoken). Stillwell. \(ComparisonPeriod.warning). \(ComparisonPeriod.depth)."
+        }
+        #endif
+        return reading.spoken
+    }
+
+    private var leadTime: String {
+        #if STILLWELL_COMPARISON
+        if showStationZone { return ComparisonReference.clock(scrubTime, zone: tz) }
+        #endif
+        return leadWhen(scrubTime, tz)
+    }
 
     var body: some View {
         let reading = reading
         let tint = (provisional || bounded) ? SN.amber : reading.rotaryDirectionUnknown ? SN.foam : CurrentDetailView.phaseColor(reading.tint)
         LeadCard(value: "\(tilde)\(reading.value)",
                  unit: speedUnitLabel(speedUnit),
-                 time: leadWhen(scrubTime, tz),
+                 time: leadTime,
                  valueColor: readingColor,
                  timeColor: ink) {
             if !reading.state.isEmpty { leadState(reading.state, ink: ink) }
@@ -151,7 +192,7 @@ struct CurrentLeadReading: Equatable {
     let state: String
     /// The speed as printed, unsigned and without a provisional `~`.
     let value: String
-    /// The set in degrees true, or nil where the lead shows the slack glyph and claims no set.
+    /// The set in degrees true, or nil when the lead claims no set.
     let setDegrees: Double?
     /// The set as printed and spoken, in the chosen format.
     let set: String?
@@ -219,7 +260,7 @@ struct CurrentScrubCard: View {
         TimelineScrubStrip(data: data, geo: TimelineGeo(data: data, scale: scale),
                            speedUnit: speedUnit, now: now,
                            chromeInk: sky.ink,
-                           floodDeg: floodDeg, ebbDeg: ebbDeg,
+                           floodDeg: lead.stripBearing(floodDeg), ebbDeg: lead.stripBearing(ebbDeg),
                            scrubTime: $scrubTime, onReturn: onReturn,
                            onResumeScrubbedAway: onResumeScrubbedAway,
                            spokenLead: lead.spoken,

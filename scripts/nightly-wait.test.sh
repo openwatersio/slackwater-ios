@@ -25,7 +25,7 @@ if (( $(wc -l < "$WAIT_STATE/rows") > 1 )); then
 fi
 [[ $row != error ]] || exit 1
 echo '11.2.0 (7)  VALID  2026-09-15T09:00:00Z  [Beta]'
-[[ $row == unlisted ]] || echo "1.2.0 (7)  $row"
+[[ $row == unlisted ]] || echo "1.2.0 (${WAIT_BUILD:-7})  $row"
 for build in 6 5 4 3 2; do echo "1.2.0 ($build)  VALID  2026-09-14T09:00:00Z  [Nightly]"; done
 EOF
 chmod +x "$TMP/bin/node"
@@ -35,7 +35,7 @@ wait_for() {
   printf '%s\n' "$@" > "$TMP/rows"
   : > "$TMP/notes"
   WAIT_STATE=$TMP PATH="$TMP/bin:$PATH" NIGHTLY_POLL_SECONDS=0 \
-    bash "$ROOT/scripts/nightly-wait.sh" "$TMP/workspace" 1.2.0 7 2>&1
+    bash "$ROOT/scripts/nightly-wait.sh" "$TMP/workspace" 1.2.0 "${WAIT_BUILD:-7}" 2>&1
 }
 at=2026-09-15T09:00:00Z
 
@@ -50,4 +50,9 @@ output=$(wait_for "INVALID  $at  [Nightly]") && fail 'an invalid build passed'
 output=$(wait_for unlisted) && fail 'an unlisted build passed'
 [[ $output == *'never listed'* ]] || fail "$output"
 
+mv "$TMP/workspace/docs/release-notes/1.2.0.md" "$TMP/saved.md"
+WAIT_BUILD=7.4.9 wait_for "VALID  $at  [Nightly]" >/dev/null
+[[ $(< "$TMP/notes") == '7.4.9 /dev/null' ]] || fail 'comparison warning omitted without release notes'
+wait_for "VALID  $at  [Nightly]" >/dev/null
+[[ ! -s "$TMP/notes" ]] || fail 'ordinary build received comparison notes'
 echo 'nightly wait checks passed'

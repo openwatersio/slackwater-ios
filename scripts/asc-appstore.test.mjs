@@ -147,7 +147,7 @@ test('a keyed prepare dry run plans app info for the version it would create', a
     const { calls, output } = await run(['prepare', '1.14.0', '63', dir, '--dry-run'], (c) => {
       if (c.path.endsWith('/appStoreVersions')) return { data: [{ id: 'live', attributes: { versionString: '1.0', appVersionState: 'READY_FOR_DISTRIBUTION' } }] };
       if (c.path.endsWith('/appInfos')) return { data: [{ id: 'live-info', attributes: { state: 'READY_FOR_DISTRIBUTION' } }] };
-      if (c.path === '/v1/builds') return { data: [{ id: 'build', attributes: { processingState: 'VALID', expired: false, buildAudienceType: 'APP_STORE_ELIGIBLE' } }] };
+      if (c.path === '/v1/builds') return { data: [{ id: 'build', attributes: { version: '63', processingState: 'VALID', expired: false, buildAudienceType: 'APP_STORE_ELIGIBLE' } }] };
     });
     assert.ok(calls.every((c) => c.method === 'GET'), 'dry run sent a write');
     assert.ok(output.some((line) => line.includes('POST /v1/appInfoLocalizations')));
@@ -182,6 +182,7 @@ test('release can be retried after Apple starts or completes distribution', asyn
 test('a manual release requests distribution and refuses an unapproved version', async () => {
   const { calls, output } = await run(['release', '1.15.0', '--yes'], (c) => {
     if (c.path.endsWith('/appStoreVersions')) return { data: [version('PENDING_DEVELOPER_RELEASE')] };
+    if (c.path.endsWith('/build')) return { data: { attributes: { version: '74' } } };
     if (c.path === '/v1/appStoreVersionReleaseRequests') return { data: { id: 'release' } };
   });
   assert.equal(calls.filter((c) => c.method === 'POST').length, 1);
@@ -227,4 +228,44 @@ test('submission, release and accessibility require confirmation before any requ
   await assert.rejects(run(['version', '1.15.0', '--dryrun'], () => {
     assert.fail('made a request with an unknown flag');
   }), /unknown flag/);
+});
+
+test('comparison builds are refused before listing changes, even if attached manually', async () => {
+  for (const command of ['prepare', 'attach-build']) {
+    await assert.rejects(run([command, '1.15.0', '74.4.9'], () => assert.fail('unexpected request')), /TestFlight only/);
+  }
+  for (const command of ['submit', 'release', 'appstore-releases']) {
+    await assert.rejects(run([command, '1.15.0', '--yes'], (c) => {
+      assert.equal(c.method, 'GET');
+      if (c.path.endsWith('/appStoreVersions')) return { data: [version(command === 'submit' ? 'PREPARE_FOR_SUBMISSION' : 'PENDING_DEVELOPER_RELEASE')] };
+      if (c.path.endsWith('/build')) return { data: { attributes: { version: '74.4.9' } } };
+    }), /TestFlight only/);
+  }
+  await assert.rejects(run(['attach-build', '1.15.0', '74'], (c) => {
+    if (c.path.endsWith('/appStoreVersions')) return { data: [version()] };
+    if (c.path === '/v1/builds') return { data: [{ attributes: { version: '74.4.9', processingState: 'VALID' } }] };
+  }), /expected build 74, got 74.4.9/);
+});
+
+test('What to Test keeps the warning for every comparison locale, including a build without release notes', async () => {
+  for (const [number, file] of [['74', 'docs/appstore.md'], ['74.4.9', '/dev/null'], ['74.4.9', 'docs/appstore.md']]) {
+    const { calls } = await run(['notes', number, file], (c) => {
+      if (c.path === '/v1/builds') {
+        assert.equal(c.query.get('filter[version]'), number);
+        return { data: [{ id: 'b', attributes: { processingState: 'VALID', version: number } }] };
+      }
+      if (c.method === 'PATCH') return { data: {} };
+      const page = c.query.has('cursor');
+      return { data: [{ id: page ? 'fr' : 'en', attributes: { locale: page ? 'fr' : 'en' } }],
+        links: page ? {} : { next: c.path + '?cursor=2' } };
+    });
+    const writes = calls.filter((c) => c.method === 'PATCH');
+    assert.equal(writes.length, 2);
+    for (const write of writes) {
+      const text = write.body.data.attributes.whatsNew;
+      assert.ok(text.endsWith(fs.readFileSync(file, 'utf8')));
+      if (number === '74') assert.equal(text, fs.readFileSync(file, 'utf8'));
+      else assert.match(text, /^TestFlight only.*Stillwell.*Not for navigation/);
+    }
+  }
 });

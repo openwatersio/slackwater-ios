@@ -5,6 +5,11 @@ on:
     - cron: '17 2 * * *'
       timezone: America/Vancouver
   workflow_dispatch:
+    inputs:
+      stillwell:
+        description: Include the experimental Deception Pass comparison (TestFlight only)
+        type: boolean
+        default: false
 
 concurrency:
   group: nightly-release
@@ -46,12 +51,25 @@ jobs:
       - name: Select the latest fully validated main commit with a native Xcode project
         id: select
         env:
+          STILLWELL: ${{ inputs.stillwell }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha=$(python3 scripts/nightly-validation.py --select "$GITHUB_SHA") || exit $(( $? == 3 ? 0 : 1 ))
+          sha=$(python3 scripts/nightly-validation.py --select "$GITHUB_SHA") || {
+            code=$?
+            [[ "$code" == 3 && "${STILLWELL:-}" != true ]] && exit 0
+            exit "$code"
+          }
+          if [[ "${STILLWELL:-}" == true && "$GITHUB_SHA" != "$sha" ]]; then
+            echo "Wait for full CI on the requested comparison commit." >&2
+            exit 1
+          fi
           # Skip a released commit here, before the upload job waits for a macOS runner.
           released=$(git tag --points-at "$sha" --list 'v*' 'nightly-*')
           if [[ -n "$released" ]]; then
+            if [[ "${STILLWELL:-}" == true ]]; then
+              echo "This commit already shipped. Select a fresh green commit." >&2
+              exit 1
+            fi
             echo "No changes since ${released//$'\n'/, }."
             exit 0
           fi
@@ -68,11 +86,40 @@ jobs:
           fi
           gh api user --silent
 
+  comparison:
+    name: Verify the Deception Pass comparison
+    needs: authorize
+    if: inputs.stillwell && needs.authorize.outputs.sha != '' && (github.triggering_actor == 'clarkbw' || github.triggering_actor == 'bkeepers')
+    runs-on: xcode-27
+    environment: testflight
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.authorize.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: mise.toml
+      - name: Check the approved models on a fresh simulator
+        env:
+          STILLWELL_MODELS: ${{ secrets.STILLWELL_MODELS }}
+          SLACKWATER_SIM_OS: "27.0"
+          SLACKWATER_WORKERS: "1"
+          SLACKWATER_NO_CLONE: "1"
+          TEST_RUNNER_SLACKWATER_PERF_SCALE: "4"
+        run: zsh scripts/stillwell-test.sh
+
   release:
     name: Release to Nightly
-    needs: authorize
+    needs: [authorize, comparison]
     # Server-evaluated before runner assignment, including single-job reruns.
-    if: needs.authorize.outputs.sha != '' && (github.triggering_actor == 'clarkbw' || github.triggering_actor == 'bkeepers')
+    if: >-
+      !cancelled() && needs.authorize.result == 'success' && needs.authorize.outputs.sha != '' &&
+      ((inputs.stillwell && needs.comparison.result == 'success') || (!inputs.stillwell && needs.comparison.result == 'skipped')) &&
+      (github.triggering_actor == 'clarkbw' || github.triggering_actor == 'bkeepers')
     # The iPhone Duo runs any app linked against a pre-27.1 SDK in
     # compatibility mode: a phone-sized window on the inner screen (#918).
     # macos-latest defaults to Xcode 26.6; this image defaults to 27.1.
@@ -125,6 +172,8 @@ jobs:
           ASC_KEY: ${{ secrets.ASC_KEY }}
           SIGNING_P12: ${{ secrets.SIGNING_P12 }}
           SIGNING_P12_PASSWORD: ${{ secrets.SIGNING_P12_PASSWORD }}
+          STILLWELL_COMPARISON: ${{ inputs.stillwell && '1' || '0' }}
+          STILLWELL_MODELS: ${{ inputs.stillwell && secrets.STILLWELL_MODELS || '' }}
           # xcodebuild -exportArchive writes its .xcdistributionlogs here.
           TMPDIR: ${{ runner.temp }}
         run: zsh "$RUNNER_TEMP/nightly.sh" "$GITHUB_WORKSPACE"
@@ -153,7 +202,8 @@ jobs:
   wait:
     name: Wait for App Store Connect
     needs: [authorize, release]
-    if: needs.release.outputs.tag != '' && (github.triggering_actor == 'clarkbw' || github.triggering_actor == 'bkeepers')
+    if: >-
+      !cancelled() && needs.release.result == 'success' && needs.release.outputs.tag != '' && (github.triggering_actor == 'clarkbw' || github.triggering_actor == 'bkeepers')
     runs-on: ubuntu-24.04
     environment: testflight
     # Processing can take 30 minutes and group assignment another five.
@@ -205,7 +255,8 @@ jobs:
     name: Publish the Nightly prerelease
     # A failed wait skips this job, so an unverified build is never tagged.
     needs: [authorize, release, wait]
-    if: needs.release.outputs.tag != '' && (github.triggering_actor == 'clarkbw' || github.triggering_actor == 'bkeepers')
+    if: >-
+      !cancelled() && needs.release.result == 'success' && needs.wait.result == 'success' && needs.release.outputs.tag != '' && (github.triggering_actor == 'clarkbw' || github.triggering_actor == 'bkeepers')
     runs-on: ubuntu-24.04
     environment: testflight
     timeout-minutes: 10

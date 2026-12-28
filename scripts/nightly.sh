@@ -15,12 +15,20 @@ SHA=$(git rev-parse HEAD)
 # upload job after its build was tagged.
 MARKER=$(git describe --tags --abbrev=0 --match 'v*' --match 'nightly-*' "$SHA" 2>/dev/null || true)
 if [[ -n $MARKER && $(git rev-parse "$MARKER^{commit}") == $SHA ]]; then
+  if [[ ${STILLWELL_COMPARISON:-0} == 1 ]]; then
+    echo "This comparison commit already shipped as $MARKER." >&2
+    exit 1
+  fi
   echo "No changes since $MARKER."
   exit 0
 fi
 
 # Exit 3 is the gate refusing an unvalidated commit: nothing to release, not a failure.
-python3 "$SCRIPT_DIR/nightly-validation.py" "$SHA" || exit $(( $? == 3 ? 0 : 1 ))
+python3 "$SCRIPT_DIR/nightly-validation.py" "$SHA" || {
+  code=$?
+  [[ $code == 3 && ${STILLWELL_COMPARISON:-0} != 1 ]] && exit 0
+  exit 1
+}
 
 : "${GITHUB_OUTPUT:?Nightly uploads require a GitHub Actions step output file}"
 
@@ -32,12 +40,19 @@ if [[ -z $VERSION || $CURRENT_BUILD != <-> || $ASC_BUILD != <-> ]]; then
   exit 1
 fi
 NEXT_BUILD=$(( CURRENT_BUILD > ASC_BUILD ? CURRENT_BUILD + 1 : ASC_BUILD + 1 ))
+# Reserve a bundle version suffix that survives upload and Beta promotion.
+if [[ ${STILLWELL_COMPARISON:-0} == 1 ]]; then
+  NEXT_BUILD="$NEXT_BUILD.4.9"
+fi
 echo "Archiving $VERSION ($NEXT_BUILD). Highest whole-number part across builds and uploads: $ASC_BUILD."
 
 mkdir -p build
 NOTES=build/nightly-notes.md
 {
   echo "Nightly $VERSION ($NEXT_BUILD)"
+  if [[ ${STILLWELL_COMPARISON:-0} == 1 ]]; then
+    echo "TestFlight only. Experimental Stillwell comparison at Deception Pass. Not for navigation. Do not submit this build to the App Store."
+  fi
   echo
   if [[ -n $MARKER ]]; then
     git log --first-parent --format='· %s' "$MARKER..$SHA"

@@ -114,7 +114,10 @@ def main(source_packages):
         for name in [*project_inputs(project["files"]), "Slackwater.xcodeproj", "TestPlans", "Slackwater.storekit"]:
             destination = snapshot / name
             destination.parent.mkdir(parents=True, exist_ok=True)
-            if Path(name).is_dir():
+            if name == "build/StillwellBundle.swift":
+                # Include TestFlight strings without importing any staged model data.
+                destination.write_text("import Foundation\nenum StillwellBundle { static let files: [String: Data] = [:] }\n")
+            elif Path(name).is_dir():
                 shutil.copytree(name, destination, dirs_exist_ok=True)
             else:
                 shutil.copy2(name, destination)
@@ -130,6 +133,7 @@ def main(source_packages):
                 "-scheme", "Slackwater", "-derivedDataPath", str(snapshot / "DerivedData"),
                 "-localizationPath", str(export), "-exportLanguage", source_language,
                 "-clonedSourcePackagesDirPath", str(source_packages.resolve()),
+                "STILLWELL_FLAG=STILLWELL_COMPARISON", "STILLWELL_EXCLUDE=",
                 "SWIFT_EMIT_LOC_STRINGS=YES", "CODE_SIGNING_ALLOWED=NO",
             ], cwd=snapshot, stdout=log, stderr=subprocess.STDOUT)
             log.flush()

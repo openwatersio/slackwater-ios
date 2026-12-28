@@ -6,7 +6,7 @@ Credentials are the same `ASC_KEY_ID`, `ASC_ISSUER_ID`, and `ASC_KEY` TestFlight
 
 ## Per release
 
-1. **Pick the build.** It is a nightly that was promoted to Beta and checked on a device. `node scripts/asc.mjs builds` shows it as `<version> (<build>)`, `VALID`. The first line of `docs/release-notes/<version>.md` can contain just the version. If you add the build in parentheses, keep it aligned with any replacement selected during review; the GitHub sync checks it against Apple's attached build.
+1. **Pick the build.** Choose a whole-number Nightly build that was promoted to Beta and checked on a device. Builds ending in `.4.9` contain the experimental Stillwell comparison and stay on TestFlight, even after Beta promotion. Never attach one in App Store Connect. The CLI checks the build when preparing, attaching, submitting and releasing. `node scripts/asc.mjs builds` shows it as `<version> (<build>)`, `VALID`. The first line of `docs/release-notes/<version>.md` can contain just the version. If you add the build in parentheses, keep it aligned with any replacement selected during review; the GitHub sync checks it against Apple's attached build.
 2. **Shoot and caption the screenshots** on the current UI. The medium iPhone, iPad and Watch sets are required; the large iPhone set is optional. Keep raw captures separate from the upload directories:
 
    ```sh

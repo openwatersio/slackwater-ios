@@ -1246,6 +1246,119 @@
         }
       }
     },
+    "7,435 observations" : {
+      "comment" : "Count of speed and direction observations.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7.435 observationer"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7.435 Beobachtungen"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7435 observaciones"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 435 havaintoa"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 435 observations"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7,435 breathnóireacht"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7,435 tomhas"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7.435 pengamatan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7.435 osservazioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "観測数 7,435"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관측 7,435회"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 435 observasjoner"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7.435 waarnemingen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7.435 observações"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 435 observações"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 435 observationer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7,435 次观测"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7,435 次觀測"
+          }
+        }
+      }
+    },
     "A reminder before the slack or tide you're waiting for, right on your lock screen." : {
       "comment" : "Premium sheet card for alerts: a notification before a chosen slack-water or tide event.",
       "localizations" : {
@@ -1694,6 +1807,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加入行事曆"
+          }
+        }
+      }
+    },
+    "After observation period" : {
+      "comment" : "Date follows the record used for the fit.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Efter måleperioden"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Messzeitraum"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después del periodo de observación"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Havaintojakson jälkeen"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après les observations"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tar éis na tréimhse breathnóireachta"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Às dèidh àm an sgrùdaidh"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setelah periode pengamatan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopo il periodo di osservazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "観測期間より後"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관측 기간 후"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etter måleperioden"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na de meetperiode"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Após o período de observação"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Após o período de observação"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Efter mätperioden"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "观测期之后"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "觀測期之後"
           }
         }
       }
@@ -2376,6 +2602,232 @@
         }
       }
     },
+    "At two of five predicted minima, measured speed exceeded 1 kn. Median timing error and sampling interval were both six minutes." : {
+      "comment" : "Deception Pass comparison. Current speed minima can be nonzero. NOAA is a proper name.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ved to af fem forudsagte minima oversteg den målte hastighed 1 kn. Både medianen af tidsfejlene og måleintervallet var seks minutter."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei zwei von fünf vorhergesagten Minima lag die gemessene Geschwindigkeit über 1 kn. Der Median des Zeitfehlers und das Messintervall betrugen jeweils sechs Minuten."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En dos de los cinco mínimos previstos, la velocidad medida superó 1 kn. Tanto la mediana del error horario como el intervalo de muestreo fueron de seis minutos."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kahdessa viidestä ennustetusta minimistä mitattu nopeus ylitti 1 kn. Sekä ajoitusvirheen mediaani että mittausväli olivat kuusi minuuttia."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À deux des cinq minimums prévus, la vitesse mesurée dépassait 1 kn. L’erreur médiane sur l’heure et l’intervalle d’échantillonnage étaient tous deux de six minutes."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ag dhá cheann de chúig íosmhéid thuartha, bhí an luas tomhaiste os cionn 1 kn. Sé nóiméad a bhí in airmheán na hearráide ama agus san eatramh samplála araon."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aig dhà de na còig luachan as ìsle a chaidh ro-innse, bha an luaths tomhaiste os cionn 1 kn. B’ e sia mionaidean a bh’ ann am meadhan na mearachd tìm agus san eadar-àm samplachaidh."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pada dua dari lima titik minimum yang diprediksi, kecepatan terukur melebihi 1 kn. Median galat waktu dan interval pengambilan sampel masing-masing enam menit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In due dei cinque minimi previsti, la velocità misurata ha superato 1 kn. L’errore temporale mediano e l’intervallo di campionamento erano entrambi di sei minuti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "予測された5回の流速極小のうち2回で、実測流速が1 knを超えました。時刻の誤差の中央値と観測間隔はどちらも6分でした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예측한 최소 유속 시점 5회 중 2회에서 실측 유속이 1 kn을 초과했습니다. 시간 오차의 중앙값과 관측 간격은 모두 6분이었습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ved to av fem beregnede minima var målt hastighet over 1 kn. Medianen for tidsfeilen og intervallet mellom målingene var begge seks minutter."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bij twee van de vijf voorspelde minima was de gemeten snelheid hoger dan 1 kn. De mediane tijdsfout en het meetinterval waren beide zes minuten."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em dois dos cinco mínimos previstos, a velocidade medida ultrapassou 1 kn. Tanto a mediana do erro de horário quanto o intervalo de amostragem foram de seis minutos."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em dois dos cinco mínimos previstos, a velocidade medida excedeu 1 kn. A mediana do erro na hora e o intervalo de amostragem foram ambos de seis minutos."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vid två av fem förutsagda minima översteg den uppmätta hastigheten 1 kn. Både tidsfelets median och mätintervallet var sex minuter."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在预测的五个流速极小值时刻中，有两次实测流速超过 1 kn。时间误差中位数和采样间隔均为六分钟。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在預測的五個流速極小值時刻中，有兩次實測流速超過 1 kn。時間誤差中位數和取樣間隔均為六分鐘。"
+          }
+        }
+      }
+    },
+    "Before observation period" : {
+      "comment" : "Date precedes the record used for the fit.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Før måleperioden"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor dem Messzeitraum"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes del periodo de observación"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ennen havaintojaksoa"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avant les observations"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roimh an tréimhse breathnóireachta"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ro àm an sgrùdaidh"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sebelum periode pengamatan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prima del periodo di osservazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "観測期間より前"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관측 기간 전"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Før måleperioden"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vóór de meetperiode"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes do período de observação"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes do período de observação"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Före mätperioden"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "观测期之前"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "觀測期之前"
+          }
+        }
+      }
+    },
     "Bigger than all but %lld of this fortnight's %lld swings." : {
       "comment" : "Range sheet caption. Both values are counts of tide swings.",
       "localizations" : {
@@ -2641,6 +3093,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這兩週內只有 %lld 次潮差更大（共 %lld 次）。"
+          }
+        }
+      }
+    },
+    "Bin 33" : {
+      "comment" : "Current profiler depth cell number, not a trash bin.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Målecelle 33"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Messzelle 33"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Celda 33"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittaussolu 33"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cellule 33"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cill 33"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cealla 33"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sel 33"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cella 33"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "観測層 33"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관측 셀 33"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Målecelle 33"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meetcel 33"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Célula 33"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Célula 33"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mätcell 33"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 33 层"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 33 層"
           }
         }
       }
@@ -3437,6 +4002,119 @@
         }
       }
     },
+    "Compare minimum speeds" : {
+      "comment" : "Deception Pass comparison. Current speed minima can be nonzero. NOAA is a proper name.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sammenlign minimumshastigheder"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindestgeschwindigkeiten vergleichen"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparar velocidades mínimas"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vertaa vähimmäisnopeuksia"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparer les vitesses minimales"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déan comparáid idir íosluasanna"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dèan coimeas eadar na luasan as ìsle"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bandingkan kecepatan minimum"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confronta le velocità minime"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最小流速を比較"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최소 유속 비교"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sammenlign minimumshastigheter"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimumsnelheden vergelijken"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparar velocidades mínimas"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparar velocidades mínimas"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jämför minimihastigheter"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比较最低流速"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "比較最低流速"
+          }
+        }
+      }
+    },
     "Couldn't read that. Try other words." : {
       "comment" : "Under the sentence field when the on-device model could not answer.",
       "localizations" : {
@@ -4000,6 +4678,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "桌面小工具"
+          }
+        }
+      }
+    },
+    "Direction uncertain" : {
+      "comment" : "Weak current bearing warning.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usikker retning"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richtung unsicher"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección incierta"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suunta epävarma"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direction incertaine"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treo neamhchinnte"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Àird neo-chinnteach"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arah tidak pasti"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direzione incerta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流向は不確かです"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유향 불확실"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usikker retning"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richting onzeker"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direção incerta"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direção incerta"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Osäker riktning"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流向不确定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流向不確定"
           }
         }
       }
@@ -5243,6 +6034,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有潮汐和潮流，所有日期，離線可用"
+          }
+        }
+      }
+    },
+    "Experimental · Not for navigation" : {
+      "comment" : "Safety warning. Never suggest navigation use.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forsøgsvis · Må ikke bruges til navigation"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimentell · Nicht zur Navigation"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental · No usar para navegar"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kokeellinen · Ei navigointiin"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expérimental · Ne pas utiliser pour la navigation"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turgnamhach · Ná húsáid le haghaidh loingseoireachta"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deuchainneach · Na cleachd airson seòladaireachd"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eksperimental · Jangan gunakan untuk navigasi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sperimentale · Non usare per la navigazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試験版 · 航海には使用しないでください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실험용 · 항해에 사용하지 마세요"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eksperimentelt · Ikke til navigasjon"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimenteel · Niet voor navigatie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental · Não use para navegação"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimental · Não utilizar para navegação"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Experimentellt · Ej för navigering"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实验性预测 · 请勿用于航行"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "實驗性預測 · 請勿用於航行"
           }
         }
       }
@@ -6599,6 +7503,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "免費與 Premium 對比"
+          }
+        }
+      }
+    },
+    "Full speed at this time: %@" : {
+      "comment" : "Value is vector magnitude with units.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samlet fart på dette tidspunkt: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesamtgeschwindigkeit zu diesem Zeitpunkt: %@"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidad total en ese momento: %@"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kokonaisnopeus tällöin: %@"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitesse totale à cet instant : %@"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luas iomlán ag an am seo: %@"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Astar iomlan aig an àm seo: %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kecepatan total saat ini: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocità totale in questo istante: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この時点の合成流速：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 시점의 합성 유속: %@"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samlet fart på dette tidspunktet: %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Totale snelheid op dit tijdstip: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidade total nesse instante: %@"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidade total nesse instante: %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total fart vid denna tidpunkt: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此时的合成流速：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此時的合成流速：%@"
           }
         }
       }
@@ -10038,6 +11055,232 @@
         }
       }
     },
+    "Mean absolute error" : {
+      "comment" : "Deception Pass comparison. Current speed minima can be nonzero. NOAA is a proper name.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gennemsnitlig absolut fejl"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittlerer absoluter Fehler"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error absoluto medio"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absoluuttisen virheen keskiarvo"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erreur absolue moyenne"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meánearráid absalóideach"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mearachd absaloideach chuibheasach"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rata-rata galat absolut"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Errore assoluto medio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均絶対誤差"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "평균 절대 오차"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gjennomsnittlig absoluttfeil"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemiddelde absolute fout"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erro médio absoluto"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erro absoluto médio"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genomsnittligt absolutfel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均绝对误差"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "平均絕對誤差"
+          }
+        }
+      }
+    },
+    "Measured speed exceeded the prediction by over 1 kn in %@ readings." : {
+      "comment" : "Value is a ratio such as 42/478.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den målte fart oversteg prognosen med mere end 1 kn i %@ målinger."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei %@ Messungen lag die Geschwindigkeit mehr als 1 kn über der Vorhersage."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La velocidad medida superó la prevista en más de 1 kn en %@ lecturas."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitattu nopeus ylitti ennusteen yli 1 kn verran %@ lukemassa."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La vitesse mesurée dépassait la prévision de plus de 1 kn dans %@ relevés."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bhí an luas tomhaiste breis agus 1 kn os cionn na réamhaisnéise i %@ léamh."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bha an t-astar a chaidh a thomhas còrr is 1 kn os cionn na ro-aithrise ann an %@ leughadh."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kecepatan terukur melebihi prediksi lebih dari 1 kn dalam %@ pembacaan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La velocità misurata ha superato quella prevista di oltre 1 kn in %@ letture."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 件で実測流速が予測を 1 kn 超上回りました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "측정값 %@에서 실제 유속이 예측보다 1 kn 넘게 빨랐습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Målt fart var over 1 kn høyere enn varslet i %@ målinger."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De gemeten snelheid lag bij %@ metingen meer dan 1 kn boven de voorspelling."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A velocidade medida superou a previsão em mais de 1 kn em %@ leituras."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A velocidade medida excedeu a previsão em mais de 1 kn em %@ leituras."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den uppmätta farten var mer än 1 kn högre än prognosen vid %@ mätningar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 次读数中，实测流速比预测高出 1 kn 以上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@ 筆讀數中，實測流速比預測高出超過 1 kn。"
+          }
+        }
+      }
+    },
     "Mercury" : {
       "comment" : "Planet name in the timeline sky.",
       "localizations" : {
@@ -10377,6 +11620,119 @@
         }
       }
     },
+    "NOAA at the %@ minimum: %@" : {
+      "comment" : "First value is a Stillwell model name, second is the NOAA speed at that model’s minimum.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA ved minimum for %@: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA beim Minimum von %@: %@"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA en el mínimo de %@: %@"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA mallin %@ minimihetkellä: %@"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA au minimum de %@ : %@"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA ag íosluach %@: %@"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA aig a’ char as lugha aig %@: %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA saat %@ mencapai minimum: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA al minimo di %@: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の最小流速時の NOAA 予測：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 최저 유속 시점의 NOAA 예측: %@"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA ved minimum for %@: %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA op het minimum van %@: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA no mínimo de %@: %@"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA no mínimo de %@: %@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NOAA vid minimum för %@: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 流速最低时的 NOAA 预测：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 流速最低時的 NOAA 預測：%@"
+          }
+        }
+      }
+    },
     "NOAA harmonic current prediction. Flood direction %lld°T. Speeds use %@." : {
       "comment" : "Provenance footer under a NOAA harmonic current's detail. The number is the direction the flood current flows toward, in degrees true; the value is the speed unit.",
       "localizations" : {
@@ -10492,6 +11848,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "NOAA 調和潮流預測。漲潮流方向 %1$lld°T。速度單位使用 %2$@。"
+          }
+        }
+      }
+    },
+    "Nearest NOAA minimum within six hours and each model’s nearest minimum within 90 minutes of it. One-minute steps." : {
+      "comment" : "Deception Pass comparison. Current speed minima can be nonzero. NOAA is a proper name.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nærmeste NOAA-minimum inden for seks timer og hver models nærmeste minimum inden for 90 minutter fra det. Trin på ét minut."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes NOAA-Minimum innerhalb von sechs Stunden und das jeweils nächste Modellminimum innerhalb von 90 Minuten davon. Schritte von einer Minute."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El mínimo de NOAA más cercano en un margen de seis horas y el mínimo de cada modelo más próximo a ese mínimo en un margen de 90 minutos. Pasos de un minuto."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lähin NOAA:n minimi kuuden tunnin sisällä ja kunkin mallin sitä lähin minimi 90 minuutin sisällä siitä. Aika-askel on yksi minuutti."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimum de la NOAA le plus proche à six heures près et minimum de chaque modèle le plus proche de celui-ci à 90 minutes près. Pas d’une minute."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An t-íosmhéid NOAA is gaire laistigh de shé huaire agus an t-íosmhéid is gaire dó i ngach samhail laistigh de 90 nóiméad uaidh. Céimeanna aon nóiméid."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An luach NOAA as ìsle as fhaisge taobh a-staigh sia uairean agus an luach as ìsle aig gach modail as fhaisge air taobh a-staigh 90 mionaid dheth. Ceumannan aon mhionaid."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimum NOAA terdekat dalam rentang enam jam dan minimum tiap model yang terdekat dalam rentang 90 menit dari minimum NOAA tersebut. Interval satu menit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il minimo NOAA più vicino entro sei ore e il minimo di ciascun modello più vicino a quello NOAA entro 90 minuti da esso. Intervalli di un minuto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前後6時間以内で最も近いNOAAの流速極小と、その前後90分以内で最も近い各モデルの流速極小を比較します。計算は1分刻みです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앞뒤 6시간 이내에서 가장 가까운 NOAA의 유속 최솟값과 그 시점에서 앞뒤 90분 이내에 가장 가까운 각 모델의 유속 최솟값을 비교합니다. 1분 단위로 계산합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nærmeste NOAA-minimum innen seks timer og hver modells nærmeste minimum innen 90 minutter fra dette. Trinn på ett minutt."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het dichtstbijzijnde NOAA-minimum binnen zes uur en voor elk model het dichtstbijzijnde minimum binnen 90 minuten daarvan. Stappen van één minuut."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mínimo da NOAA mais próximo em até seis horas e mínimo de cada modelo mais próximo dele em até 90 minutos. Intervalos de um minuto."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mínimo da NOAA mais próximo num intervalo de seis horas e mínimo de cada modelo mais próximo deste num intervalo de 90 minutos. Passos de um minuto."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Närmaste NOAA-minimum inom sex timmar och varje modells närmaste minimum inom 90 minuter från detta. Steg om en minut."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选取前后六小时内最近的 NOAA 流速极小值，以及各模型在该时刻前后 90 分钟内最近的流速极小值。步长为一分钟。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選取前後六小時內最近的 NOAA 流速極小值，以及各模型在該時刻前後 90 分鐘內最近的流速極小值。每分鐘計算一次。"
           }
         }
       }
@@ -10722,6 +12191,232 @@
         }
       }
     },
+    "Next axis peak" : {
+      "comment" : "Next extreme of velocity projected along the channel axis.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Næste top langs aksen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Spitze entlang der Achse"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo máximo en el eje"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seuraava akselinsuuntainen huippu"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prochain pic axial"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An chéad bhuaic aiseach eile"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An ath bhàrr air an aiseal"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puncak aksial berikutnya"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prossimo picco assiale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次の軸方向のピーク"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 축 방향 최댓값"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neste topp langs aksen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volgende piek langs de as"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo pico no eixo"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo pico no eixo"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nästa topp längs axeln"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一次轴向峰值"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一次軸向峰值"
+          }
+        }
+      }
+    },
+    "No NOAA minimum within six hours." : {
+      "comment" : "Deception Pass comparison. Current speed minima can be nonzero. NOAA is a proper name.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intet NOAA-minimum inden for seks timer."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein NOAA-Minimum innerhalb von sechs Stunden."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ningún mínimo de NOAA en un margen de seis horas."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ei NOAA:n minimiä kuuden tunnin sisällä."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun minimum de la NOAA à six heures près."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Níl aon íosmhéid NOAA laistigh de shé huaire."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chan eil luach as ìsle NOAA ann taobh a-staigh sia uairean."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak ada minimum NOAA dalam rentang enam jam."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun minimo NOAA entro sei ore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前後6時間以内にNOAAの流速極小はありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앞뒤 6시간 이내에 NOAA의 유속 최솟값이 없습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen NOAA-minimum innen seks timer."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen NOAA-minimum binnen zes uur."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum mínimo da NOAA em até seis horas."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum mínimo da NOAA num intervalo de seis horas."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inget NOAA-minimum inom sex timmar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前后六小时内没有 NOAA 流速极小值。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前後六小時內沒有 NOAA 流速極小值。"
+          }
+        }
+      }
+    },
     "No alerts yet. Tap Set an alert under any station's timeline." : {
       "comment" : "Empty state of the Alerts screen. 'Set an alert' is the line under the timeline; use its translation.",
       "localizations" : {
@@ -10831,6 +12526,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前沒有提醒。請在任一測站的時間軸下方點一下「設定提醒」。"
+          }
+        }
+      }
+    },
+    "No independent deployment has validated these predictions. Accuracy outside the observation period is unknown." : {
+      "comment" : "Deception Pass comparison. Current speed minima can be nonzero. NOAA is a proper name.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen uafhængig måleserie fra en anden instrumentudlægning har bekræftet disse prognoser. Nøjagtigheden uden for måleperioden er ukendt."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Vorhersagen wurden noch nicht durch einen unabhängigen Messeinsatz bestätigt. Die Genauigkeit außerhalb des Messzeitraums ist unbekannt."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estas predicciones no se han validado con un despliegue independiente de instrumentos. Se desconoce su precisión fuera del periodo de observación."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ennusteita ei ole vahvistettu riippumattomalla mittauslaitteiston käyttökerralla. Tarkkuutta havaintojakson ulkopuolella ei tunneta."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun déploiement indépendant d’instruments n’a validé ces prévisions. Leur précision hors de la période d’observation est inconnue."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Níor deimhníodh na tuartha seo le himscaradh neamhspleách ionstraimí. Ní fios cé chomh cruinn is atá siad lasmuigh den tréimhse bhreathnóireachta."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cha deach na ro-innsean seo a dhearbhadh le cur an sàs neo-eisimeileach de dh’innealan-tomhais. Chan eil fios dè cho ceart ’s a tha iad taobh a-muigh ùine an amhairc."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prediksi ini belum divalidasi dengan pemasangan instrumen secara independen. Akurasi di luar periode pengamatan belum diketahui."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna campagna di misura indipendente ha convalidato queste previsioni. L’accuratezza al di fuori del periodo di osservazione è sconosciuta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらの予測は独立した別の観測機器設置による検証を受けていません。観測期間外の精度は不明です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "별도로 관측 장비를 설치해 이 예측을 독립적으로 검증한 적이 없습니다. 관측 기간 밖의 정확도는 알 수 없습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disse prognosene er ikke validert med en uavhengig instrumentutplassering. Nøyaktigheten utenfor observasjonsperioden er ukjent."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze voorspellingen zijn niet gevalideerd met een onafhankelijke plaatsing van meetapparatuur. De nauwkeurigheid buiten de meetperiode is onbekend."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estas previsões não foram validadas por uma instalação independente de instrumentos. A precisão fora do período de observação é desconhecida."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estas previsões não foram validadas por uma instalação independente de instrumentos. Desconhece-se a precisão fora do período de observação."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dessa prognoser har inte validerats med en oberoende instrumentutplacering. Noggrannheten utanför observationsperioden är okänd."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这些预测尚未通过独立布放的仪器验证。观测期以外的准确性未知。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這些預測尚未透過獨立布放的儀器驗證。觀測期以外的準確度未知。"
           }
         }
       }
@@ -10949,6 +12757,119 @@
         }
       }
     },
+    "No minimum found within 90 minutes." : {
+      "comment" : "No local minimum in the 90 minutes either side of the NOAA minimum. Predictions still exist.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intet minimum fundet inden for 90 minutter."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Minimum innerhalb von 90 Minuten gefunden."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró un mínimo en un margen de 90 minutos."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minimiä ei löytynyt 90 minuutin säteellä."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun minimum trouvé à 90 minutes près."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ní bhfuarthas íosluach laistigh de 90 nóiméad."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cha deach luach as lugha a lorg taobh a-staigh 90 mionaid."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak ditemukan minimum dalam rentang 90 menit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun minimo trovato entro 90 minuti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前後90分以内に最小値がありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전후 90분 이내에 최솟값이 없습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fant ikke noe minimum innen 90 minutter."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen minimum gevonden binnen 90 minuten."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum mínimo encontrado no intervalo de 90 minutos."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi encontrado um mínimo no intervalo de 90 minutos."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inget minimum hittades inom 90 minuter."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前后 90 分钟内未找到最低流速。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前後 90 分鐘內未找到最低流速。"
+          }
+        }
+      }
+    },
     "No predictions available for these days." : {
       "comment" : "Note on a printed tide or current table when the predictions on this device cover none of the printed days.",
       "localizations" : {
@@ -11058,6 +12979,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這些日期暫無可用預測。"
+          }
+        }
+      }
+    },
+    "Nominal depth 5.36 m" : {
+      "comment" : "Nominal depth of the instrument cell.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nominel dybde 5,36 m"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenntiefe 5,36 m"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profundidad nominal de 5,36 m"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimellissyvyys 5,36 m"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profondeur nominale de 5,36 m"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doimhneacht ainmniúil 5.36 m"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doimhneachd ainmichte 5.36 m"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kedalaman nominal 5,36 m"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profondità nominale 5,36 m"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公称深度 5.36 m"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "명목 수심 5.36 m"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nominell dybde 5,36 m"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nominale diepte 5,36 m"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profundidade nominal de 5,36 m"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profundidade nominal de 5,36 m"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nominellt djup 5,36 m"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标称深度 5.36 米"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標稱深度 5.36 公尺"
           }
         }
       }
@@ -11623,6 +13657,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "離線可用至 %@"
+          }
+        }
+      }
+    },
+    "Peak speed · 6 peaks" : {
+      "comment" : "Error for six peak current speeds.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maksimal fart · 6 toppe"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spitzengeschwindigkeit · 6 Spitzen"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidad máxima · 6 picos"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huippunopeus · 6 huippua"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitesse de pointe · 6 pics"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buaicluas · 6 bhuaic"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Astar as àirde · 6 bàrr"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kecepatan puncak · 6 puncak"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocità di punta · 6 picchi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大流速 · 6 ピーク"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "최대 유속 · 정점 6개"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toppfart · 6 topper"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pieksnelheid · 6 pieken"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidade máxima · 6 picos"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidade máxima · 6 picos"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toppfart · 6 toppar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "峰值流速 · 6 个峰值"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "峰值流速 · 6 個峰值"
           }
         }
       }
@@ -14660,6 +16807,119 @@
         }
       }
     },
+    "Slack windows hidden" : {
+      "comment" : "Periods of weak tidal flow are suppressed.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perioder med strømskifte skjult"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kenterzeitfenster ausgeblendet"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ventanas de repunte ocultas"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virran tyyntymisjaksot piilotettu"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Périodes d’étale masquées"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tréimhsí uisce mhairbh folaithe"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amannan uisge mhairbh falaichte"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Periode arus tenang disembunyikan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intervalli di stanca nascosti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "憩流時間帯は非表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정조 시간대 숨김"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perioder med stille strøm er skjult"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kenteringsperioden verborgen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Períodos de estofo ocultos"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Períodos de estofo ocultos"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perioder med strömstilla dolda"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已隐藏憩流时段"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已隱藏憩流時段"
+          }
+        }
+      }
+    },
     "Slackwater can't alert on that here yet" : {
       "comment" : "Message when the requested alert is unavailable for this station or selected time.",
       "localizations" : {
@@ -15451,6 +17711,119 @@
         }
       }
     },
+    "Speed · 478 readings" : {
+      "comment" : "Error for 478 current speed measurements.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fart · 478 målinger"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschwindigkeit · 478 Messungen"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidad · 478 lecturas"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nopeus · 478 lukemaa"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitesse · 478 relevés"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Luas · 478 léamh"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Astar · 478 leughadh"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kecepatan · 478 pembacaan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocità · 478 letture"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流速 · 478 件"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유속 · 측정값 478개"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fart · 478 målinger"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snelheid · 478 metingen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidade · 478 leituras"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velocidade · 478 leituras"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fart · 478 mätvärden"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流速 · 478 次读数"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流速 · 478 筆讀數"
+          }
+        }
+      }
+    },
     "Star a station to keep it at the top of your list." : {
       "comment" : "First-run tour instruction. Star means tap the star button to save the station as a favorite.",
       "localizations" : {
@@ -15673,6 +18046,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "測站資料始終免費。"
+          }
+        }
+      }
+    },
+    "Stillwell comparison unavailable" : {
+      "comment" : "Data absent or changed. Keep Stillwell verbatim.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stillwell-sammenligning ikke tilgængelig"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stillwell-Vergleich nicht verfügbar"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparación con Stillwell no disponible"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stillwell-vertailu ei ole käytettävissä"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparaison avec Stillwell indisponible"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Níl comparáid Stillwell ar fáil"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chan eil coimeas Stillwell ri fhaighinn"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Perbandingan Stillwell tidak tersedia"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confronto con Stillwell non disponibile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stillwell との比較はできません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stillwell 비교를 사용할 수 없음"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stillwell-sammenligning er utilgjengelig"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergelijking met Stillwell niet beschikbaar"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparação com Stillwell indisponível"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparação com Stillwell indisponível"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jämförelse med Stillwell saknas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法与 Stillwell 比较"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法與 Stillwell 比較"
           }
         }
       }
@@ -17142,6 +19628,232 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中心線標記下方顯示的時刻。"
+          }
+        }
+      }
+    },
+    "The current can keep flowing at minimum speed. Other depths and times between readings may have faster currents." : {
+      "comment" : "Deception Pass comparison. Current speed minima can be nonzero. NOAA is a proper name.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strømmen kan fortsætte ved minimumshastigheden. Den kan være stærkere i andre dybder og mellem målingerne."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch beim Geschwindigkeitsminimum kann das Wasser weiterströmen. In anderen Tiefen und zwischen Messungen kann die Strömung stärker sein."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La corriente puede seguir fluyendo a la velocidad mínima. Puede ser más rápida a otras profundidades y entre mediciones."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Virtaus voi jatkua vähimmäisnopeudellakin. Muissa syvyyksissä ja mittausten välillä virtaus voi olla nopeampaa."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le courant peut persister à sa vitesse minimale. Il peut être plus rapide à d’autres profondeurs et entre les mesures."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Is féidir leis an sruth leanúint ar aghaidh ag an íosluas. D’fhéadfadh an sruth a bheith níos tapúla ag doimhneachtaí eile agus idir tomhais."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faodaidh an sruth cumail a’ dol aig an luaths as ìsle. Dh’fhaodadh an sruth a bhith nas luaithe aig doimhneachdan eile agus eadar tomhaisean."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arus bisa tetap mengalir pada kecepatan minimum. Arus bisa lebih cepat di kedalaman lain dan di antara waktu pengukuran."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La corrente può continuare a scorrere alla velocità minima. Può essere più veloce ad altre profondità e tra una misurazione e l’altra."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流速が最小でも潮流は止まらないことがあります。別の深さや観測と観測の間には流速がさらに大きくなることがあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유속이 최소일 때도 조류가 계속 흐를 수 있습니다. 다른 수심이나 관측 사이의 시간에는 유속이 더 빠를 수 있습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strømmen kan fortsette selv ved minste hastighet. Den kan være sterkere på andre dyp og mellom målingene."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ook bij de minimumsnelheid kan het water blijven stromen. Op andere diepten en tussen metingen kan de stroming sneller zijn."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A corrente pode continuar fluindo na velocidade mínima. Pode ser mais rápida em outras profundidades e entre as medições."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A corrente pode continuar a fluir à velocidade mínima. Pode ser mais rápida a outras profundidades e entre medições."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strömmen kan fortsätta även vid lägsta hastighet. Den kan vara starkare på andra djup och mellan mätningarna."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流速最低时，潮流仍可能持续。其他深度或两次观测之间的流速可能更快。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流速最低時，潮流仍可能持續。其他深度或兩次觀測之間的流速可能更快。"
+          }
+        }
+      }
+    },
+    "The graph and rankings use along-channel speed. The schedule shows full speed at those turns." : {
+      "comment" : "Distinguish projected velocity from vector magnitude.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grafen og rangeringen bruger farten langs løbet. Tabellen viser den samlede fart ved disse vendepunkter."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagramm und Rangfolge verwenden die Geschwindigkeit entlang der Rinne. Die Tabelle zeigt die Gesamtgeschwindigkeit an diesen Umkehrpunkten."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El gráfico y la clasificación usan la velocidad a lo largo del canal. La tabla muestra la velocidad total en esos puntos de giro."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuvaaja ja vertailu perustuvat väylän suuntaiseen nopeuteen. Taulukossa näkyy kokonaisnopeus näissä käännekohdissa."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le graphique et le classement utilisent la vitesse dans l’axe du chenal. Le tableau indique la vitesse totale à ces points de retournement."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Úsáidtear an luas feadh an chainéil sa ghraf agus sa rangú. Taispeánann an tábla an luas iomlán ag na casphointí sin."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tha an graf agus an rangachadh a’ cleachdadh an astair fad an t-seanail. Tha an clàr a’ sealltainn an astair iomlain aig na puingean tionndaidh sin."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grafik dan peringkat menggunakan kecepatan sepanjang alur. Tabel menampilkan kecepatan total pada titik balik tersebut."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il grafico e la classifica usano la velocità lungo il canale. La tabella mostra la velocità totale in quei punti di inversione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "グラフと順位には水路に沿った流速を使用します。時刻表には各転換点での合成流速を表示します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그래프와 순위는 수로 방향의 유속을 사용합니다. 시간표는 각 전환점에서의 합성 유속을 표시합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grafen og rangeringen bruker farten langs løpet. Tabellen viser samlet fart ved disse vendepunktene."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De grafiek en rangschikking gebruiken de snelheid langs de geul. De tabel toont de totale snelheid op die keerpunten."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O gráfico e a classificação usam a velocidade ao longo do canal. A tabela mostra a velocidade total nesses pontos de inversão."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O gráfico e a classificação usam a velocidade ao longo do canal. A tabela mostra a velocidade total nesses pontos de inversão."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grafen och rangordningen använder farten längs farleden. Tabellen visar den totala farten vid dessa vändpunkter."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图表和排名采用沿水道方向的流速。时间表显示各转折点的合成流速。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖表和排名採用沿水道方向的流速。時間表顯示各轉折點的合成流速。"
           }
         }
       }
@@ -20849,6 +23561,119 @@
         }
       }
     },
+    "Timing and depth are uncertain. The record is too short to separate the S2 and L2 tides." : {
+      "comment" : "Deception Pass comparison. Current speed minima can be nonzero. NOAA is a proper name.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidspunkt og dybde er usikre. Måleserien er for kort til at adskille tidevandskomponenterne S2 og L2."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitpunkt und Tiefe sind unsicher. Die Messreihe ist zu kurz, um die Gezeitenkomponenten S2 und L2 zu trennen."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La hora y la profundidad son inciertas. El registro es demasiado corto para separar las componentes de marea S2 y L2."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajankohta ja syvyys ovat epävarmoja. Mittaussarja on liian lyhyt vuorovesikomponenttien S2 ja L2 erottamiseen."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’heure et la profondeur sont incertaines. La série est trop courte pour distinguer les composantes de marée S2 et L2."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tá an t-am agus an doimhneacht éiginnte. Tá an taifead róghairid chun na comhpháirteanna taoide S2 agus L2 a scaradh."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tha an t-àm agus an doimhneachd mì-chinnteach. Tha an clàr ro ghoirid gus co-phàirtean na mara S2 agus L2 a sgaradh."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waktu dan kedalaman belum pasti. Rekaman terlalu singkat untuk memisahkan komponen pasang surut S2 dan L2."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’orario e la profondità sono incerti. La serie è troppo breve per distinguere le componenti di marea S2 e L2."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時刻と深さには不確かさがあります。記録が短すぎるため、分潮S2とL2を分離できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시점과 수심이 불확실합니다. 기록이 너무 짧아 S2와 L2 분조를 분리할 수 없습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidspunkt og dybde er usikre. Måleserien er for kort til å skille tidevannskomponentene S2 og L2."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het tijdstip en de diepte zijn onzeker. De meetreeks is te kort om de getijcomponenten S2 en L2 te onderscheiden."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O horário e a profundidade são incertos. O registro é curto demais para separar as componentes de maré S2 e L2."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A hora e a profundidade são incertas. O registo é demasiado curto para separar as componentes de maré S2 e L2."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidpunkten och djupet är osäkra. Mätserien är för kort för att skilja tidvattenkomponenterna S2 och L2 åt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时刻和深度存在不确定性。记录太短，无法分离 S2 和 L2 分潮。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時刻和深度存在不確定性。紀錄太短，無法分離 S2 和 L2 分潮。"
+          }
+        }
+      }
+    },
     "To print more days, close this and download more below the schedule." : {
       "comment" : "Printable tables sheet, under the note saying which days have predictions, for a current that has only downloaded official predictions. The download status sits below the schedule.",
       "localizations" : {
@@ -21301,6 +24126,119 @@
         }
       }
     },
+    "Two-day check · May 2017" : {
+      "comment" : "Deception Pass comparison. Current speed minima can be nonzero. NOAA is a proper name.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrol over to dage · maj 2017"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zweitägige Prüfung · Mai 2017"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobación de dos días · mayo de 2017"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kahden päivän tarkistus · toukokuu 2017"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification sur deux jours · mai 2017"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seiceáil dhá lá · Bealtaine 2017"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sgrùdadh dà latha · Cèitean 2017"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pemeriksaan dua hari · Mei 2017"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica su due giorni · maggio 2017"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2日間の検証 · 2017年5月"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이틀간의 검증 · 2017년 5월"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontroll over to dager · mai 2017"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controle over twee dagen · mei 2017"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificação de dois dias · maio de 2017"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificação de dois dias · maio de 2017"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontroll under två dagar · maj 2017"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两天验证 · 2017 年 5 月"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "兩天驗證 · 2017 年 5 月"
+          }
+        }
+      }
+    },
     "Update now" : {
       "comment" : "Fetch fresh predictions for a previously downloaded station. Available only while online.",
       "localizations" : {
@@ -21640,6 +24578,119 @@
         }
       }
     },
+    "We refitted each model without the last two days. The displayed curves use all 31 days." : {
+      "comment" : "Deception Pass comparison. Current speed minima can be nonzero. NOAA is a proper name.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vi tilpassede hver model igen uden de sidste to dage. De viste kurver bruger alle 31 dage."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir haben jedes Modell ohne die letzten beiden Tage neu angepasst. Die angezeigten Kurven verwenden alle 31 Tage."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volvimos a ajustar cada modelo sin los dos últimos días. Las curvas mostradas usan los 31 días."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sovitimme kunkin mallin uudelleen ilman kahta viimeistä päivää. Näytetyt käyrät perustuvat kaikkiin 31 päivään."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous avons réajusté chaque modèle sans les deux derniers jours. Les courbes affichées utilisent les 31 jours."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’fheistíomar gach samhail arís gan an dá lá dheireanacha. Úsáidtear na 31 lá ar fad sna cuair a thaispeántar."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dh’ath-fhreagarraich sinn gach modail às aonais an dà latha mu dheireadh. Tha na lùban air an sgrìn a’ cleachdadh nan 31 latha uile."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kami menyesuaikan ulang tiap model tanpa dua hari terakhir. Kurva yang ditampilkan menggunakan seluruh data 31 hari."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbiamo ricalibrato ciascun modello escludendo gli ultimi due giorni. Le curve visualizzate utilizzano tutti i 31 giorni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後の2日間を除いて各モデルを再調整しました。表示中の曲線には31日分すべてを使用しています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마지막 이틀을 제외하고 각 모델을 다시 적합했습니다. 표시된 곡선은 31일 전체 자료를 사용합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vi tilpasset hver modell på nytt uten de siste to dagene. Kurvene som vises, bruker alle 31 dagene."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We hebben elk model opnieuw afgestemd zonder de laatste twee dagen. De getoonde curven gebruiken alle 31 dagen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reajustamos cada modelo sem os dois últimos dias. As curvas exibidas usam todos os 31 dias."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voltámos a ajustar cada modelo sem os dois últimos dias. As curvas apresentadas usam os 31 dias."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vi anpassade varje modell på nytt utan de två sista dagarna. De visade kurvorna använder alla 31 dagar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我们剔除最后两天的数据后重新拟合了各模型。显示的曲线使用全部 31 天的数据。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我們排除最後兩天的資料後重新擬合各模型。顯示的曲線使用全部 31 天的資料。"
+          }
+        }
+      }
+    },
     "Week" : {
       "comment" : "Printable tables switch: print the seven days the schedule shows.",
       "localizations" : {
@@ -21862,6 +24913,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "附近潮位計目前的實測水位，與預測並列繪製。"
+          }
+        }
+      }
+    },
+    "When predicted speed was at most 0.5 kn, measured speed exceeded 1 kn in %@ readings. Direction missed by over 90° in %@ readings." : {
+      "comment" : "The first ratio counts speed misses and the second counts direction misses, such as 5/17 and 8/17.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ved en forudsagt hastighed på højst 0,5 kn oversteg den målte hastighed 1 kn i %1$@ målinger. Retningen afveg med mere end 90° i %2$@ målinger."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei einer Vorhersage von höchstens 0,5 kn lag die gemessene Geschwindigkeit bei %1$@ Messungen über 1 kn. Die Richtung wich bei %2$@ Messungen um mehr als 90° ab."
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con una velocidad prevista de hasta 0,5 kn, la velocidad medida superó 1 kn en %1$@ mediciones. La dirección se desvió más de 90° en %2$@ mediciones."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kun ennustettu nopeus oli enintään 0,5 kn, mitattu nopeus ylitti 1 kn %1$@ mittauksessa. Suunta poikkesi yli 90° %2$@ mittauksessa."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand la vitesse prévue était d’au plus 0,5 kn, la vitesse mesurée dépassait 1 kn dans %1$@ mesures. La direction s’écartait de plus de 90° dans %2$@ mesures."
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuair ba é 0,5 kn nó níos lú an luas tuartha, bhí an luas tomhaiste os cionn 1 kn i %1$@ de na léamha. Bhí an treo mícheart de bhreis ar 90° i %2$@ de na léamha."
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuair a bha an luaths ro-innseach 0.5 kn no nas lugha, bha an luaths tomhaiste os cionn 1 kn ann an %1$@ de na leughaidhean. Bha an comhair ceàrr le còrr is 90° ann an %2$@ de na leughaidhean."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saat prediksi kecepatan paling tinggi 0,5 kn, kecepatan terukur melebihi 1 kn pada %1$@ pengukuran. Arah meleset lebih dari 90° pada %2$@ pengukuran."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando la velocità prevista era al massimo di 0,5 kn, la velocità misurata ha superato 1 kn in %1$@ misurazioni. La direzione si è discostata di oltre 90° in %2$@ misurazioni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "予測流速が0.5 kn以下のとき、実測流速が1 knを超えた観測の割合は%1$@、流向の誤差が90°を超えた観測の割合は%2$@でした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "예측 유속이 0.5 kn 이하일 때 실측 유속이 1 kn을 초과한 비율은 %1$@, 유향 오차가 90°를 초과한 비율은 %2$@였습니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Når beregnet hastighet var høyst 0,5 kn, var målt hastighet over 1 kn i %1$@ av målingene. Retningen avvek med mer enn 90° i %2$@ av målingene."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bij een voorspelde snelheid van hoogstens 0,5 kn lag de gemeten snelheid bij %1$@ van de metingen boven 1 kn. De richting week bij %2$@ van de metingen meer dan 90° af."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando a velocidade prevista era de até 0,5 kn, a velocidade medida ultrapassou 1 kn em %1$@ das medições. A direção desviou mais de 90° em %2$@ das medições."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando a velocidade prevista era de 0,5 kn ou menos, a velocidade medida excedeu 1 kn em %1$@ das medições. A direção desviou-se mais de 90° em %2$@ das medições."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "När den förutsagda hastigheten var högst 0,5 kn översteg den uppmätta hastigheten 1 kn i %1$@ av mätningarna. Riktningen avvek med mer än 90° i %2$@ av mätningarna."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当预测流速不超过 0.5 kn 时，实测流速超过 1 kn 的观测占 %1$@，流向误差超过 90° 的观测占 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當預測流速不超過 0.5 kn 時，實測流速超過 1 kn 的觀測占 %1$@，流向誤差超過 90° 的觀測占 %2$@。"
           }
         }
       }
@@ -22544,6 +25708,119 @@
         }
       }
     },
+    "Within observation period · Unvalidated" : {
+      "comment" : "Date selected inside the fitted record.",
+      "localizations" : {
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I måleperioden · Ikke valideret"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Messzeitraum · Nicht validiert"
+          }
+        },
+        "es-ES" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el periodo de observación · Sin validar"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Havaintojaksolla · Ei validoitu"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendant les observations · Non validé"
+          }
+        },
+        "ga" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le linn na tréimhse breathnóireachta · Gan bhailíochtú"
+          }
+        },
+        "gd" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rè àm an sgrùdaidh · Gun dearbhadh"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dalam periode pengamatan · Belum divalidasi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nel periodo di osservazione · Non convalidato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "観測期間内 · 未検証"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관측 기간 내 · 미검증"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I måleperioden · Ikke validert"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Binnen de meetperiode · Niet gevalideerd"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No período de observação · Sem validação"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No período de observação · Sem validação"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inom mätperioden · Ej validerad"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "观测期内 · 未验证"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "觀測期內 · 未驗證"
+          }
+        }
+      }
+    },
     "Without sky" : {
       "comment" : "Caption under the Premium sky controls example chart with sky objects hidden.",
       "localizations" : {
@@ -23110,7 +26387,7 @@
       }
     },
     "current.footer.unit.kn" : {
-      "comment" : "NOAA harmonic current footer: the nautical speed unit, written out. It stands alone after \"Speeds use\", not after a number, so use the form that reads as the unit's name.",
+      "comment" : "Write out the nautical speed unit as a standalone name. It follows the speed label in the NOAA footer and appears between the time and bearing unit in the comparison sheet.",
       "localizations" : {
         "da" : {
           "stringUnit" : {

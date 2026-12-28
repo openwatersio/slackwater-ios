@@ -137,6 +137,12 @@ A maximum in the top tenth of its direction's window marks, on the same threshol
 
 **Inert on an online gate and on a derived gate**, and that is the data rather than a choice: an online gate's detail is bounded by `Timeline.window(anchor:)` — 228 elapsed hours, about nine and a half days — where a fortnight either side needs thirty, and a derived gate has no speed at all.
 
+#### Offline Deception Pass comparison
+
+Only development and private TestFlight builds with `STILLWELL_COMPARISON` can offer the comparison. Opening Deception Pass starts on NOAA. Show the two Stillwell choices only when the NOAA reference matches PUG1701 bin 33 and the embedded manifest and both model files match the reviewed hashes. Changing the selection keeps the chosen date, time and catalogue identity. No selection is saved. A new catalogue link or alert returns to NOAA even when the same station is already open.
+
+For a Stillwell fit, keep the experimental warning visible and hide slack windows, alert creation, sharing, station feedback, calendar and printing. A station report would link to NOAA and lose the model choice. Label the next peak as an along-channel peak. Use only the fortnight for rankings and omit the seasonal chart. Show full vector speed at the cursor and at schedule events. Suppress direction at or below 0.5 kn. The information sheet compares both fits with NOAA at the selected time using knots and degrees true for consistency with the validation results. If there is no matching minimum within 90 minutes of NOAA’s minimum, say so. The current can continue flowing through a minimum. The two-day results describe shorter refits on the same deployment. They give no assurance of a safe crossing.
+
 ### 6.3 Shape only (derived gate)
 
 Inert. Label "Shape only", value "No speed", caption "<port> tides". It states plainly that this gate has timing and no speed.
