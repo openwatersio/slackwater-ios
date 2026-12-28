@@ -87,10 +87,14 @@ cat >"$scratch/xctest.json" <<'JSON'
   {"name": "Clone 1 of SlackwaterCI-1-iPhone", "udid": "DDDDDDDD-0000-0000-0000-000000000002", "state": "Shutdown", "isAvailable": true}
 ]}}
 JSON
+# The beta and the release of watchOS 27.2 share an identifier.
+beta='{"identifier": "com.apple.CoreSimulator.SimRuntime.watchOS-27-2", "buildversion": "24S5091f", "isAvailable": true}'
+release='{"identifier": "com.apple.CoreSimulator.SimRuntime.watchOS-27-2", "buildversion": "24S118", "isAvailable": true}'
+printf '{"runtimes": [%s, %s]}\n' "$beta" "$release" >"$scratch/runtimes.json"
 install() {
     env HOME="$home" RUNNER_DRY_RUN=1 RUNNER_VERSION=v2.330.0 \
         RUNNER_LOADED_LABELS="$scratch/loaded" SIMCTL_DEVICES_JSON="$scratch/devices.json" \
-        SIMCTL_XCTEST_DEVICES_JSON="$scratch/xctest.json" \
+        SIMCTL_XCTEST_DEVICES_JSON="$scratch/xctest.json" SIMCTL_RUNTIMES_JSON="$scratch/runtimes.json" \
         "$@" sh "$dir/install.sh"
 }
 uid=$(id -u)
@@ -225,6 +229,24 @@ same 'install with a duplicate device' '' "$(cat "$scratch/out")"
 grep -q 'SlackwaterCI-2-iPhone on iOS-27-0: 3 7$' "$scratch/err" || fail "install.sh on a duplicate device said: $(cat "$scratch/err")"
 grep -q 'xcrun simctl delete <udid>' "$scratch/err" || fail "install.sh did not say how to delete a duplicate: $(cat "$scratch/err")"
 mv "$scratch/installed.json" "$scratch/devices.json"
+
+# Without the pinned watchOS build, or with it unusable, the slots are still
+# installed and the run fails.
+cp "$scratch/runtimes.json" "$scratch/runtimes.ok"
+slot3=$(install SLOTS=3)
+[ -n "$slot3" ] || fail 'install.sh with SLOTS=3 printed nothing to compare with'
+for listed in "$beta" "$(printf '%s' "$release" | sed 's/true/false/')" "$(printf '%s' "$release" | sed 's/watchOS-27-2/watchOS-27-3/')"; do
+    printf '{"runtimes": [%s]}\n' "$listed" >"$scratch/runtimes.json"
+    if install SLOTS=3 >"$scratch/out" 2>"$scratch/err"; then fail "install.sh accepted only $listed"; fi
+    same 'install without the watchOS build' "$slot3" "$(cat "$scratch/out")"
+    grep -q 'build 24S118, which is not installed or not available' "$scratch/err" || fail "install.sh without the watchOS build said: $(cat "$scratch/err")"
+done
+for listed in '{"error": "CoreSimulatorService connection became invalid"}' "{\"runtimes\": {\"x\": $release}}" 'not json'; do
+    printf '%s\n' "$listed" >"$scratch/runtimes.json"
+    if install >"$scratch/out" 2>"$scratch/err"; then fail "install.sh accepted the runtime listing $listed"; fi
+    grep -q 'did not print a runtime list' "$scratch/err" || fail "install.sh on a malformed runtime listing said: $(cat "$scratch/err")"
+done
+mv "$scratch/runtimes.ok" "$scratch/runtimes.json"
 
 # A changed plist reloads its job.
 printf '<!-- old -->\n' >>"$home/Library/LaunchAgents/io.openwaters.slackwater.ci-runner.2.plist"
