@@ -15,7 +15,7 @@ import XCTest
 
     func testNoLocationShowsTheLocationCardAndPlacesStill() {
         app.launch()
-        XCTAssertTrue(app.descendants(matching: .any)["location-card"].waitForExistence(timeout: 15),
+        XCTAssertTrue(app.descendants(matching: .any)["location-card"].appears(within: 15),
                       app.debugDescription)
         _ = firstVisiblePlace()
     }
@@ -23,19 +23,20 @@ import XCTest
     func testTypedQueryShowsResults() {
         app.launch()
         search("port angeles")
-        XCTAssertTrue(app.buttons["search-result"].firstMatch.waitForExistence(timeout: 10),
+        XCTAssertTrue(app.buttons["search-result"].firstMatch.appears(within: 10),
                       app.debugDescription)
     }
 
     func testQueryWithNoMatchesSaysSo() {
         app.launch()
         search("zzqqxx")
-        XCTAssertTrue(app.staticTexts["search-empty"].waitForExistence(timeout: 10),
+        XCTAssertTrue(app.staticTexts["search-empty"].appears(within: 10),
                       app.debugDescription)
     }
 
     func testSwipesStarAndUnstarAPlace() {
         app.launch()
+        _ = firstVisiblePlace()
         let name = "Annapolis (US Naval Academy)"
         let first = app.buttons.matching(NSPredicate(
             format: "identifier == 'place-row' AND label CONTAINS %@", name)).firstMatch
@@ -52,20 +53,22 @@ import XCTest
         tapButton("Favorite")
         let starred = app.buttons.matching(NSPredicate(
             format: "identifier == 'place-row' AND label CONTAINS %@ AND label CONTAINS 'Favorites'", name))
-        XCTAssertTrue(starred.firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(starred.firstMatch.appears(within: 5), app.debugDescription)
 
         starred.firstMatch.swipeLeft()
         tapButton("Unfavorite")
         // It goes back to Near Me, which outranks Recents (the phone's ListGroups).
         let unstarred = NSPredicate(format: "count == 0")
         expectation(for: unstarred, evaluatedWith: starred)
-        waitForExpectations(timeout: 5)
+        waitForExpectations(timeout: scaled(5))
     }
 
     private func firstVisiblePlace() -> XCUIElement {
         let row = app.buttons["place-row"].firstMatch
         scrollIntoView(row)
-        XCTAssertTrue(row.isHittable, app.debugDescription)
+        // The list has no places until the catalog is ranked.
+        if row.appears(within: 5) { scrollIntoView(row) }
+        XCTAssertTrue(row.exists && row.isHittable, app.debugDescription)
         return row
     }
 
@@ -73,7 +76,7 @@ import XCTest
         let row = firstVisiblePlace()
         let toolbarButton = scrubbed ? "return-to-now" : "back-to-list"
         tap(row, until: app.buttons[toolbarButton].firstMatch)
-        XCTAssertTrue(app.buttons["reading-card"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.buttons["reading-card"].appears(within: 10), app.debugDescription)
     }
 
     private func openScrubbedPlace(turns: CGFloat, fixtureHours: Int) -> XCUIElement {
@@ -92,7 +95,7 @@ import XCTest
 
         // The toolbar repeats an item's identifier on its nested elements.
         let x = app.buttons["return-to-now"].firstMatch
-        XCTAssertTrue(x.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(x.appears(within: 5), app.debugDescription)
         return x
     }
 
@@ -104,9 +107,9 @@ import XCTest
         let x = openScrubbedPlace(turns: 8, fixtureHours: 48)
         x.tap()
         let list = app.buttons["back-to-list"].firstMatch
-        XCTAssertTrue(list.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(list.appears(within: 5), app.debugDescription)
         list.tap()
-        XCTAssertTrue(app.buttons["add-place-row"].exists || app.buttons["place-row"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["add-place-row"].exists || app.buttons["place-row"].firstMatch.appears(within: 5))
     }
 
     func testDetailSaysNotForNavigation() {
@@ -116,7 +119,7 @@ import XCTest
         app.launch()
         openFirstPlace()
         app.buttons["reading-card"].tap()
-        XCTAssertTrue(app.buttons["close-sheet"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons["close-sheet"].firstMatch.appears(within: 5), app.debugDescription)
         // The list builds this row only once it scrolls into view.
         let line = app.staticTexts["not-for-navigation"]
         scrollIntoView(line)
@@ -129,9 +132,9 @@ import XCTest
         app.launch()
         openFirstPlace()
         let card = app.buttons["reading-card"]
-        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertTrue(card.appears(within: 10))
         card.tap()
-        XCTAssertTrue(app.buttons["close-sheet"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons["close-sheet"].firstMatch.appears(within: 5), app.debugDescription)
         let favorite = app.buttons["sheet-favorite"]
         scrollIntoView(favorite)
         XCTAssertTrue(favorite.isHittable, app.debugDescription)
@@ -144,7 +147,7 @@ import XCTest
         let phone = openOnPhoneInSheet()
         snapshot("watch-phone-action")
         phone.tap()
-        XCTAssertTrue(app.staticTexts["To continue, open the app switcher on your iPhone and tap Slackwater."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["To continue, open the app switcher on your iPhone and tap Slackwater."].appears(within: 5))
     }
 
     private func launchDownloadFixture(_ station: String, arguments: [String] = []) {
@@ -157,11 +160,11 @@ import XCTest
         launchDownloadFixture("chs-victoria")
         let victoria = app.buttons.matching(NSPredicate(
             format: "identifier == 'place-row' AND label CONTAINS 'Victoria' AND label CONTAINS 'Favorites'"))
-        XCTAssertTrue(victoria.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(victoria.firstMatch.appears(within: 30), app.debugDescription)
         app.terminate()
         app.launchArguments = ["-locDenied", "-networkKillSwitch", "-noCloudSync"]
         app.launch()
-        XCTAssertTrue(victoria.firstMatch.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(victoria.firstMatch.appears(within: 15), app.debugDescription)
         tap(victoria.firstMatch, until: app.buttons["reading-card"])
     }
 
@@ -169,19 +172,19 @@ import XCTest
         launchDownloadFixture("chs-victoria", arguments: ["-connectivityUnsatisfied"])
         let victoria = app.buttons.matching(NSPredicate(
             format: "identifier == 'place-row' AND label CONTAINS 'Victoria' AND label CONTAINS 'Favorites'"))
-        XCTAssertTrue(victoria.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(victoria.firstMatch.appears(within: 30), app.debugDescription)
     }
 
     func testActivatingWatchRetriesDeferredDownloadImmediately() {
         launchDownloadFixture("chs-victoria", arguments: ["-chsDeferOnly", "chs-victoria"])
         let victoria = app.buttons.matching(NSPredicate(
             format: "identifier == 'place-row' AND label CONTAINS 'Victoria' AND label CONTAINS 'Favorites'"))
-        XCTAssertTrue(victoria.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(victoria.firstMatch.appears(within: 30), app.debugDescription)
     }
 
     func testInterruptedDownloadStaysHiddenAndReportsInlineStatus() {
         launchDownloadFixture("chs-victoria", arguments: ["-chsFixtureScenario", "hold-first"])
-        XCTAssertTrue(app.descendants(matching: .any)["watch-download-status"].firstMatch.waitForExistence(timeout: 15),
+        XCTAssertTrue(app.descendants(matching: .any)["watch-download-status"].firstMatch.appears(within: 15),
                       app.debugDescription)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
             .press(forDuration: 0.2, thenDragTo:
@@ -196,7 +199,7 @@ import XCTest
         app.launch()
         XCTAssertTrue(app.buttons.matching(NSPredicate(
             format: "identifier == 'place-row' AND label CONTAINS 'Victoria' AND label CONTAINS 'Favorites'"))
-            .firstMatch.waitForExistence(timeout: 30), app.debugDescription)
+            .firstMatch.appears(within: 30), app.debugDescription)
     }
 
     func testInterruptedRefinementKeepsItsUsableModel() {
@@ -209,7 +212,7 @@ import XCTest
                     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
             _ = johnstone.firstMatch.waitForExistence(timeout: 5)
         }
-        XCTAssertTrue(johnstone.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(johnstone.firstMatch.appears(within: 30), app.debugDescription)
         app.terminate()
         app.launchArguments = ["-locDenied", "-noCloudSync", "-networkKillSwitch"]
         app.launch()
@@ -218,10 +221,10 @@ import XCTest
                 .press(forDuration: 0.05, thenDragTo:
                     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
         }
-        XCTAssertTrue(johnstone.firstMatch.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(johnstone.firstMatch.appears(within: 15), app.debugDescription)
         XCTAssertTrue(johnstone.firstMatch.label.contains("Offline"), johnstone.firstMatch.label)
         johnstone.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).tap()
-        XCTAssertTrue(app.buttons["reading-card"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.buttons["reading-card"].appears(within: 10), app.debugDescription)
         app.buttons["reading-card"].tap()
         let bound = app.staticTexts["Slack at Johnstone Strait - Central can differ from CHS's prediction by up to 35 min."]
         scrollIntoView(bound)
@@ -233,12 +236,12 @@ import XCTest
         launchDownloadFixture("chs-blackney-passage")
         let blackney = app.buttons.matching(NSPredicate(
             format: "identifier == 'place-row' AND label CONTAINS 'Blackney Passage'"))
-        XCTAssertTrue(blackney.firstMatch.waitForExistence(timeout: 60), app.debugDescription)
+        XCTAssertTrue(blackney.firstMatch.appears(within: 60), app.debugDescription)
         scrollIntoView(blackney.firstMatch)
         tap(blackney.firstMatch, until: app.buttons["reading-card"])
         app.buttons["reading-card"].tap()
         let bound = app.staticTexts["Slack at Blackney Passage can differ from CHS's prediction by up to 45 min."]
-        XCTAssertTrue(bound.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(bound.appears(within: 5), app.debugDescription)
         scrollIntoView(bound)
         XCTAssertTrue(bound.isHittable, "the bound is off screen: \(bound.frame)")
         XCTAssertFalse(app.staticTexts["Additional data is required to improve accuracy"].exists,
@@ -268,10 +271,10 @@ import XCTest
     /// The sheet's list builds a row only once it scrolls into view, and on a
     /// 40mm watch Open on iPhone starts below the fold.
     private func openOnPhoneInSheet() -> XCUIElement {
-        XCTAssertTrue(app.buttons["close-sheet"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons["close-sheet"].firstMatch.appears(within: 5), app.debugDescription)
         let phone = app.buttons["open-on-phone"]
         scrollIntoView(phone)
-        XCTAssertTrue(phone.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(phone.appears(within: 5), app.debugDescription)
         return phone
     }
 
@@ -310,7 +313,7 @@ import XCTest
 
     private func tapButton(_ label: String) {
         let button = app.buttons[label]
-        XCTAssertTrue(button.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(button.appears(within: 5), app.debugDescription)
         button.tap()
     }
 
@@ -320,9 +323,24 @@ import XCTest
     /// Whether a device drops it too is a device check (#549).
     private func tap(_ element: XCUIElement, until destination: XCUIElement) {
         for _ in 0..<3 where !destination.exists {
-            element.tap()
-            _ = destination.waitForExistence(timeout: 3)
+            // A slow push can take the element away after a tap that landed.
+            if element.exists { element.tap() }
+            _ = destination.appears(within: 3)
         }
         XCTAssertTrue(destination.exists, app.debugDescription)
+    }
+}
+
+/// The phone suite's scaling (`uiWaitScale` in ScreenshotTestCase.swift): a wait
+/// grows with SLACKWATER_PERF_SCALE, by at most a minute. A wait that is met
+/// returns when it is met, so only a failing test takes longer.
+private func scaled(_ timeout: TimeInterval) -> TimeInterval {
+    let scale = Double(ProcessInfo.processInfo.environment["SLACKWATER_PERF_SCALE"] ?? "1") ?? 1
+    return min(timeout * scale, timeout + 60)
+}
+
+@MainActor private extension XCUIElement {
+    func appears(within timeout: TimeInterval) -> Bool {
+        waitForExistence(timeout: scaled(timeout))
     }
 }

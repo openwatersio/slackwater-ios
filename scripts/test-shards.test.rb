@@ -198,14 +198,30 @@ watch_devices = watch.fetch("steps").find { |s| s["id"] == "devices" }.fetch("ru
 # cleanup-slot.sh deletes devices with the slot's prefix, except the two install.sh made.
 raise "the watch job's Studio devices must carry the slot's prefix and not install.sh's names" unless
   watch_devices.include?("slot=SlackwaterCI-$SLACKWATER_CI_SLOT\n") && watch_devices.scan(/simctl create "\$slot-(\w+)"/).flatten == %w[Watch WatchPhone]
+watch_build = workflow.dig("env", "CI_WATCH_BUILD")
+raise "install.sh must check for CI_WATCH_BUILD" unless watch_build && install_sh[/^watch_build=(\S+)$/, 1] == watch_build
+raise "install.sh must check the runtime the watch job makes its watch on" unless
+  watch_devices[/simctl create "\$slot-Watch" '[^']+' (\S+?)\)/, 1] == install_sh[/^watch_runtime=(\S+)$/, 1]
+# The beta and the release of a runtime share an identifier, so run the step against each build.
+Dir.mktmpdir do |dir|
+  [[watch_build, true], ["24S5091f", false], ["", false]].each do |build, pass|
+    File.write("#{dir}/xcrun", "#!/bin/sh\ncase $2 in\ncreate) echo \"udid-$3\" ;;\ngetenv) [ \"$*\" = 'simctl getenv udid-SlackwaterCI-2-Watch SIMULATOR_RUNTIME_BUILD_VERSION' ] && [ -n '#{build}' ] && echo '#{build}' ;;\nesac\n")
+    File.chmod(0o755, "#{dir}/xcrun")
+    File.write("#{dir}/output", "")
+    env = { "PATH" => "#{dir}:/usr/bin:/bin", "RUNNER_ENVIRONMENT" => "self-hosted", "SLACKWATER_CI_SLOT" => "2",
+            "CI_SIM_OS" => sim_os, "CI_WATCH_BUILD" => watch_build, "GITHUB_OUTPUT" => "#{dir}/output" }
+    out = IO.popen(env, ["/bin/bash", "-e", "-c", watch_devices], err: [:child, :out], &:read)
+    raise "the watch job #{pass ? 'refuses' : 'accepts'} watchOS build #{build.inspect}: #{out}" unless $?.success? == pass
+    raise "a refused watchOS build must name the pin and reach no test: #{out}" unless pass || (out.include?("not #{watch_build}") && File.empty?("#{dir}/output"))
+  end
+end
 route_run = jobs.fetch("route").fetch("steps").first.fetch("run")
 Dir.mktmpdir do |dir|
-  # A push to main keeps the watch hosted, where the simulator takes Crown events.
-  [["pull_request", "true", "on", "true", "true", "true", "true"], ["pull_request", "true", "on", "false", "true", "false", "true"],
-   ["pull_request", "true", "on", "true", "false", "true", "false"], ["pull_request", "true", "off", "true", "true", "false", "false"],
-   ["pull_request", "false", "on", "true", "true", "false", "false"], ["push", "true", "on", "true", "true", "true", "false"]].each do |event, trusted_run, ci_studio, app_needed, watch_needed, *expected|
+  [["true", "on", "true", "true", "true", "true"], ["true", "on", "false", "true", "false", "true"],
+   ["true", "on", "true", "false", "true", "false"], ["true", "off", "true", "true", "false", "false"],
+   ["false", "on", "true", "true", "false", "false"]].each do |trusted_run, ci_studio, app_needed, watch_needed, *expected|
     File.write("#{dir}/output", "")
-    env = { "TRUSTED" => trusted_run, "CI_STUDIO" => ci_studio, "APP_NEEDED" => app_needed, "WATCH_NEEDED" => watch_needed, "EVENT" => event, "GITHUB_OUTPUT" => "#{dir}/output" }
+    env = { "TRUSTED" => trusted_run, "CI_STUDIO" => ci_studio, "APP_NEEDED" => app_needed, "WATCH_NEEDED" => watch_needed, "GITHUB_OUTPUT" => "#{dir}/output" }
     raise "the route step failed" unless system(env, "/bin/bash", "-e", "-c", route_run, out: File::NULL)
     outputs = File.readlines("#{dir}/output", chomp: true).to_h { |line| line.split("=", 2) }
     raise "route sent #{env.reject { |k, _| k == 'GITHUB_OUTPUT' }} to #{outputs}" unless outputs.values_at("studio", "watch_studio") == expected
@@ -218,9 +234,13 @@ raise "leave time to upload watch diagnostics if setup or XCTest times out" unle
 watch_tests = before_evidence.find { |step| step["id"] == "tests" }
 watch_retry = before_evidence.last
 crown_env = "TEST_RUNNER_SLACKWATER_WATCH_REAL_CROWN"
-raise "hosted watch tests and retries must exercise the Digital Crown" unless
-  watch.dig("env", crown_env) == "${{ needs.route.outputs.watch_studio == 'true' && '0' || '1' }}" &&
+raise "watch tests and retries must exercise the Digital Crown" unless
+  watch.dig("env", crown_env) == "1" &&
     [watch_tests, watch_retry].none? { |step| step.fetch("env", {}).key?(crown_env) }
+scale_env = "TEST_RUNNER_SLACKWATER_PERF_SCALE"
+raise "watch tests and retries must run at the hosted perf scale #{hosted_scale.first}" unless
+  watch.dig("env", scale_env) == hosted_scale.first &&
+    [watch_tests, watch_retry].none? { |step| step.fetch("env", {}).key?(scale_env) }
 retry_if = "steps.tests.outputs.failed == 'true'"
 raise "only a completed watch test failure can request recovery on the same device" unless
   watch_retry.fetch("if") == retry_if &&

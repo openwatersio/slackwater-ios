@@ -23,6 +23,10 @@ env:
   # and to this one); the studio job fails unless the slot's device is on it,
   # and install.sh's runtime= must name it (the shard test checks).
   CI_SIM_OS: "27.0"
+  # The watchOS 27.2 build the Studio's watch job must boot. A beta and its
+  # release share a runtime identifier, so the version alone can't tell them
+  # apart. install.sh's watch_build= must match (the shard test checks).
+  CI_WATCH_BUILD: "24S118"
 
 jobs:
   changes:
@@ -80,14 +84,11 @@ jobs:
           CI_STUDIO: ${{ vars.CI_STUDIO }}
           APP_NEEDED: ${{ needs.changes.outputs.app }}
           WATCH_NEEDED: ${{ needs.changes.outputs.watch }}
-          EVENT: ${{ github.event_name }}
         run: |
           studio=false watch_studio=false
           if [ "$CI_STUDIO" = on ] && [ "$TRUSTED" = true ]; then
             if [ "$APP_NEEDED" = true ]; then studio=true; fi
-            # The Studio's watch simulators ignore XCTest's Crown events (#1070), so main
-            # stays hosted: the Crown gesture is tested there, before Nightly.
-            if [ "$WATCH_NEEDED" = true ] && [ "$EVENT" = pull_request ]; then watch_studio=true; fi
+            if [ "$WATCH_NEEDED" = true ]; then watch_studio=true; fi
           fi
           {
             echo "trusted=$TRUSTED"
@@ -569,7 +570,7 @@ jobs:
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: [self-hosted, macOS, studio]
     # One job runs a device's whole suite here, build included, where the
-    # hosted path splits it six ways. A push to main is expected to finish in
+    # hosted path splits it six ways. On a push to main each is expected to take
     # about 65 min; the cap leaves room for a rerun and still stops a hung
     # xcodebuild holding a slot for GitHub's six-hour default.
     timeout-minutes: 90
@@ -831,8 +832,9 @@ jobs:
     # cache differ, and the steps marked with runner.environment are theirs.
     runs-on: ${{ fromJSON(needs.route.outputs.watch_studio == 'true' && '["self-hosted", "macOS", "studio"]' || '["xcode-27"]') }}
     env:
-      # The Studio seeds the scrubbed position instead; the route job says why.
-      TEST_RUNNER_SLACKWATER_WATCH_REAL_CROWN: ${{ needs.route.outputs.watch_studio == 'true' && '0' || '1' }}
+      TEST_RUNNER_SLACKWATER_WATCH_REAL_CROWN: '1'
+      # On the Studio this job runs beside a phone job's four simulator clones.
+      TEST_RUNNER_SLACKWATER_PERF_SCALE: "4"
     timeout-minutes: 90
     concurrency:
       group: ci-watch-${{ github.event_name == 'push' && github.run_id || github.ref }}
@@ -893,6 +895,15 @@ jobs:
           fi
           xcrun simctl bootstatus "$phone" -b
           xcrun simctl bootstatus "$watch" -b
+          if [ "$RUNNER_ENVIRONMENT" = self-hosted ]; then
+            # Every build of 27.2 shares one runtime identifier, and in the beta
+            # 24S5091f no app responds to the Crown (#1070).
+            build=$(xcrun simctl getenv "$watch" SIMULATOR_RUNTIME_BUILD_VERSION) || build=unknown
+            [ "$build" = "$CI_WATCH_BUILD" ] || {
+              echo "::error::the Studio's watch booted watchOS build $build, not $CI_WATCH_BUILD (CI_WATCH_BUILD). See the watchOS runtime in scripts/ci-runner/README.md, or set CI_STUDIO to off"
+              exit 1
+            }
+          fi
           echo "watch=$watch" >> "$GITHUB_OUTPUT"
           echo "phone=$phone" >> "$GITHUB_OUTPUT"
       - name: Run watch behavior tests

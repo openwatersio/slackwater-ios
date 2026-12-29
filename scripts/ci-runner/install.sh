@@ -12,14 +12,15 @@
 # RUNNER_VERSION=<tag> skips the release lookup, RUNNER_LOADED_LABELS=<file>
 # (one label per line) stands in for asking launchd which jobs are loaded, and
 # SIMCTL_DEVICES_JSON=<file> for `xcrun simctl list devices -j`, and
-# SIMCTL_XCTEST_DEVICES_JSON=<file> for the same listing of XCTestDevices.
+# SIMCTL_XCTEST_DEVICES_JSON=<file> for the same listing of XCTestDevices, and
+# SIMCTL_RUNTIMES_JSON=<file> for `xcrun simctl list runtimes -j`.
 # RUNNER_TOKEN_CMD=<command> replaces the removal-token minting for a retired
 # slot, as in reregister.sh.
 set -eu
-# Two by default: with three, a push to main (two jobs) and one pull request put
-# twelve simulator clones on the Studio at once, and runs that pass alone failed
-# Settings UI tests under that load. With two, a push to main takes both slots
-# and pull requests queue behind it.
+# Two by default: with three, a push to main's two phone jobs and one pull request
+# put twelve simulator clones on the Studio at once, and runs that pass alone
+# failed Settings UI tests under that load. With two, a push to main fills both
+# slots, its third job waits for one, and pull requests queue behind it.
 SLOTS=${SLOTS:-2}
 case $SLOTS in
     [1-9]) ;;
@@ -35,6 +36,10 @@ old_dir=$HOME/actions-runner/slackwater-ios
 iphone_type=com.apple.CoreSimulator.SimDeviceType.iPhone-17
 ipad_type=com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11-inch-M5-12GB
 runtime=com.apple.CoreSimulator.SimRuntime.iOS-27-0
+# The runtime the Watch job makes its watch on, and the build of it that
+# CI_WATCH_BUILD in ci.yml names.
+watch_runtime=com.apple.CoreSimulator.SimRuntime.watchOS-27-2
+watch_build=24S118
 
 run() {
     if [ -n "${RUNNER_DRY_RUN:-}" ]; then printf '%s\n' "$*"; else "$@"; fi
@@ -274,3 +279,20 @@ for slot in $slots; do
         run launchctl bootstrap "gui/$uid" "$plist"
     fi
 done
+
+# The Watch job makes its own devices, so only the runtime has to be here. The
+# check comes last: the phone jobs' slots do not need it.
+if [ -n "${SIMCTL_RUNTIMES_JSON:-}" ]; then
+    runtimes=$(cat "$SIMCTL_RUNTIMES_JSON")
+else
+    runtimes=$(xcrun simctl list runtimes -j)
+fi
+printf '%s\n' "$runtimes" | jq -e '.runtimes | type == "array"' >/dev/null 2>&1 || {
+    printf 'install.sh: xcrun simctl list runtimes -j did not print a runtime list\n' >&2
+    exit 1
+}
+printf '%s\n' "$runtimes" | jq -e --arg r "$watch_runtime" --arg b "$watch_build" \
+    'any(.runtimes[]; .identifier == $r and .buildversion == $b and .isAvailable == true)' >/dev/null || {
+    printf 'install.sh: the Watch job needs the watchOS 27.2 simulator runtime, build %s, which is not installed or not available; see README.md\n' "$watch_build" >&2
+    exit 1
+}
