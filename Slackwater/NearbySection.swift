@@ -33,9 +33,9 @@ struct NearbySection: View {
     /// Ranked on a filter change, not in `body`: the scaffold re-renders on
     /// every scrub frame, and ranking sorts the whole catalog.
     @State private var stations: [StationItem] = []
-    @State private var mapMount = 0
     @State private var mapIsVisible = false
-    @State private var mapNeedsRefresh = false
+    @State private var pageIsShown = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.openStationItem) private var open
     @Environment(\.openMapFocused) private var openMapFocused
 
@@ -55,42 +55,48 @@ struct NearbySection: View {
                 // treatment, one code path. Nil on an unavailable station's
                 // page: its ring lives in the map's other source, which this
                 // layer has no `selected` property for.
-                MapViewRepresentable(center: CLLocationCoordinate2D(latitude: lat,
-                                                                    longitude: lon),
-                                     framing: stations.map(coordinate),
-                                     onMiss: focus.map { f in { openMapFocused(f, $0) } },
-                                     selected: focus.map(MapSelection.init),
-                                     onSelect: open)
-                    // The representable reads its camera once, in makeUIView.
-                    .id(stations.map(\.id))
-                    .id(mapMount)
+                ZStack {
+                    SN.cardFill
+                    if Self.mountsMap(pageShown: pageIsShown, mapVisible: mapIsVisible, voiceOver: voiceOver) {
+                        MapViewRepresentable(center: CLLocationCoordinate2D(latitude: lat,
+                                                                            longitude: lon),
+                                             framing: stations.map(coordinate),
+                                             onMiss: focus.map { f in { openMapFocused(f, $0) } },
+                                             selected: focus.map(MapSelection.init),
+                                             onSelect: open)
+                            // The representable reads its camera once, in makeUIView.
+                            .id(stations.map(\.id))
+                    }
+                }
                     .frame(height: 220)
                     .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .strokeBorder(SN.cardStroke, lineWidth: 0.5))
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("nearby-map")
-                    .onScrollVisibilityChange(threshold: 0.2) { visible in
-                        mapIsVisible = visible
-                        refreshMapIfVisible()
-                    }
+                    // The least that counts as visible, so the map goes only once it is out of sight.
+                    .onScrollVisibilityChange(threshold: 0.01) { mapIsVisible = $0 }
             }
         }
         .padding(.horizontal, 16)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nearby")
-        .onAppear { refreshMapIfVisible() }
-        // MapLibre can return from a pushed detail with a basemap but no station pins.
-        .onDisappear { mapNeedsRefresh = true }
+        // MapLibre can return from a pushed detail with a basemap but no station pins,
+        // so the map goes with the page and comes back new.
+        .onAppear { pageIsShown = true }
+        .onDisappear { pageIsShown = false }
         .onChange(of: filter, initial: true) {
             stations = StationItem.nearby(lat: lat, lon: lon, excluding: originID,
                                           series: filter)
         }
     }
 
-    private func refreshMapIfVisible() {
-        guard mapNeedsRefresh, mapIsVisible else { return }
-        mapMount += 1
-        mapNeedsRefresh = false
+    /// Drawn out of sight, MapLibre held the main thread for up to a second at a time in the
+    /// simulator, waiting for a free drawable, and a press and hold on the strip was lost
+    /// (#987). Not measured on a device. VoiceOver reaches only what is mounted, and
+    /// swiping past the last card has nothing else to land on.
+    nonisolated static func mountsMap(pageShown: Bool, mapVisible: Bool, voiceOver: Bool) -> Bool {
+        pageShown && (mapVisible || voiceOver)
     }
 
     private func row(_ near: StationItem) -> some View {

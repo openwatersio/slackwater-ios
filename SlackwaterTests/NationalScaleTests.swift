@@ -10,6 +10,7 @@
 //   3. The CANADA rule — Low Data Mode stays bounded and normal mode takes
 //      every station in the active radius.
 import MapLibre
+import SwiftUI
 import XCTest
 @testable import Slackwater
 import SlackwaterKit
@@ -157,6 +158,86 @@ import SlackwaterKit
         let currents = StationItem.nearby(here, series: .current)
         XCTAssertEqual(currents.count, 6)
         XCTAssertTrue(currents.allSatisfy { $0.series == .current })
+    }
+
+    func testTheNearbyMapMountsInViewOrForVoiceOverOnAShownPage() {
+        for (visible, voiceOver, mounts) in [(false, false, false), (true, false, true), (false, true, true), (true, true, true)] {
+            XCTAssertEqual(NearbySection.mountsMap(pageShown: true, mapVisible: visible, voiceOver: voiceOver), mounts,
+                           "in view \(visible), VoiceOver \(voiceOver)")
+            XCTAssertFalse(NearbySection.mountsMap(pageShown: false, mapVisible: visible, voiceOver: voiceOver),
+                           "covered by another page: in view \(visible), VoiceOver \(voiceOver)")
+        }
+    }
+
+    /// A map drawing out of sight freezes the page (#987).
+    @MainActor func testTheNearbyMapIsMountedOnlyWhileInView() async throws {
+        let saved = UserDefaults.standard.object(forKey: seriesFilterKey)
+        defer { UserDefaults.standard.set(saved, forKey: seriesFilterKey) }
+        UserDefaults.standard.removeObject(forKey: seriesFilterKey)
+        let (window, page) = try await nearbyPage(above: 3_000, height: 800)
+        defer { window.isHidden = true }
+        func assertNoMap(_ message: String) async throws {
+            // Long enough for a mount or a rebuild to show.
+            for _ in 0..<20 {
+                XCTAssertNil(find(MLNMapView.self, in: page), message)
+                try await Task.sleep(for: .milliseconds(25))
+            }
+        }
+        func scroll(toMap: Bool) {
+            page.setContentOffset(CGPoint(x: 0, y: toMap ? page.contentSize.height - page.bounds.height : 0), animated: false)
+        }
+        try await assertNoMap("the map mounted below the screen")
+        scroll(toMap: true)
+        let mounted = await eventually { self.find(MLNMapView.self, in: page) != nil }
+        XCTAssertTrue(mounted, "the map never mounted in view")
+
+        scroll(toMap: false)
+        let gone = await eventually { self.find(MLNMapView.self, in: page) == nil }
+        XCTAssertTrue(gone, "the map stayed mounted out of view")
+        UserDefaults.standard.set(StationSeries.current.rawValue, forKey: seriesFilterKey)
+        try await assertNoMap("a filter change rebuilt the map out of view")
+        scroll(toMap: true)
+        let back = await eventually { self.find(MLNMapView.self, in: page) != nil }
+        XCTAssertTrue(back, "the map did not come back into view")
+    }
+
+    @MainActor func testANearbyMapAlreadyInViewMountsWithoutAScroll() async throws {
+        let (window, page) = try await nearbyPage(above: 0, height: 2_500)
+        defer { window.isHidden = true }
+        let mounted = await eventually { self.find(MLNMapView.self, in: page) != nil }
+        XCTAssertTrue(mounted, "the map waited for a scroll")
+    }
+
+    @MainActor private func nearbyPage(above: CGFloat, height: CGFloat) async throws -> (UIWindow, UIScrollView) {
+        let here = try XCTUnwrap(StationItem.byId[TideStationRecord.fridayHarborID])
+        let host = UIHostingController(rootView: ScrollView {
+            Color.clear.frame(height: above)
+            NearbySection(item: here)
+        })
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 400, height: height)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        let laidOut = await eventually {
+            (self.find(UIScrollView.self, in: host.view)?.contentSize.height ?? 0) > above + 500
+        }
+        XCTAssertTrue(laidOut, "the page never laid out its rows")
+        return (window, try XCTUnwrap(find(UIScrollView.self, in: host.view)))
+    }
+
+    @MainActor private func find<V: UIView>(_ type: V.Type, in view: UIView) -> V? {
+        if let match = view as? V { return match }
+        for child in view.subviews { if let match = find(type, in: child) { return match } }
+        return nil
+    }
+
+    @MainActor private func eventually(_ condition: () -> Bool) async -> Bool {
+        for _ in 0..<Int(200 * max(1, perfScale)) {
+            if condition() { return true }
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        return condition()
     }
 
     func testBearingIsTheInitialTrueCourse() {
