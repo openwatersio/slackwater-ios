@@ -1354,8 +1354,9 @@ final class ChsFitService: ObservableObject {
         modelRevision += 1
     }
 
-    private nonisolated func run() async {
-        let fetcher = IwlsFetcher()
+    /// Internal, and takes a session, so a test can run the loop past `networkKillSwitch`.
+    nonisolated func run(testSession: URLSession? = nil) async {
+        let fetcher = testSession.map { IwlsFetcher(killSwitch: false, session: $0) } ?? IwlsFetcher()
         let fitter = ChsFitter()
         #if os(watchOS)
         var checked: Set<String> = []
