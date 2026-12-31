@@ -1468,8 +1468,10 @@ struct TimelineCanvas: View {
                 path.addLine(to: CGPoint(x: data.x(point.time), y: geo.curY(point.speed)))
             }
             let style = ComparisonInk.style(index)
-            ctx.stroke(path, with: .color(.black.opacity(0.4)), style: style.outline)
-            ctx.stroke(path, with: .color(style.color), style: style.stroke)
+            CurveDrawing.strokeSplitAtNow(ctx, path, with: .color(.black.opacity(0.4)),
+                                          nowX: nowX, width: data.totalWidth, height: geo.height, stroke: style.outline)
+            CurveDrawing.strokeSplitAtNow(ctx, path, with: .color(style.color),
+                                          nowX: nowX, width: data.totalWidth, height: geo.height, stroke: style.stroke)
         }
         #endif
 

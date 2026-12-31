@@ -72,6 +72,8 @@ Non-GUI sessions (agents, launchd, ssh, CI) see the **login keychain as locked**
 
 The manual Nightly input `stillwell` is off by default. A selected build includes both reviewed Stillwell fits in the phone binary. Scheduled uploads and ordinary builds exclude them. This is a TestFlight comparison only. Never attach a comparison build to an App Store submission.
 
+To test with Premium or an active free day, open Deception Pass (Narrows) and tap the arrow beside the speed. The information button opens the evidence and navigation warning. Without access, check that the ordinary NOAA detail has no comparison control.
+
 Before selecting the option, record approval of the experimental use and distribution of extractable coefficients to the intended groups. Nightly receives the upload immediately. Beta has a public link and needs a separate promotion of that same build. Record the reviewed manifest digest, commit and resulting build number. Use a green main commit before its first upload. Nightly skips tagged commits and refuses an older fallback commit for this option.
 
 Use [Stillwell #1009 at c84e886](https://github.com/openwatersio/stillwell/tree/c84e886adcf30766de6f3b52ce3ca12e9f6c613d) with `@slackwater/engine` 2.0.0 (revision `0d97df92`, fit version 5). Changing that pin requires regenerating and reassessing the models. Run `npm ci` and `node scripts/deception-pass.ts` there. Set `PUG_DIR` to the printed observation directory.

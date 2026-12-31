@@ -2,6 +2,7 @@
 #if STILLWELL_COMPARISON
 import SwiftUI
 import CryptoKit
+import SlackwaterKit
 
 struct ComparisonPeriod: Equatable {
     static let depth = String(localized: "Nominal depth 5.36 m")
@@ -39,8 +40,10 @@ final class ComparisonSchedule {
         let engine = try? record.checkedHarmonicStation()
         let rows = scheduleEntries(timeline, floodDeg: record.floodDirection,
                                    ebbDeg: record.ebbDirection, speedUnit: unit).compactMap { row -> ScheduleEntry? in
-            guard row.pill != .slack,
-                  let point = engine?.speeds(from: row.time, to: row.time.addingTimeInterval(1), step: 1).first,
+            if row.pill == .slack {
+                return timeline.currentEvents.contains { $0.time == row.time && $0.verifiedZero } ? row : nil
+            }
+            guard let point = engine?.speeds(from: row.time, to: row.time.addingTimeInterval(1), step: 1).first,
                   point.magnitude.isFinite, point.magnitude >= 0 else { return nil }
             let value = formatSpeed(point.magnitude, unit: unit) + " " + speedUnitLabel(unit)
             let bearing = ComparisonReading.showsSet(at: point.magnitude) ? point.direction : nil
@@ -211,6 +214,8 @@ struct StillwellDemo: View {
     let instant: Date
 
     let primary: String
+    let spoken: String
+    @Environment(\.dynamicTypeSize) private var typeSize
     let ink: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var leadSize: CGFloat = 44
@@ -224,6 +229,7 @@ struct StillwellDemo: View {
     struct ReviewedPair {
         let month: CurrentStationRecord
         let sidebands: CurrentStationRecord
+        let engines: [CurrentStation]
 
         // The full-fit file identifies which shorter refit was evaluated.
         // See docs/testflight.md for the observation split and reproduction.
@@ -254,6 +260,8 @@ struct StillwellDemo: View {
                   let long = try? JSONDecoder().decode(Export.self, from: second) else { return nil }
             month = StillwellDemo.station(short.c, reference: reference)
             sidebands = StillwellDemo.station(long.c, reference: reference)
+            guard let engines = try? [month.checkedHarmonicStation(), sidebands.checkedHarmonicStation()] else { return nil }
+            self.engines = engines
         }
 
         func check(for record: CurrentStationRecord?) -> Check? {
@@ -307,10 +315,13 @@ struct StillwellDemo: View {
         }
     }
 
-    private func column(_ name: String, _ record: CurrentStationRecord, _ index: Int, _ time: String) -> some View {
+    private func column(_ name: String, _ index: Int, _ time: String) -> some View {
         let ink = ComparisonInk.style(index)
-        let speed = ComparisonReading(record, at: instant).map {
-            formatSpeed($0.knots, unit: unit) + " " + speedUnitLabel(unit)
+        // One exact point per cursor frame, just like the reference lead.
+        let knots = pair.engines[index].speeds(from: instant, to: instant.addingTimeInterval(1), step: 1)
+            .first.flatMap { $0.magnitude.isFinite ? $0.magnitude : nil }
+        let speed = knots.map {
+            formatSpeed($0, unit: unit) + " " + speedUnitLabel(unit)
         } ?? "—"
         let speedLabel = Text(verbatim: speed).font(.headline).monospacedDigit()
         return VStack(spacing: 3) {
@@ -346,61 +357,19 @@ struct StillwellDemo: View {
         return time.formatted(style)
     }
 
-    var body: some View {
-        GeometryReader { proxy in
-            let side = proxy.size.width * 0.27
-            let center = proxy.size.width - 2 * side
-            ZStack {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(.black.opacity(0.42))
-                    .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.14)))
-                    .frame(width: comparing ? proxy.size.width : center)
-                    .opacity(comparing ? 1 : 0)
-                    .allowsHitTesting(false)
-                if comparing {
-                    column("Stillwell 23", pair.month, 0, turns?.offset(turns?.month) ?? "…")
-                        .frame(width: side)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .transition(.offset(x: side).combined(with: .opacity))
-                    column("Stillwell 25", pair.sidebands, 1, turns?.offset(turns?.sidebands) ?? "…")
-                        .frame(width: side)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .transition(.offset(x: -side).combined(with: .opacity))
-                    VStack(spacing: 0) {
-                        HStack(spacing: 4) {
-                            Capsule().fill(SN.graphLine).frame(width: 18, height: 2)
-                            Text(verbatim: "NOAA").font(.caption.weight(.semibold))
-                        }
-                        Spacer(minLength: 0)
-                        Text(verbatim: referenceTime).font(.caption.monospacedDigit())
-                            .multilineTextAlignment(.center)
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.vertical, 5)
-                    .frame(width: center)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("comparison-NOAA")
-                    .allowsHitTesting(false)
-                    .task(id: instant) {
-                        guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
-                        let value = await Task.detached { [instant, referenceStation, pair] in
-                            ComparisonTurns(at: instant, noaa: referenceStation, month: pair.month, sidebands: pair.sidebands)
-                        }.value
-                        if !Task.isCancelled { result = value }
-                    }
-                }
-                ViewThatFits(in: .horizontal) {
-                    (Text(verbatim: primary).font(ReadoutType.lead(leadSize).monospacedDigit())
-                        + Text(verbatim: " " + speedUnitLabel(unit)).font(ReadoutType.leadUnit))
-                    Text(verbatim: primary + " " + speedUnitLabel(unit)).font(.title2.monospacedDigit())
-                }
-                    .foregroundStyle(comparing ? .white : ink)
-                    .frame(width: max(1, center - 64))
-                    .allowsHitTesting(false)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(leadSpokenValue(primary, unit: speedUnitLabel(unit)))
-                    .accessibilityValue(ComparisonReference.clock(instant, zone: referenceStation.tz))
-                    .accessibilityIdentifier("detail-reading")
+    private var primaryReading: some View {
+        (Text(verbatim: primary).font(ReadoutType.lead(leadSize).monospacedDigit())
+            + Text(verbatim: " " + speedUnitLabel(unit)).font(ReadoutType.leadUnit))
+            .foregroundStyle(comparing ? .white : ink)
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spoken)
+            .accessibilityValue(ComparisonReference.clock(instant, zone: referenceStation.tz)
+                .replacingOccurrences(of: "\u{2007}", with: ""))
+            .accessibilityIdentifier("detail-reading")
+            .padding(.horizontal, 41)
+            .frame(minHeight: 44)
+            .overlay {
                 HStack {
                     if comparing {
                         Button { showingEvidence = true } label: {
@@ -425,14 +394,85 @@ struct StillwellDemo: View {
                     .accessibilityAddTraits(comparing ? .isSelected : [])
                 }
                 .buttonStyle(.plain)
-                .frame(width: center + 12)
             }
-            .frame(width: proxy.size.width, height: proxy.size.height)
-            .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: comparing)
+    }
+
+    private var reference: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Capsule().fill(SN.graphLine).frame(width: 18, height: 2)
+                Text(verbatim: "NOAA").font(.caption.weight(.semibold))
+            }
+            .opacity(comparing ? 1 : 0)
+            .accessibilityHidden(true)
+            primaryReading
+            Text("Minimum \(referenceTime)", comment: "Time of the nearest NOAA minimum current speed. Flow can continue.")
+                .font(.caption.monospacedDigit())
+                .lineLimit(typeSize.isAccessibilitySize ? 3 : 2, reservesSpace: comparing && typeSize > .large)
+                .accessibilityLabel(Text(verbatim: "NOAA, " + String(localized: "Minimum timing relative to NOAA") + " " + referenceTime))
+                .accessibilityIdentifier("comparison-NOAA")
+                .opacity(comparing ? 1 : 0)
+                .accessibilityHidden(!comparing)
         }
+        .foregroundStyle(.white)
+        .multilineTextAlignment(.center)
+        .reservesPlanetSpace()
+    }
+
+    private var left: some View {
+        column("Stillwell 23", 0, turns?.offset(turns?.month) ?? "…")
+            .transition(.offset(x: 90).combined(with: .opacity))
+    }
+
+    private var right: some View {
+        column("Stillwell 25", 1, turns?.offset(turns?.sidebands) ?? "…")
+            .transition(.offset(x: -90).combined(with: .opacity))
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if typeSize <= .large {
+                HStack(spacing: 0) {
+                    if comparing { left }
+                    reference.layoutPriority(1)
+                    if comparing { right }
+                }
+            } else {
+                reference
+                if comparing {
+                    if typeSize.isAccessibilitySize {
+                        left
+                        right
+                    } else {
+                        HStack { left; right }
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 5)
         .frame(maxWidth: 440)
-        .frame(height: leadSize * 1.89)
+        .background {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.black.opacity(0.42))
+                .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.14)))
+                .scaleEffect(x: comparing ? 1 : 0.42, anchor: .center)
+                .opacity(comparing ? 1 : 0)
+                .allowsHitTesting(false)
+        }
+        .reservesPlanetSpace(when: comparing)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: comparing)
         .padding(.horizontal, 10)
+        .onChange(of: comparing) { _, open in
+            if !open { showingEvidence = false }
+        }
+        .task(id: comparing ? instant : nil) {
+            guard comparing else { return }
+            guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+            let value = await Task.detached { [instant, referenceStation, pair] in
+                ComparisonTurns(at: instant, noaa: referenceStation, month: pair.month, sidebands: pair.sidebands)
+            }.value
+            if !Task.isCancelled { result = value }
+        }
         .sheet(isPresented: $showingEvidence) { evidence }
     }
 
@@ -465,16 +505,16 @@ struct StillwellDemo: View {
                         Section("Two-day check · May 2017") {
                             Text("We refitted each model without the last two days. The displayed curves use all 31 days.")
                             Text(verbatim: "Stillwell \(count) · \(check.refit.prefix(12))")
-                                .accessibilityIdentifier("stillwell-tested-refit")
+                                .accessibilityIdentifier("stillwell-tested-refit-\(count)")
                             Text("At two of five predicted minima, measured speed exceeded 1 kn. Median timing error and sampling interval were both six minutes.")
                             Text("When predicted speed was at most 0.5 kn, measured speed exceeded 1 kn in \(speed) readings. Direction missed by over 90° in \(direction) readings.")
                             Text("Measured speed exceeded the prediction by over 1 kn in \(faster) readings.")
                         }
                         Section("Mean absolute error") {
                             LabeledContent("Speed · 478 readings", value: check.meanError)
-                                .accessibilityIdentifier("stillwell-speed-error")
+                                .accessibilityIdentifier("stillwell-speed-error-\(count)")
                             LabeledContent("Peak speed · 6 peaks", value: check.peakError)
-                                .accessibilityIdentifier("stillwell-peak-error")
+                                .accessibilityIdentifier("stillwell-peak-error-\(count)")
                         }
                     }
                 }

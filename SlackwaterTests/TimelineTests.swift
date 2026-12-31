@@ -54,6 +54,30 @@ private struct FoldPageTestHarness: View {
 @MainActor final class TimelineTests: XCTestCase {
     let friday = TideStationRecord.all.first { $0.id == TideStationRecord.fridayHarborID }!
 
+    func testCanvasResizesWhenOnlyTheLeadHeightChanges() {
+        let now = Date(timeIntervalSince1970: 1788868800)
+        let data = TimelineData.build(tide: friday, current: nil, now: now, anchor: dayLocal(now, friday.tz))
+        let geo = TimelineGeo(data: data)
+        let strip = TimelineScrubber(data: data, geo: geo, imperial: true, speedUnit: "kn", now: now,
+                                    scrubTime: .constant(now))
+        let co = TimelineScrubber.Coordinator(strip)
+        let scroll = TimelineScrubber.ScrubScrollView(frame: CGRect(x: 0, y: 0, width: 400, height: geo.height))
+        let host = UIHostingController(rootView: TimelineCanvas(data: data, geo: geo, imperial: true, speedUnit: "kn", now: now, tileRange: 0..<0))
+        co.host = host
+        scroll.addSubview(host.view)
+        scroll.contentSize = CGSize(width: data.totalWidth, height: geo.height)
+        host.view.frame = CGRect(origin: .zero, size: scroll.contentSize)
+        co.centerIfNeeded(scroll, animated: false)
+        for pad in [geo.padTop + 120, geo.padTop] {
+            let next = TimelineGeo(data: data, padTop: pad)
+            let updated = TimelineScrubber(data: data, geo: next, imperial: true, speedUnit: "kn", now: now,
+                                           scrubTime: .constant(now))
+            updated.updateUIView(scroll, coordinator: co)
+            XCTAssertEqual(scroll.contentSize.height, next.height, accuracy: 0.5)
+            XCTAssertEqual(host.view.frame.height, next.height, accuracy: 0.5)
+        }
+    }
+
     @MainActor func testInitialCenterDoesNotPublishFromLayout() async {
         let now = Date(timeIntervalSince1970: 1788868800)
         let data = TimelineData.build(tide: friday, current: nil, now: now, anchor: dayLocal(now, friday.tz))

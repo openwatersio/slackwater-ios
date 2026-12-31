@@ -32,8 +32,8 @@ enum CurveDrawing {
     static func strokeSplitAtNow(_ ctx: GraphicsContext, _ path: Path,
                                  with shading: GraphicsContext.Shading,
                                  nowX: CGFloat, width: CGFloat, height: CGFloat,
-                                 lineWidth: CGFloat = CurveStyle.lineWidth) {
-        let style = StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
+                                 lineWidth: CGFloat = CurveStyle.lineWidth, stroke: StrokeStyle? = nil) {
+        let style = stroke ?? StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
         var past = ctx
         past.opacity = CurveStyle.pastLineOpacity
         past.clip(to: Path(CGRect(x: 0, y: 0, width: nowX, height: height)))

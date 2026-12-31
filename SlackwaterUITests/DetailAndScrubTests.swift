@@ -63,16 +63,17 @@ final class DetailAndScrubTests: ScreenshotTestCase {
         XCTAssertTrue(count.label.contains("7,435"))
         XCTAssertTrue(app.descendants(matching: .any)["stillwell-minimum-NOAA"].firstMatch.exists)
         save(app, "comparison-evidence.png")
-        for expected in ["0.53 kn", "0.48 kn"] {
-            let errors = app.descendants(matching: .any).matching(identifier: "stillwell-speed-error")
-            func hasError() -> Bool {
-                errors.allElementsBoundByIndex.contains { ($0.label + " " + ($0.value as? String ?? "")).contains(expected) }
-            }
-            for _ in 0..<5 {
-                if hasError() { break }
+        for (terms, refit, expected) in [("23", "d852ecee5a6c", "0.53 kn"), ("25", "4f1f52368e10", "0.48 kn")] {
+            let identity = app.staticTexts["stillwell-tested-refit-" + terms].firstMatch
+            let error = app.descendants(matching: .any)["stillwell-speed-error-" + terms].firstMatch
+            var sawRefit = false
+            for _ in 0..<6 {
+                if identity.exists { sawRefit = identity.label.contains("Stillwell \(terms) · \(refit)") }
+                if error.exists && sawRefit { break }
                 app.swipeUp()
             }
-            XCTAssertTrue(hasError(), expected)
+            XCTAssertTrue(sawRefit, refit)
+            XCTAssertTrue(error.exists && (error.label + " " + (error.value as? String ?? "")).contains(expected), expected)
         }
         for _ in 0..<5 {
             if app.staticTexts["stillwell-windows-hidden"].isHittable { break }
@@ -96,11 +97,17 @@ final class DetailAndScrubTests: ScreenshotTestCase {
         scrubStrip(app)
         settleScrub(app)
         XCTAssertNotEqual(scrubClock(app), clock)
+        let ready = NSPredicate(format: "NOT (label CONTAINS %@)", "…")
+        let offsets = XCTNSPredicateExpectation(predicate: ready, object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [offsets], timeout: 5), .completed)
         XCTAssertNotEqual(row.label, before)
         XCTAssertTrue(info.exists)
         XCTAssertFalse(warning.exists)
         save(app, "comparison-moved.png")
+        info.tap()
+        XCTAssertTrue(count.waitForExistence(timeout: 5))
         openDeepLink(link)
+        XCTAssertTrue(count.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["detail-share"].appears(within: 10))
         XCTAssertFalse(warning.exists)
     }

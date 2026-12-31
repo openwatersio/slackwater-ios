@@ -109,7 +109,7 @@ struct CurrentDetailView: View {
         l.showStationZone = comparisonAvailable
         if comparisonAvailable, let pair = StillwellDemo.models {
             l.drawer = StillwellDemo(referenceStation: station, pair: pair, comparing: $comparing,
-                                     unit: speedUnit, instant: scrubTime, primary: l.reading.value, ink: ink)
+                                     unit: speedUnit, instant: scrubTime, primary: l.reading.value, spoken: l.reading.spoken, ink: ink)
         }
         #endif
         // The tile ranks the maximum it prints, against its own direction's.

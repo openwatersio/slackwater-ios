@@ -171,9 +171,20 @@ struct TimelineChunk {
         let solarEclipses = (observer.map { visibleSolarEclipses(from: start, to: end, observer: $0) } ?? [])
             .filter { inSpan($0.peak) }
 
+        return TimelineChunk(index: index, start: start, end: end, days: days,
+                             tidePoints: tidePoints, tideRates: tideRates, tideExtremes: tideExtremes,
+                             currentPoints: currentPoints, currentEvents: currentEvents,
+                             slackWindows: windows, slackCores: cores,
+                             eclipses: eclipses, solarEclipses: solarEclipses).addingComparisons(comparisons, to: source)
+    }
+
+    func addingComparisons(_ comparisons: [CurrentStationRecord], to source: TimelineSource) -> TimelineChunk {
+        guard !comparisons.isEmpty else { return self }
+        let pad = TimelineData.eventPad
+        let inSpan = { (t: Date) in t >= start && t < end }
         // All curves share the reference axis and the same padded evaluation interval.
         var comparisonLines: [[CurrentPoint]] = []
-        if !comparisons.isEmpty, case .current(let reference, _, _) = source,
+        if case .current(let reference, _, _) = source,
            let axis = reference.azimuth {
             for model in comparisons {
                 let samples = model.engineStation.speeds(from: start.addingTimeInterval(-pad),
@@ -193,12 +204,9 @@ struct TimelineChunk {
             }
         }
 
-        return TimelineChunk(index: index, start: start, end: end, days: days,
-                             tidePoints: tidePoints, tideRates: tideRates, tideExtremes: tideExtremes,
-                             currentPoints: currentPoints, currentEvents: currentEvents,
-                             comparisonLines: comparisonLines,
-                             slackWindows: windows, slackCores: cores,
-                             eclipses: eclipses, solarEclipses: solarEclipses)
+        var chunk = self
+        chunk.comparisonLines = comparisonLines
+        return chunk
     }
 }
 
@@ -558,21 +566,36 @@ final class ScrollGate {
         let hi = chunkIndex(containing: span.upperBound)
         for i in lo...hi where chunks[i] == nil {
             chunks[i] = TimelineChunk.build(source, index: i,
-                                            start: chunkStart(i), end: chunkStart(i + 1), comparisons: comparisons)
+                                            start: chunkStart(i), end: chunkStart(i + 1))
+            // Only the reference is needed for synchronous navigation.
+            if !comparisons.isEmpty { ensureBuilt(i...i, overlay: true) }
         }
     }
 
-    private func ensureBuilt(_ range: ClosedRange<Int>) {
-        for i in range where chunks[i] == nil && !building.contains(i) {
+    private func ensureBuilt(_ range: ClosedRange<Int>, overlay: Bool = false) {
+        for i in range where (overlay || chunks[i] == nil) && !building.contains(i) {
+            let existing = chunks[i]
             building.insert(i)
             let source = source, comparisons = comparisons, start = chunkStart(i), end = chunkStart(i + 1)
             Task.detached(priority: .userInitiated) {
-                let chunk = TimelineChunk.build(source, index: i, start: start, end: end, comparisons: comparisons)
+                let base = existing ?? TimelineChunk.build(source, index: i, start: start, end: end)
+                let chunk = base.addingComparisons(comparisons, to: source)
                 await MainActor.run { [weak self] in
                     guard let self else { return }
                     building.remove(i)
                     chunks[i] = chunk
-                    publishAround(lastFocus)
+                    if !comparisons.isEmpty, let published, published.contains(i) {
+                        // A synchronous jump may already have drawn this range.
+                        // Refresh in place, without moving the scrolling edge.
+                        apply(published)
+                        if let lastScaleFocus { updateScale(around: lastScaleFocus) }
+                        else {
+                            scale = timeline.map(TimelineScale.fitting)
+                            targetScale = scale
+                        }
+                    } else {
+                        publishAround(lastFocus)
+                    }
                 }
             }
         }
