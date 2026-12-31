@@ -77,6 +77,44 @@ final class StillwellDemoTests: XCTestCase {
         XCTAssertEqual(currentDetailSource(catalog, experimental: false, windowSpeed: 0).threshold, 0)
     }
 
+    func testTogetherOnNOAAAxis() throws {
+        let pair = try XCTUnwrap(StillwellDemo.models)
+        let noaa = try XCTUnwrap(CurrentStationRecord.record(id: "noaa/PUG1701"))
+        let source = currentDetailSource(noaa, experimental: true, windowSpeed: 0.5)
+        let start = Date(timeIntervalSince1970: 1790838000)
+        let end = start.addingTimeInterval(86400)
+        let original = TimelineChunk.build(source, index: 0, start: start, end: end)
+        XCTAssertTrue(original.comparisonLines.isEmpty)
+        let chunks = (0...1).map { i in
+            TimelineChunk.build(source, index: i, start: start.addingTimeInterval(Double(i * 86400)),
+                                end: end.addingTimeInterval(Double(i * 86400)), comparisons: [pair.month, pair.sidebands])
+        }
+        XCTAssertEqual(original.currentPoints.map(\.speed), chunks[0].currentPoints.map(\.speed))
+        let data = TimelineData.merged(chunks, source: source, anchor: start, today: start)
+        XCTAssertTrue(data.slackWindows.isEmpty)
+        XCTAssertTrue(data.slackCores.isEmpty)
+        XCTAssertEqual(data.comparisonLines.count, 2)
+        let axis = try XCTUnwrap(noaa.azimuth)
+        let scale = TimelineScale.fitting(data)
+        for series in data.comparisonLines {
+            XCTAssertEqual(series.map(\.time), data.currentPoints.map(\.time))
+            for p in series {
+                let angle = try XCTUnwrap(p.direction)
+                XCTAssertEqual(p.speed, p.magnitude * cos((angle - axis) * .pi / 180), accuracy: 1e-10)
+                XCTAssertGreaterThanOrEqual(scale.maxAbsCur, abs(p.speed))
+            }
+        }
+        let cursor = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-10-01T00:00:00Z"))
+        let turns = ComparisonTurns(at: cursor, noaa: noaa, month: pair.month, sidebands: pair.sidebands)
+        let reference = try XCTUnwrap(turns.reference)
+        XCTAssertEqual(reference.time.timeIntervalSince(cursor), 79 * 60)
+        XCTAssertEqual(try XCTUnwrap(turns.month).time.timeIntervalSince(reference.time), -7 * 60)
+        XCTAssertEqual(try XCTUnwrap(turns.sidebands).time.timeIntervalSince(reference.time), 60)
+        XCTAssertTrue(turns.offset(turns.month).hasPrefix("−"))
+        XCTAssertTrue(turns.offset(turns.sidebands).hasPrefix("+"))
+        XCTAssertEqual(turns.offset(nil), "—")
+    }
+
     func testComparisonSchedule() throws {
         let pair = try XCTUnwrap(StillwellDemo.models)
         let cache = ComparisonSchedule()

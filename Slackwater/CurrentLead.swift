@@ -149,7 +149,7 @@ struct CurrentLead: View {
     var spoken: String {
         #if STILLWELL_COMPARISON
         if stillwellComparison {
-            return "\(reading.spoken). Stillwell. \(ComparisonPeriod.warning). \(ComparisonPeriod.depth)."
+            return "NOAA. \(reading.spoken). Stillwell. \(ComparisonPeriod.warning). \(ComparisonPeriod.depth)."
         }
         #endif
         return reading.spoken

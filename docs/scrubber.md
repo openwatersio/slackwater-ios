@@ -34,7 +34,7 @@ This specification covers their selection handoff to the scrubber. Date taps ope
 
 ### Deception Pass comparison
 
-In a [comparison build](detail.md#offline-deception-pass-comparison), append the station time zone to the lead clock for NOAA and both Stillwell models so the repeated hour in autumn is distinguishable. Switching models keeps the scrub instant. For Stillwell only, plot along-channel velocity but show the full vector speed in the lead. At nonzero speeds up to and including 0.5 kn, show “Direction uncertain” and suppress the bearing. Omit fixed flood and ebb arrows from the strip, hide slack windows and disable the alert gesture. Keep the experimental warning visible while scrolling.
+In a [comparison build](detail.md#offline-deception-pass-comparison), Premium readers at Deception Pass can add two Stillwell lines to the NOAA strip. Keep the instant and NOAA events fixed. Project both vectors onto NOAA’s channel axis on the same ten-minute grid. Use one y-scale spanning all three curves. NOAA stays solid, Stillwell 23 uses long dashes and Stillwell 25 uses dots. Show full current speeds at the cursor and include the station time zone. Below or at 0.5 kn suppress bearings and mark uncertain nonzero directions. Omit fixed flood and ebb arrows, slack windows and alerts while comparing. Keep the experimental warning visible.
 
 ## 2. Product idea
 

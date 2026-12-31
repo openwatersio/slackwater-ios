@@ -89,6 +89,7 @@ struct TimelineChunk {
     let tideExtremes: [TideExtreme]
     let currentPoints: [CurrentPoint]
     let currentEvents: [CurrentEvent]
+    var comparisonLines: [[CurrentPoint]] = []
     let slackWindows: [(slack: Date, start: Date, end: Date)]
     let slackCores: [(slack: Date, start: Date, end: Date)]
     let eclipses: [WindowEclipse]
@@ -98,7 +99,8 @@ struct TimelineChunk {
     /// sample, and slacks run ~6h apart — a wider net than the event pad.
     static let gateSlackPad = 24.0 * 3600
 
-    static func build(_ source: TimelineSource, index: Int, start: Date, end: Date) -> TimelineChunk {
+    static func build(_ source: TimelineSource, index: Int, start: Date, end: Date,
+                      comparisons: [CurrentStationRecord] = []) -> TimelineChunk {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = source.tz
         let observer = try? Observer(latitudeDeg: source.latitude, longitudeDeg: source.longitude)
@@ -169,9 +171,32 @@ struct TimelineChunk {
         let solarEclipses = (observer.map { visibleSolarEclipses(from: start, to: end, observer: $0) } ?? [])
             .filter { inSpan($0.peak) }
 
+        // All curves share the reference axis and the same padded evaluation interval.
+        var comparisonLines: [[CurrentPoint]] = []
+        if !comparisons.isEmpty, case .current(let reference, _, _) = source,
+           let axis = reference.azimuth {
+            for model in comparisons {
+                let samples = model.engineStation.speeds(from: start.addingTimeInterval(-pad),
+                                                        to: end.addingTimeInterval(pad), step: 600)
+                let line = samples.filter { inSpan($0.time) }.compactMap { p -> CurrentPoint? in
+                    guard p.magnitude.isFinite, p.direction != nil || p.magnitude == 0 else { return nil }
+                    let speed = p.magnitude * cos(((p.direction ?? axis) - axis) * .pi / 180)
+                    guard speed.isFinite else { return nil }
+                    return CurrentPoint(time: p.time, speed: speed, magnitude: p.magnitude, direction: p.direction)
+                }
+                guard line.count == currentPoints.count,
+                      zip(line, currentPoints).allSatisfy({ $0.time == $1.time }) else {
+                    comparisonLines = []
+                    break
+                }
+                comparisonLines.append(line)
+            }
+        }
+
         return TimelineChunk(index: index, start: start, end: end, days: days,
                              tidePoints: tidePoints, tideRates: tideRates, tideExtremes: tideExtremes,
                              currentPoints: currentPoints, currentEvents: currentEvents,
+                             comparisonLines: comparisonLines,
                              slackWindows: windows, slackCores: cores,
                              eclipses: eclipses, solarEclipses: solarEclipses)
     }
@@ -224,6 +249,9 @@ extension TimelineData {
         let tidePoints = chunks.flatMap(\.tidePoints)
         let tideRates = chunks.flatMap(\.tideRates)
         let tideExtremes = dedupeExtremes(chunks.flatMap(\.tideExtremes))
+        let lineCount = chunks.first?.comparisonLines.count ?? 0
+        let comparisons = chunks.allSatisfy { $0.comparisonLines.count == lineCount }
+            ? (0..<lineCount).map { index in chunks.flatMap { $0.comparisonLines[index] } } : []
         let currentPoints = chunks.flatMap(\.currentPoints)
         let currentEvents = dedupeEvents(chunks.flatMap(\.currentEvents))
         let windows = mergeChunkWindows(chunks.flatMap(\.slackWindows))
@@ -244,7 +272,7 @@ extension TimelineData {
         return TimelineData(tz: tz, anchor: anchor, today: today, start: start, end: end, days: days,
                             tidePoints: tidePoints, tideRates: tideRates, tideExtremes: tideExtremes,
                             currentPoints: currentPoints, currentEvents: currentEvents,
-                            snapTimes: snaps, eclipses: eclipses, solarEclipses: solarEclipses,
+                            comparisonLines: comparisons, snapTimes: snaps, eclipses: eclipses, solarEclipses: solarEclipses,
                             slackWindows: windows,
                             slackCores: cores,
                             slackThreshold: source.threshold,
@@ -292,6 +320,7 @@ struct TimelineScale: Equatable {
         let heights = data.tidePoints.map(\.height)
         return fitting(tideMin: heights.min() ?? 0, tideMax: heights.max() ?? 1,
                        maxSpeed: max(data.currentPoints.map { abs($0.speed) }.max() ?? 1,
+                                     data.comparisonLines.joined().map { abs($0.speed) }.max() ?? 0,
                                      data.thresholdPairKn ?? 0))
     }
 }
@@ -396,7 +425,10 @@ final class ScrollGate {
     static let evictRadius = 3
     static let chunkDays = 7
 
-    init(source: TimelineSource) {
+    private let comparisons: [CurrentStationRecord]
+
+    init(source: TimelineSource, comparisons: [CurrentStationRecord] = []) {
+        self.comparisons = comparisons
         self.source = source
         tz = source.tz
         var cal = Calendar(identifier: .gregorian)
@@ -526,16 +558,16 @@ final class ScrollGate {
         let hi = chunkIndex(containing: span.upperBound)
         for i in lo...hi where chunks[i] == nil {
             chunks[i] = TimelineChunk.build(source, index: i,
-                                            start: chunkStart(i), end: chunkStart(i + 1))
+                                            start: chunkStart(i), end: chunkStart(i + 1), comparisons: comparisons)
         }
     }
 
     private func ensureBuilt(_ range: ClosedRange<Int>) {
         for i in range where chunks[i] == nil && !building.contains(i) {
             building.insert(i)
-            let source = source, start = chunkStart(i), end = chunkStart(i + 1)
+            let source = source, comparisons = comparisons, start = chunkStart(i), end = chunkStart(i + 1)
             Task.detached(priority: .userInitiated) {
-                let chunk = TimelineChunk.build(source, index: i, start: start, end: end)
+                let chunk = TimelineChunk.build(source, index: i, start: start, end: end, comparisons: comparisons)
                 await MainActor.run { [weak self] in
                     guard let self else { return }
                     building.remove(i)
@@ -624,9 +656,13 @@ final class ScrollGate {
         var maxSpeed: Double?
         if tl.hasCurrent, !tl.speedsAreSchematic {
             var mx = -Double.greatestFiniteMagnitude
-            for p in slice(tl.currentPoints, \.time, from, to) where abs(p.speed) > mx {
-                mx = abs(p.speed)
+            func include(_ line: [CurrentPoint]) {
+                for p in slice(line, \.time, from, to) where abs(p.speed) > mx {
+                    mx = abs(p.speed)
+                }
             }
+            include(tl.currentPoints)
+            for line in tl.comparisonLines { include(line) }
             // The fit holds the threshold pair, so a quiet day reads as inside the limit (scrubber §13.2).
             if mx >= 0 { maxSpeed = max(mx, tl.thresholdPairKn ?? 0) }
         }
