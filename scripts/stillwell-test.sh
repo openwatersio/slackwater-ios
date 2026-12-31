@@ -18,7 +18,8 @@ node scripts/stillwell.mjs stage
 unset STILLWELL_MODELS
 # Wake CoreSimulator before Xcode enumerates destinations on a fresh runner.
 xcrun simctl list devices available >/dev/null
-xcodebuild build-for-testing \
+echo "Building the Stillwell comparison for testing"
+xcodebuild -quiet build-for-testing \
   -project Slackwater.xcodeproj -scheme Slackwater -testPlan Slackwater \
   -destination "platform=iOS Simulator,name=iPhone 17${SLACKWATER_SIM_OS:+,OS=$SLACKWATER_SIM_OS}" \
   -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
@@ -40,7 +41,7 @@ if [[ ${GITHUB_ACTIONS:-} == true ]]; then
   sleep 45
   xcrun simctl uninstall "$udid" io.openwaters.slackwater
 fi
-export SLACKWATER_ONLY=SlackwaterTests/StillwellDemoTests,SlackwaterTests/DetailLeadTests/testStillwellWeakDirectionUsesFullSpeedAndHidesSet,SlackwaterUITests/DetailAndScrubTests/testStillwellOfflineSwitch
-./scripts/test.sh
+export SLACKWATER_ONLY=SlackwaterTests/StillwellDemoTests,SlackwaterTests/DetailLeadTests/testStillwellWeakDirectionUsesFullSpeedAndHidesSet,SlackwaterUITests/StillwellDrawerTests
+SLACKWATER_TEST_PROGRESS=1 ./scripts/test.sh
 sim=${SLACKWATER_SIMS:-iPhone 17}
 xcrun xcresulttool get test-results tests --path "build/results-fast-${sim// /_}.xcresult" | node scripts/stillwell.mjs verify-tests

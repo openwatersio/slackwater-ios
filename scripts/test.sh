@@ -275,6 +275,11 @@ for i in {1..$#sims}; do
   mkdir -p build
   rawlog="${bundle%.xcresult}.log"
   # XCTest must bound a blocked launch, including in downloaded test products (#580).
+  report=(tail -40)
+  if [[ ${SLACKWATER_TEST_PROGRESS:-} == 1 ]]; then
+    # Emit test boundaries while xcodebuild runs, even if the job times out.
+    report=(awk '/Test [Cc]ase |error:|TEST EXECUTE/ { print; fflush() }')
+  fi
   set +e
   xcodebuild "${action[@]}" -destination "$dests[$i]" \
     "${parallel[@]}" \
@@ -282,7 +287,7 @@ for i in {1..$#sims}; do
     -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 600 \
     "${selection[@]}" \
     -resultBundlePath "$bundle" \
-    2>&1 | tee "$rawlog" | tail -40
+    2>&1 | tee "$rawlog" | "${report[@]}"
   command_status=$pipestatus[1]
   set -e
   # A shard that runs NOTHING exits 0 and reports green — which is the failure

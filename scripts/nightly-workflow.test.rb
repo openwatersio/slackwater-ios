@@ -69,18 +69,22 @@ wait_jobs = ci.fetch("jobs").select do |_, job|
   job.fetch("steps", []).any? { |step| step.fetch("run", "").include?("bash scripts/nightly-wait.test.sh") }
 end
 raise "the wait script must be tested on Linux, where it runs" unless wait_jobs.values.any? { |job| job.fetch("runs-on").to_s.start_with?("ubuntu") }
-# A new unit test must never mask a missing UI switch test.
+# A new unit test must never mask a missing drawer scenario.
 require "open3"
 require "json"
 Dir.chdir(File.expand_path("..", __dir__)) do
   cases = File.read("SlackwaterTests/StillwellDemoTests.swift").scan(/func (test\w+)\(/).flatten.map { |name| "StillwellDemoTests/#{name}()" }
   cases << "DetailLeadTests/testStillwellWeakDirectionUsesFullSpeedAndHidesSet()"
-  cases << "DetailAndScrubTests/testStillwellOfflineSwitch()"
+  drawer = %w[testFreeReading testDrawer testEvidence testScrubAndLink].map { |name| "StillwellDrawerTests/#{name}()" }
+  cases.concat(drawer)
   verify = lambda do |ids|
     nodes = ids.map { |id| {nodeType: "Test Case", nodeIdentifier: id, result: "Passed"} }
     Open3.capture3("node", "scripts/stillwell.mjs", "verify-tests", stdin_data: JSON.generate(testNodes: nodes)).last.success?
   end
   raise "complete comparison result rejected" unless verify.call(cases)
-  raise "missing UI test was accepted" if verify.call(cases[0...-1] + ["StillwellDemoTests/testExtra()"])
+  drawer.each do |id|
+    raise "missing #{id} was accepted" if verify.call(cases - [id])
+  end
+  raise "unexpected test accepted" if verify.call(cases + ["StillwellDemoTests/testExtra()"])
 end
 puts "nightly workflow checks passed"
