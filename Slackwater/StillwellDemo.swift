@@ -2,6 +2,7 @@
 #if STILLWELL_COMPARISON
 import SwiftUI
 import CryptoKit
+import SlackwaterKit
 
 struct ComparisonPeriod: Equatable {
     static let depth = String(localized: "Nominal depth 5.36 m")
@@ -39,8 +40,10 @@ final class ComparisonSchedule {
         let engine = try? record.checkedHarmonicStation()
         let rows = scheduleEntries(timeline, floodDeg: record.floodDirection,
                                    ebbDeg: record.ebbDirection, speedUnit: unit).compactMap { row -> ScheduleEntry? in
-            guard row.pill != .slack,
-                  let point = engine?.speeds(from: row.time, to: row.time.addingTimeInterval(1), step: 1).first,
+            if row.pill == .slack {
+                return timeline.currentEvents.contains { $0.time == row.time && $0.verifiedZero } ? row : nil
+            }
+            guard let point = engine?.speeds(from: row.time, to: row.time.addingTimeInterval(1), step: 1).first,
                   point.magnitude.isFinite, point.magnitude >= 0 else { return nil }
             let value = formatSpeed(point.magnitude, unit: unit) + " " + speedUnitLabel(unit)
             let bearing = ComparisonReading.showsSet(at: point.magnitude) ? point.direction : nil
@@ -180,13 +183,45 @@ enum ComparisonReference {
     }
 }
 
+struct ComparisonTurns {
+    let instant: Date
+    let reference: ComparisonMinimum?
+    let month: ComparisonMinimum?
+    let sidebands: ComparisonMinimum?
+
+    init(at instant: Date, noaa: CurrentStationRecord, month: CurrentStationRecord, sidebands: CurrentStationRecord) {
+        self.instant = instant
+        let anchor = ComparisonMinimum.nearest(noaa, to: instant, radius: 360)
+        reference = anchor
+        self.month = anchor.flatMap { ComparisonMinimum.nearest(month, to: $0.time, radius: 90) }
+        self.sidebands = anchor.flatMap { ComparisonMinimum.nearest(sidebands, to: $0.time, radius: 90) }
+    }
+
+    func offset(_ turn: ComparisonMinimum?) -> String {
+        guard let turn, let reference else { return "—" }
+        let minutes = Int((turn.time.timeIntervalSince(reference.time) / 60).rounded())
+        let value = Measurement(value: Double(abs(minutes)), unit: UnitDuration.minutes)
+        return (minutes < 0 ? "−" : minutes > 0 ? "+" : "") +
+            value.formatted(.measurement(width: .abbreviated, usage: .asProvided))
+    }
+}
+
 struct StillwellDemo: View {
     let referenceStation: CurrentStationRecord
-    @Binding var selection: CurrentStationRecord?
+    let pair: ReviewedPair
+    @Binding var comparing: Bool
+    let unit: String
     let instant: Date
 
+    let primary: String
+    let spoken: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let ink: Color
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var leadSize: CGFloat = 44
     @State private var showingEvidence = false
-    @State private var comparingMinima = false
+    @State private var result: ComparisonTurns?
+    private var turns: ComparisonTurns? { result?.instant == instant ? result : nil }
 
     // The comparison build embeds the three files. Fail closed if even one changes.
     static let models = ReviewedPair(files: StillwellBundle.files)
@@ -194,6 +229,7 @@ struct StillwellDemo: View {
     struct ReviewedPair {
         let month: CurrentStationRecord
         let sidebands: CurrentStationRecord
+        let engines: [CurrentStation]
 
         // The full-fit file identifies which shorter refit was evaluated.
         // See docs/testflight.md for the observation split and reproduction.
@@ -224,6 +260,8 @@ struct StillwellDemo: View {
                   let long = try? JSONDecoder().decode(Export.self, from: second) else { return nil }
             month = StillwellDemo.station(short.c, reference: reference)
             sidebands = StillwellDemo.station(long.c, reference: reference)
+            guard let engines = try? [month.checkedHarmonicStation(), sidebands.checkedHarmonicStation()] else { return nil }
+            self.engines = engines
         }
 
         func check(for record: CurrentStationRecord?) -> Check? {
@@ -254,11 +292,11 @@ struct StillwellDemo: View {
 
     @ViewBuilder private var minimumComparison: some View {
         let noaa = referenceStation
-        if let reference = ComparisonMinimum.nearest(noaa, to: instant, radius: 360) {
-            let month = ComparisonMinimum.nearest(Self.models?.month,
-                                                  to: reference.time, radius: 90)
-            let sidebands = ComparisonMinimum.nearest(Self.models?.sidebands,
-                                                      to: reference.time, radius: 90)
+        if turns == nil {
+            ProgressView()
+        } else if let turns, let reference = turns.reference {
+            let month = turns.month
+            let sidebands = turns.sidebands
             minimumRow("NOAA", reference)
             minimumRow("Stillwell 23", month)
             minimumRow("Stillwell 25", sidebands)
@@ -277,104 +315,228 @@ struct StillwellDemo: View {
         }
     }
 
-    var body: some View {
-        VStack(spacing: 5) {
-            if let models = Self.models {
-                Picker("Predictions", selection: $selection) {
-                    Text(verbatim: "NOAA").tag(nil as CurrentStationRecord?)
-                    Text(verbatim: "Stillwell 23").tag(models.month)
-                    Text(verbatim: "Stillwell 25").tag(models.sidebands)
+    private func column(_ name: String, _ index: Int, _ time: String) -> some View {
+        let ink = ComparisonInk.style(index)
+        // One exact point per cursor frame, just like the reference lead.
+        let knots = pair.engines[index].speeds(from: instant, to: instant.addingTimeInterval(1), step: 1)
+            .first.flatMap { $0.magnitude.isFinite ? $0.magnitude : nil }
+        let speed = knots.map {
+            formatSpeed($0, unit: unit) + " " + speedUnitLabel(unit)
+        } ?? "—"
+        let speedLabel = Text(verbatim: speed).font(.headline).monospacedDigit()
+        return VStack(spacing: 3) {
+            HStack(spacing: 4) {
+                Canvas { context, size in
+                    var line = Path()
+                    line.move(to: CGPoint(x: 1, y: size.height / 2))
+                    line.addLine(to: CGPoint(x: size.width - 1, y: size.height / 2))
+                    context.stroke(line, with: .color(ink.color), style: ink.stroke)
                 }
-                .pickerStyle(.segmented)
-            } else {
-                Text("Stillwell comparison unavailable")
-                    .font(.caption).foregroundStyle(.white)
+                .frame(width: 21, height: 8)
+                Text(verbatim: name).font(.caption.weight(.semibold))
             }
-            if selection == nil {
-                Text(ComparisonPeriod.source + " · " + ComparisonPeriod.depth)
-                    .font(.caption).foregroundStyle(.white)
-                    .accessibilityIdentifier("comparison-noaa-depth")
-            } else {
-                Text(ComparisonPeriod.warning)
-                    .accessibilityIdentifier("stillwell-warning")
-                    .font(.caption.bold()).foregroundStyle(.yellow)
-                Text(ComparisonPeriod.depth + " · " + String(localized: "Slack windows hidden"))
-                    .font(.caption).foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("stillwell-windows-hidden")
-                Button {
-                    showingEvidence = true
-                } label: {
-                    Label(ComparisonPeriod.reviewed.label(at: instant), systemImage: "info.circle")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(.black.opacity(0.55), in: Capsule())
+            speedLabel
+            Text(verbatim: time).font(.caption).foregroundStyle(.white.opacity(0.92))
+        }
+        .monospacedDigit().multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: name + ", " + speed + ", " + String(localized: "Minimum timing relative to NOAA") + " " + time))
+        .foregroundStyle(.white)
+        .allowsHitTesting(false)
+        .accessibilityIdentifier("comparison-" + name)
+    }
+
+    private var referenceTime: String {
+        guard let time = turns?.reference?.time else { return turns == nil ? "…" : "—" }
+        var style = Date.FormatStyle.dateTime.hour().minute().timeZone(.specificName(.short))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = referenceStation.tz
+        if !calendar.isDate(time, inSameDayAs: instant) { style = style.month().day() }
+        style.timeZone = referenceStation.tz
+        return time.formatted(style)
+    }
+
+    private var primaryReading: some View {
+        (Text(verbatim: primary).font(ReadoutType.lead(leadSize).monospacedDigit())
+            + Text(verbatim: " " + speedUnitLabel(unit)).font(ReadoutType.leadUnit))
+            .foregroundStyle(comparing ? .white : ink)
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spoken)
+            .accessibilityValue(ComparisonReference.clock(instant, zone: referenceStation.tz)
+                .replacingOccurrences(of: "\u{2007}", with: ""))
+            .accessibilityIdentifier("detail-reading")
+            .padding(.horizontal, 41)
+            .frame(minHeight: 44)
+            .overlay {
+                HStack {
+                    if comparing {
+                        Button { showingEvidence = true } label: {
+                            Image(systemName: "info.circle").font(.body)
+                                .foregroundStyle(.white.opacity(0.85))
+                                .frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("About these predictions")
+                        .accessibilityIdentifier("stillwell-fit-period")
+                    }
+                    Spacer(minLength: 0)
+                    Button { comparing.toggle() } label: {
+                        Image(systemName: comparing ? "chevron.left" : "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(comparing ? .white : ink)
+                            .frame(width: 28, height: 28)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Compare predictions")
+                    .accessibilityIdentifier("compare-predictions")
+                    .accessibilityAddTraits(comparing ? .isSelected : [])
                 }
                 .buttonStyle(.plain)
-                .accessibilityIdentifier("stillwell-fit-period")
-                .accessibilityHint("About these predictions")
-                .sheet(isPresented: $showingEvidence) {
-                    NavigationStack {
-                        List {
-                            Section {
-                                comparisonRow("NOAA", referenceStation)
-                                comparisonRow("Stillwell 23", Self.models?.month)
-                                comparisonRow("Stillwell 25", Self.models?.sidebands)
-                            } header: {
-                                Text(comparisonTime + " · " + footerSpeedUnit("kn") + " · °T")
-                            }
-                            Section {
-                                Text(ComparisonPeriod.source + " · " + ComparisonPeriod.depth)
-                                Text("7,435 observations")
-                                    .accessibilityIdentifier("stillwell-observation-count")
-                                Text(verbatim: "2017-04-26 17:24 – 2017-05-27 17:53 UTC")
-                                Text(ComparisonPeriod.axis)
-                            }
-                            Section {
-                                DisclosureGroup("Compare minimum speeds", isExpanded: $comparingMinima) {
-                                    if comparingMinima { minimumComparison }
-                                }
-                            }
-                            Section {
-                                Text("The current can keep flowing at minimum speed. Other depths and times between readings may have faster currents.")
-                                Text("No independent deployment has validated these predictions. Accuracy outside the observation period is unknown.")
-                                Text("Timing and depth are uncertain. The record is too short to separate the S2 and L2 tides.")
-                            } header: {
-                                Text(ComparisonPeriod.warning)
-                            }
-                            if let check = Self.models?.check(for: selection), let count = selection?.constituents.count {
-                                let (speed, direction, faster) = (check.speed, check.direction, check.faster)
-                                Section("Two-day check · May 2017") {
-                                    Text("We refitted each model without the last two days. The displayed curves use all 31 days.")
-                                    Text(verbatim: "Stillwell \(count) · \(check.refit.prefix(12))")
-                                        .accessibilityIdentifier("stillwell-tested-refit")
-                                    Text("At two of five predicted minima, measured speed exceeded 1 kn. Median timing error and sampling interval were both six minutes.")
-                                    Text("When predicted speed was at most 0.5 kn, measured speed exceeded 1 kn in \(speed) readings. Direction missed by over 90° in \(direction) readings.")
-                                    Text("Measured speed exceeded the prediction by over 1 kn in \(faster) readings.")
-                                }
-                                Section("Mean absolute error") {
-                                    LabeledContent("Speed · 478 readings", value: check.meanError)
-                                        .accessibilityIdentifier("stillwell-speed-error")
-                                    LabeledContent("Peak speed · 6 peaks", value: check.peakError)
-                                        .accessibilityIdentifier("stillwell-peak-error")
-                                }
-                            }
-                        }
-                        .navigationTitle("About these predictions")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("Done") { showingEvidence = false }
-                            }
-                        }
+            }
+    }
+
+    private var reference: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Capsule().fill(SN.graphLine).frame(width: 18, height: 2)
+                Text(verbatim: "NOAA").font(.caption.weight(.semibold))
+            }
+            .opacity(comparing ? 1 : 0)
+            .accessibilityHidden(true)
+            primaryReading
+            Text("Minimum \(referenceTime)", comment: "Time of the nearest NOAA minimum current speed. Flow can continue.")
+                .font(.caption.monospacedDigit())
+                .lineLimit(typeSize.isAccessibilitySize ? 3 : 2, reservesSpace: comparing && typeSize > .large)
+                .accessibilityLabel(Text(verbatim: "NOAA, " + String(localized: "Minimum timing relative to NOAA") + " " + referenceTime))
+                .accessibilityIdentifier("comparison-NOAA")
+                .opacity(comparing ? 1 : 0)
+                .accessibilityHidden(!comparing)
+        }
+        .foregroundStyle(.white)
+        .multilineTextAlignment(.center)
+        .reservesPlanetSpace()
+    }
+
+    private var left: some View {
+        column("Stillwell 23", 0, turns?.offset(turns?.month) ?? "…")
+            .transition(.offset(x: 90).combined(with: .opacity))
+    }
+
+    private var right: some View {
+        column("Stillwell 25", 1, turns?.offset(turns?.sidebands) ?? "…")
+            .transition(.offset(x: -90).combined(with: .opacity))
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if typeSize <= .large {
+                HStack(spacing: 0) {
+                    if comparing { left }
+                    reference.layoutPriority(1)
+                    if comparing { right }
+                }
+            } else {
+                reference
+                if comparing {
+                    if typeSize.isAccessibilitySize {
+                        left
+                        right
+                    } else {
+                        HStack { left; right }
                     }
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 6)
+        .padding(.vertical, 5)
+        .frame(maxWidth: 440)
+        .background {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.black.opacity(0.42))
+                .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.14)))
+                .scaleEffect(x: comparing ? 1 : 0.42, anchor: .center)
+                .opacity(comparing ? 1 : 0)
+                .allowsHitTesting(false)
+        }
+        .reservesPlanetSpace(when: comparing)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: comparing)
+        .padding(.horizontal, 10)
+        .onChange(of: comparing) { _, open in
+            if !open { showingEvidence = false }
+        }
+        .task(id: comparing ? instant : nil) {
+            guard comparing else { return }
+            guard (try? await Task.sleep(for: .milliseconds(250))) != nil else { return }
+            let value = await Task.detached { [instant, referenceStation, pair] in
+                ComparisonTurns(at: instant, noaa: referenceStation, month: pair.month, sidebands: pair.sidebands)
+            }.value
+            if !Task.isCancelled { result = value }
+        }
+        .sheet(isPresented: $showingEvidence) { evidence }
+    }
+
+    private var evidence: some View {
+        NavigationStack {
+            List {
+                Section {
+                    comparisonRow("NOAA", referenceStation)
+                    comparisonRow("Stillwell 23", pair.month)
+                    comparisonRow("Stillwell 25", pair.sidebands)
+                } header: {
+                    Text(comparisonTime + " · " + footerSpeedUnit("kn") + " · °T")
+                }
+                Section {
+                    Text(ComparisonPeriod.source + " · " + ComparisonPeriod.depth)
+                    Text("7,435 observations")
+                        .accessibilityIdentifier("stillwell-observation-count")
+                    Text(verbatim: "2017-04-26 17:24 – 2017-05-27 17:53 UTC")
+                    Text(ComparisonPeriod.axis)
+                }
+                Section {
+                    minimumComparison
+                } header: {
+                    Text("Compare minimum speeds")
+                }
+                ForEach([pair.month, pair.sidebands], id: \.id) { record in
+                    if let check = pair.check(for: record) {
+                        let count = record.constituents.count
+                        let (speed, direction, faster) = (check.speed, check.direction, check.faster)
+                        Section("Two-day check · May 2017") {
+                            Text("We refitted each model without the last two days. The displayed curves use all 31 days.")
+                            Text(verbatim: "Stillwell \(count) · \(check.refit.prefix(12))")
+                                .accessibilityIdentifier("stillwell-tested-refit-\(count)")
+                            Text("At two of five predicted minima, measured speed exceeded 1 kn. Median timing error and sampling interval were both six minutes.")
+                            Text("When predicted speed was at most 0.5 kn, measured speed exceeded 1 kn in \(speed) readings. Direction missed by over 90° in \(direction) readings.")
+                            Text("Measured speed exceeded the prediction by over 1 kn in \(faster) readings.")
+                        }
+                        Section("Mean absolute error") {
+                            LabeledContent("Speed · 478 readings", value: check.meanError)
+                                .accessibilityIdentifier("stillwell-speed-error-\(count)")
+                            LabeledContent("Peak speed · 6 peaks", value: check.peakError)
+                                .accessibilityIdentifier("stillwell-peak-error-\(count)")
+                        }
+                    }
+                }
+                Section {
+                    Text(ComparisonPeriod.reviewed.label(at: instant))
+                    Text(ComparisonPeriod.depth + " · " + String(localized: "Slack windows hidden"))
+                        .accessibilityIdentifier("stillwell-windows-hidden")
+                    Text("The current can keep flowing at minimum speed. Other depths and times between readings may have faster currents.")
+                    Text("No independent deployment has validated these predictions. Accuracy outside the observation period is unknown.")
+                    Text("Timing and depth are uncertain. The record is too short to separate the S2 and L2 tides.")
+                } header: {
+                    Text(ComparisonPeriod.warning).accessibilityIdentifier("stillwell-warning")
+                }
+            }
+            .navigationTitle("About these predictions")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showingEvidence = false }
+                }
+            }
+        }
     }
 
     // The detail keeps the catalogue station for user actions. Each reviewed

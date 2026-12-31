@@ -51,7 +51,7 @@ NOTES=build/nightly-notes.md
 {
   echo "Nightly $VERSION ($NEXT_BUILD)"
   if [[ ${STILLWELL_COMPARISON:-0} == 1 ]]; then
-    echo "TestFlight only. Experimental Stillwell comparison at Deception Pass. Not for navigation. Do not submit this build to the App Store."
+    echo "TestFlight only. Experimental Stillwell comparison at Deception Pass. Not for navigation. Do not submit this build to the App Store. With Premium or a free day, tap the arrow beside the speed."
   fi
   echo
   if [[ -n $MARKER ]]; then

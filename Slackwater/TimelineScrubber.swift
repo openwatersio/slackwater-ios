@@ -282,10 +282,7 @@ struct TimelineScrubber: UIViewRepresentable {
         // Resize BEFORE the offset: the offset is set against these bounds, and
         // shrinking `contentSize` afterwards lets UIKit clamp it out from under
         // us.
-        if abs(sv.contentSize.width - data.totalWidth) > 0.5 {
-            co.host?.view.frame = CGRect(x: 0, y: 0, width: data.totalWidth, height: geo.height)
-            sv.contentSize = CGSize(width: data.totalWidth, height: geo.height)
-        }
+        co.resizeCanvas(sv, width: data.totalWidth, height: geo.height)
         guard co.didInitialCenter else {
             co.publishCenter(sv)
             co.centerIfNeeded(sv)
@@ -408,6 +405,12 @@ struct TimelineScrubber: UIViewRepresentable {
              isReduceMotionEnabled: @escaping @MainActor () -> Bool = { UIAccessibility.isReduceMotionEnabled }) {
             self.parent = parent
             self.isReduceMotionEnabled = isReduceMotionEnabled
+        }
+
+        func resizeCanvas(_ sv: UIScrollView, width: CGFloat, height: CGFloat) {
+            guard abs(sv.contentSize.width - width) > 0.5 || abs(sv.contentSize.height - height) > 0.5 else { return }
+            host?.view.frame = CGRect(x: 0, y: 0, width: width, height: height)
+            sv.contentSize = CGSize(width: width, height: height)
         }
 
         /// Re-host the canvas only when what it draws has actually changed:

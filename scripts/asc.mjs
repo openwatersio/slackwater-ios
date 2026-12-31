@@ -493,7 +493,7 @@ if (cmd === 'create-cert') {
   // locale gets the same release notes.
   const build = await waitForBuild(undefined, args[0]);
   const comparison = comparisonBuild(build.attributes.version);
-  const warning = 'TestFlight only. Experimental Stillwell comparison at Deception Pass. Not for navigation. Do not submit this build to the App Store.';
+  const warning = 'TestFlight only. Experimental Stillwell comparison at Deception Pass. Not for navigation. Do not submit this build to the App Store. With Premium or a free day, tap the arrow beside the speed.';
   const whatsNew = (comparison ? warning + '\n\n' : '') + fs.readFileSync(args[1], 'utf8');
   let count = 0;
   for await (const l of records(`/v1/builds/${build.id}/betaBuildLocalizations`)) {

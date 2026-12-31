@@ -9,6 +9,8 @@
 - **Premium glance surfaces:** lock screen widgets and watch complications. Without Premium they draw a locked wave labelled "Premium", and a tap opens the Premium sheet (`slackwater://premium`).
 - Everything Premium is compiled under `PREMIUM_ENABLED` (`Slackwater.xcodeproj/project.xcproj`); a build without it has no lock screen widgets, complications, hodograph switch, live readings, Support Slackwater entry points or `slackwater://premium` route. The free widgets' previews and add instructions sit on the Premium sheet under the comparison table; that build, which sells nothing, leaves them off the sheet and shows them in Settings.
 
+In the [opt-in TestFlight comparison](testflight.md#optional-deception-pass-comparison), the Deception Pass drawer is available with Premium or a free day. This experiment has no upsell or sparkle badge. Other readers see the ordinary NOAA detail.
+
 ## Deciding a new feature
 
 - A fix to a wrong or unclear reading is free, whoever asked for it.

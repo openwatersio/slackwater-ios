@@ -65,6 +65,13 @@ import SlackwaterKit
         stopped.stillwellComparison = true
         XCTAssertNil(stopped.reading.setDegrees)
         XCTAssertFalse(stopped.spoken.contains("Direction uncertain"))
+
+        let residual = CurrentPoint(time: at(3600), speed: 0.0001, magnitude: 0.0001, direction: 181)
+        var zero = lead(scrub: at(3600), point: residual, timeline: timeline(windows: [], cores: []))
+        let ordinary = zero.reading
+        zero.stillwellComparison = true
+        XCTAssertEqual(zero.reading, ordinary)
+        XCTAssertNil(zero.reading.setDegrees)
     }
     #endif
 

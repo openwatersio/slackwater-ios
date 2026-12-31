@@ -9,71 +9,107 @@ import XCTest
 final class DetailAndScrubTests: ScreenshotTestCase {
     #if STILLWELL_COMPARISON
     func testStillwellOfflineSwitch() {
-        let app = launch(["-locDenied", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
-                          "-nowEpoch", "1790812800", "-scrubInstant", "2026-10-01T00:00:00Z"])
-        openDeepLink(URL(string: "slackwater://station/current%3Anoaa%2FPUG1701")!)
-        let noaa = app.staticTexts["comparison-noaa-depth"]
+        let args = ["-locDenied", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                    "-nowEpoch", "1790812800", "-scrubInstant", "2026-10-01T00:00:00Z"]
+        let link = URL(string: "slackwater://station/current%3Anoaa%2FPUG1701")!
+        let free = launch(args)
+        openDeepLink(link)
+        XCTAssertTrue(free.buttons["detail-share"].appears(within: 20))
+        settleScrub(free)
+        XCTAssertFalse(free.buttons["compare-predictions"].exists)
+        // The unit-test host can leave a permission prompt on this simulator.
+        let deny = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Don’t Allow"].firstMatch
+        if deny.exists { deny.tap() }
+        save(free, "comparison-free.png")
+        free.terminate()
+
+        let app = launch(args + ["-seedPremium"])
+        openDeepLink(link)
+        let compare = app.buttons["compare-predictions"]
         let warning = app.staticTexts["stillwell-warning"]
-        let hidden = app.staticTexts["stillwell-windows-hidden"]
-        XCTAssertTrue(noaa.appears(within: 20))
+        let info = app.buttons["stillwell-fit-period"]
+        XCTAssertTrue(compare.appears(within: 20))
         settleScrub(app)
         let original = leadReading(app).label
+        let anchor = leadReading(app).frame
         let clock = scrubClock(app)
         XCTAssertFalse(warning.exists)
-        XCTAssertTrue(app.buttons["detail-share"].exists)
-        save(app, "stillwell-before-noaa.png")
-        for model in ["Stillwell 23", "Stillwell 25"] {
-            app.buttons[model].tap()
-            XCTAssertTrue(warning.appears(within: 5))
-            settleScrub(app)
-            XCTAssertEqual(scrubClock(app), clock)
-            XCTAssertNotEqual(leadReading(app).label, original)
-            XCTAssertFalse(noaa.exists)
-            XCTAssertTrue(hidden.exists)
-            XCTAssertFalse(app.buttons["detail-share"].exists)
-            for id in ["alert-line", "add-to-calendar-row", "printable-tables-row", "detail-report"] {
-                XCTAssertFalse(app.descendants(matching: .any)[id].firstMatch.exists, id)
-            }
-            XCTAssertTrue(app.buttons["stillwell-fit-period"].exists)
-            XCTAssertTrue(app.buttons[model].isSelected)
-            save(app, model == "Stillwell 23" ? "stillwell-after-23.png" : "stillwell-after-25.png")
-
-            app.buttons["stillwell-fit-period"].tap()
-            let count = app.staticTexts["stillwell-observation-count"].firstMatch
-            XCTAssertTrue(count.waitForExistence(timeout: 5))
-            XCTAssertTrue(count.label.contains("7,435"))
-            let refit = app.descendants(matching: .any)["stillwell-tested-refit"].firstMatch
-            for _ in 0..<4 {
-                if refit.exists { break }
-                app.swipeUp()
-            }
-            XCTAssertTrue(refit.label.contains(model == "Stillwell 23" ? "d852ecee5a6c" : "4f1f52368e10"))
-            let error = app.descendants(matching: .any)["stillwell-speed-error"].firstMatch
-            for _ in 0..<4 {
-                if error.exists { break }
-                app.swipeUp()
-            }
-            let reading = error.label + " " + (error.value as? String ?? "")
-            XCTAssertTrue(reading.contains(model == "Stillwell 23" ? "0.53 kn" : "0.48 kn"), reading)
-            app.buttons["Done"].firstMatch.tap()
-            XCTAssertTrue(warning.appears(within: 5))
+        save(app, "comparison-closed.png")
+        compare.tap()
+        XCTAssertTrue(info.appears(within: 5))
+        settleScrub(app)
+        XCTAssertEqual(scrubClock(app), clock)
+        XCTAssertFalse(warning.exists)
+        XCTAssertFalse(app.staticTexts["stillwell-windows-hidden"].exists)
+        XCTAssertEqual(leadReading(app).frame.midX, anchor.midX, accuracy: 1)
+        XCTAssertEqual(leadReading(app).frame.midY, anchor.midY, accuracy: 1)
+        XCTAssertEqual(leadReading(app).label, original)
+        XCTAssertFalse(app.buttons["detail-share"].exists)
+        for id in ["alert-line", "add-to-calendar-row", "printable-tables-row", "detail-report"] {
+            XCTAssertFalse(app.descendants(matching: .any)[id].firstMatch.exists, id)
         }
-        app.buttons["NOAA"].tap()
-        XCTAssertTrue(noaa.appears(within: 5))
+        for name in ["NOAA", "Stillwell 23", "Stillwell 25"] {
+            let row = app.descendants(matching: .any)["comparison-" + name].firstMatch
+            if name != "NOAA" {
+                XCTAssertTrue(row.label.contains("kn"), row.label)
+                XCTAssertEqual(row.frame.midX < anchor.midX, name == "Stillwell 23")
+            }
+            XCTAssertFalse(row.label.contains("…"), row.label)
+        }
+        save(app, "comparison-open.png")
+        app.buttons["stillwell-fit-period"].tap()
+        let count = app.staticTexts["stillwell-observation-count"].firstMatch
+        XCTAssertTrue(count.waitForExistence(timeout: 5))
+        XCTAssertTrue(count.label.contains("7,435"))
+        XCTAssertTrue(app.descendants(matching: .any)["stillwell-minimum-NOAA"].firstMatch.exists)
+        save(app, "comparison-evidence.png")
+        for (terms, refit, expected) in [("23", "d852ecee5a6c", "0.53 kn"), ("25", "4f1f52368e10", "0.48 kn")] {
+            let identity = app.staticTexts["stillwell-tested-refit-" + terms].firstMatch
+            let error = app.descendants(matching: .any)["stillwell-speed-error-" + terms].firstMatch
+            var sawRefit = false
+            for _ in 0..<6 {
+                if identity.exists { sawRefit = identity.label.contains("Stillwell \(terms) · \(refit)") }
+                if error.exists && sawRefit { break }
+                app.swipeUp()
+            }
+            XCTAssertTrue(sawRefit, refit)
+            XCTAssertTrue(error.exists && (error.label + " " + (error.value as? String ?? "")).contains(expected), expected)
+        }
+        for _ in 0..<5 {
+            if app.staticTexts["stillwell-windows-hidden"].isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(warning.exists)
+        XCTAssertTrue(app.staticTexts["stillwell-windows-hidden"].exists)
+        save(app, "comparison-notes.png")
+        app.buttons["Done"].firstMatch.tap()
+        compare.tap()
         settleScrub(app)
         XCTAssertEqual(scrubClock(app), clock)
         XCTAssertEqual(leadReading(app).label, original)
         XCTAssertFalse(warning.exists)
-        XCTAssertFalse(hidden.exists)
-        XCTAssertFalse(app.buttons["stillwell-fit-period"].exists)
-
-        // A second request for the same station must restore its catalogue model.
-        app.buttons["Stillwell 25"].tap()
-        XCTAssertTrue(warning.appears(within: 5))
-        openDeepLink(URL(string: "slackwater://station/current%3Anoaa%2FPUG1701")!)
-        XCTAssertTrue(noaa.appears(within: 10))
-        XCTAssertFalse(warning.exists)
         XCTAssertTrue(app.buttons["detail-share"].exists)
+
+        compare.tap()
+        XCTAssertTrue(info.appears(within: 5))
+        let row = app.descendants(matching: .any)["comparison-Stillwell 25"].firstMatch
+        let before = row.label
+        scrubStrip(app)
+        settleScrub(app)
+        XCTAssertNotEqual(scrubClock(app), clock)
+        let ready = NSPredicate(format: "NOT (label CONTAINS %@)", "…")
+        let offsets = XCTNSPredicateExpectation(predicate: ready, object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [offsets], timeout: 5), .completed)
+        XCTAssertNotEqual(row.label, before)
+        XCTAssertTrue(info.exists)
+        XCTAssertFalse(warning.exists)
+        save(app, "comparison-moved.png")
+        info.tap()
+        XCTAssertTrue(count.waitForExistence(timeout: 5))
+        openDeepLink(link)
+        XCTAssertTrue(count.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["detail-share"].appears(within: 10))
+        XCTAssertFalse(warning.exists)
     }
     #endif
 

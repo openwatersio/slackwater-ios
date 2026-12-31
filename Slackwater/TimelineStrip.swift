@@ -255,6 +255,7 @@ struct TimelineData {
     let tideExtremes: [TideExtreme]
     let currentPoints: [CurrentPoint]  // empty when tide-only
     let currentEvents: [CurrentEvent]
+    var comparisonLines: [[CurrentPoint]] = []
     var predictionEnd: Date? = nil
     var hasDownloadEdge = false
 
@@ -1447,9 +1448,8 @@ struct TimelineCanvas: View {
                                     zeroY: geo.zeroY, width: data.totalWidth)
         }
 
-        // The card's line: blue with the speed thread (#97). A schematic
-        // shape has no speed, so no thread.
-        if data.speedsAreSchematic {
+        // Comparison mode reserves solid blue for NOAA to match its legend.
+        if data.speedsAreSchematic || !data.comparisonLines.isEmpty {
             strokeSplitAtNow(ctx, line, with: .color(SN.graphLine))
         } else {
             CurveDrawing.currentLine(ctx, line,
@@ -1457,6 +1457,23 @@ struct TimelineCanvas: View {
                                      samples: points.map { (x: data.x($0.time), speedKn: $0.speed) },
                                      nowX: nowX, width: data.totalWidth, height: geo.height)
         }
+
+        #if STILLWELL_COMPARISON
+        for (index, series) in data.comparisonLines.enumerated() {
+            let samples = window(series, { $0.time }, t0, t1)
+            guard let first = samples.first else { continue }
+            var path = Path()
+            path.move(to: CGPoint(x: data.x(first.time), y: geo.curY(first.speed)))
+            for point in samples.dropFirst() {
+                path.addLine(to: CGPoint(x: data.x(point.time), y: geo.curY(point.speed)))
+            }
+            let style = ComparisonInk.style(index)
+            CurveDrawing.strokeSplitAtNow(ctx, path, with: .color(.black.opacity(0.4)),
+                                          nowX: nowX, width: data.totalWidth, height: geo.height, stroke: style.outline)
+            CurveDrawing.strokeSplitAtNow(ctx, path, with: .color(style.color),
+                                          nowX: nowX, width: data.totalWidth, height: geo.height, stroke: style.stroke)
+        }
+        #endif
 
         // The run is the mark (spec §5.2): the line itself turns the window
         // colour between each window's interpolated edges, then the go colour
@@ -1804,3 +1821,21 @@ struct MultiDaySchedule: View {
         }
     }
 }
+
+#if STILLWELL_COMPARISON
+// Line styles are repeated in the legend so colour is never the only cue.
+struct ComparisonInk {
+    let color: Color
+    let dash: [CGFloat]
+    var stroke: StrokeStyle { StrokeStyle(lineWidth: 2, lineCap: .round, dash: dash) }
+    var outline: StrokeStyle { StrokeStyle(lineWidth: 3.5, lineCap: .round, dash: dash) }
+
+    static func style(_ index: Int) -> Self {
+        switch index {
+        case 0: Self(color: .yellow, dash: [7, 5])
+        case 1: Self(color: .white, dash: [1, 5])
+        default: Self(color: SN.graphLine, dash: [])
+        }
+    }
+}
+#endif

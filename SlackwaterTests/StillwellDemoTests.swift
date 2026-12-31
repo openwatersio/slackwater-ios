@@ -77,6 +77,74 @@ final class StillwellDemoTests: XCTestCase {
         XCTAssertEqual(currentDetailSource(catalog, experimental: false, windowSpeed: 0).threshold, 0)
     }
 
+    func testTogetherOnNOAAAxis() throws {
+        let pair = try XCTUnwrap(StillwellDemo.models)
+        let noaa = try XCTUnwrap(CurrentStationRecord.record(id: "noaa/PUG1701"))
+        let source = currentDetailSource(noaa, experimental: true, windowSpeed: 0.5)
+        let start = Date(timeIntervalSince1970: 1790838000)
+        let end = start.addingTimeInterval(86400)
+        let original = TimelineChunk.build(source, index: 0, start: start, end: end)
+        XCTAssertTrue(original.comparisonLines.isEmpty)
+        let chunks = (0...1).map { i in
+            TimelineChunk.build(source, index: i, start: start.addingTimeInterval(Double(i * 86400)),
+                                end: end.addingTimeInterval(Double(i * 86400)), comparisons: [pair.month, pair.sidebands])
+        }
+        XCTAssertEqual(original.currentPoints.map(\.speed), chunks[0].currentPoints.map(\.speed))
+        let data = TimelineData.merged(chunks, source: source, anchor: start, today: start)
+        XCTAssertTrue(data.slackWindows.isEmpty)
+        XCTAssertTrue(data.slackCores.isEmpty)
+        XCTAssertFalse(data.currentEvents.contains { $0.kind == .slack })
+        XCTAssertEqual(data.comparisonLines.count, 2)
+        let axis = try XCTUnwrap(noaa.azimuth)
+        let scale = TimelineScale.fitting(data)
+        for series in data.comparisonLines {
+            XCTAssertEqual(series.map(\.time), data.currentPoints.map(\.time))
+            for p in series {
+                let angle = try XCTUnwrap(p.direction)
+                XCTAssertEqual(p.speed, p.magnitude * cos((angle - axis) * .pi / 180), accuracy: 1e-10)
+                XCTAssertGreaterThanOrEqual(scale.maxAbsCur, abs(p.speed))
+            }
+        }
+        let cursor = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-10-01T00:00:00Z"))
+        let turns = ComparisonTurns(at: cursor, noaa: noaa, month: pair.month, sidebands: pair.sidebands)
+        let reference = try XCTUnwrap(turns.reference)
+        XCTAssertEqual(reference.time.timeIntervalSince(cursor), 79 * 60)
+        XCTAssertEqual(try XCTUnwrap(turns.month).time.timeIntervalSince(reference.time), -7 * 60)
+        XCTAssertEqual(try XCTUnwrap(turns.sidebands).time.timeIntervalSince(reference.time), 60)
+        XCTAssertTrue(turns.offset(turns.month).hasPrefix("−"))
+        XCTAssertTrue(turns.offset(turns.sidebands).hasPrefix("+"))
+        XCTAssertEqual(turns.offset(nil), "—")
+    }
+
+    func testComparisonPublishesAfterJumpWithoutChangingReference() async throws {
+        let pair = try XCTUnwrap(StillwellDemo.models)
+        let noaa = try XCTUnwrap(CurrentStationRecord.record(id: "noaa/PUG1701"))
+        let source = currentDetailSource(noaa, experimental: true, windowSpeed: 0.5)
+        let start = Date(timeIntervalSince1970: 1790838000)
+        let store = TimelineWindowStore(source: source, comparisons: [pair.month, pair.sidebands])
+        store.start(anchor: start, now: start)
+        let initial = try XCTUnwrap(store.timeline)
+        XCTAssertFalse(initial.currentPoints.isEmpty)
+        XCTAssertTrue(initial.comparisonLines.isEmpty)
+        let jump = start.addingTimeInterval(70 * 86400)
+        store.jump(to: jump, anchor: jump)
+        let points = try XCTUnwrap(store.timeline).currentPoints
+        XCTAssertFalse(points.isEmpty)
+        for _ in 0..<250 {
+            if store.timeline?.comparisonLines.count == 2 { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let loaded = try XCTUnwrap(store.timeline)
+        XCTAssertEqual(loaded.comparisonLines.count, 2)
+        XCTAssertTrue(loaded.currentPoints.contains { $0.time == jump })
+        let span = try XCTUnwrap(points.first).time...XCTUnwrap(points.last).time
+        let reference = loaded.currentPoints.filter { span.contains($0.time) }
+        XCTAssertEqual(reference.map(\.speed), points.map(\.speed))
+        for series in loaded.comparisonLines {
+            XCTAssertEqual(series.map(\.time), loaded.currentPoints.map(\.time))
+        }
+    }
+
     func testComparisonSchedule() throws {
         let pair = try XCTUnwrap(StillwellDemo.models)
         let cache = ComparisonSchedule()
@@ -87,11 +155,14 @@ final class StillwellDemoTests: XCTestCase {
                                   start: weak, end: weak.addingTimeInterval(3600), days: [],
                                   tidePoints: [], tideRates: [], tideExtremes: [], currentPoints: [],
                                   currentEvents: [.init(time: weak, speed: 0.1, kind: .minFlood),
-                                                  .init(time: weak.addingTimeInterval(60), speed: 0, kind: .slack)],
+                                                  .init(time: weak.addingTimeInterval(60), speed: 0, kind: .slack),
+                                                  .init(time: weak.addingTimeInterval(120), speed: 0, kind: .slack, verifiedZero: true)],
                                   snapTimes: [], slackWindows: [])
         for record in [pair.month, pair.sidebands, pair.month] {
             let rows = cache.entries(sample, record: record, unit: "kn")
-            XCTAssertEqual(rows.count, 1)
+            XCTAssertEqual(rows.count, 2)
+            XCTAssertEqual(rows.last?.pill, .slack)
+            XCTAssertEqual(rows.last?.time, weak.addingTimeInterval(120))
             let row = try XCTUnwrap(rows.first)
             XCTAssertEqual(row.pill, .minFlood)
             XCTAssertEqual(row.arrowDeg == nil, record == pair.sidebands)

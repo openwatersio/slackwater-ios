@@ -6,6 +6,15 @@ import WidgetKit
 
 // MARK: - The scrub-detail scaffold (tide / current / derived gate / online gate)
 
+#if STILLWELL_COMPARISON
+struct DrawerExtraHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+#endif
+
 private struct DetailTopHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
@@ -69,6 +78,11 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
     var offersCalendar = true
     var allowsSharing = true
     @State private var topHeight: CGFloat = 0
+    #if STILLWELL_COMPARISON
+    @State private var extraHeight: CGFloat = 0
+    #else
+    private let extraHeight: CGFloat = 0
+    #endif
     @State private var settledScrubTime: Date?
 #if os(iOS)
     @State private var skyChromeBounds: [CGRect] = []
@@ -125,7 +139,7 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
                             .environment(\.stripIsSettled, scrubIsSettled && !detailIsScrolling)
 #endif
                             .frame(maxWidth: .infinity)
-                            .frame(height: topHeight + TimelineGeo(data: timeline).bodyBottom)
+                            .frame(height: topHeight + extraHeight + TimelineGeo(data: timeline).bodyBottom)
                     }
                     VStack(spacing: 0) {
                         VStack(spacing: 0) {
@@ -224,6 +238,9 @@ struct ScrubDetailScaffold<Above: View, Card: View, Links: View, Bottom: View>: 
                 }
             }
             .background(CanvasBackground())
+            #if STILLWELL_COMPARISON
+            .onPreferenceChange(DrawerExtraHeight.self) { extraHeight = $0 }
+            #endif
             .onPreferenceChange(DetailTopHeightKey.self) { topHeight = $0 }
             .environment(\.timeZone, tz)
             .environment(\.openWeekPicker, { if canPickDate { showPicker = true } })

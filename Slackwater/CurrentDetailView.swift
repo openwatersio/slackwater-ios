@@ -43,38 +43,26 @@ func subordinateCurrentFooter(stationName: String, referenceName: String) -> Str
 struct CurrentDetailView: View {
     private let station: CurrentStationRecord
     #if STILLWELL_COMPARISON
-    private let comparisonAvailable: Bool
+    private let referenceMatches: Bool
+    @ObservedObject private var premium = PremiumStore.shared
+    private var comparisonAvailable: Bool { premium.isPremium && referenceMatches && StillwellDemo.models != nil }
     #endif
 
     init(record: CurrentStationRecord) {
         station = record
         #if STILLWELL_COMPARISON
-        comparisonAvailable = ComparisonReference.matchesBin33(record)
+        referenceMatches = ComparisonReference.matchesBin33(record)
         #endif
     }
 
     #if STILLWELL_COMPARISON
-    @State private var selection: CurrentStationRecord?
-    private var experiment: CurrentStationRecord? { comparisonAvailable ? selection : nil }
-    @State private var pickerVisible = false
+    @State private var comparing = false
     @State private var comparisonSchedule = ComparisonSchedule()
-    @State private var comparisonStandings = CurrentStandingStore()
-    private var record: CurrentStationRecord { experiment ?? station }
-    private var experimental: Bool { experiment != nil }
+    private var experimental: Bool { comparisonAvailable && comparing }
     #else
-    private var record: CurrentStationRecord { station }
     private var experimental: Bool { false }
     #endif
-
-    @ViewBuilder private var modelPicker: some View {
-        #if STILLWELL_COMPARISON
-        if comparisonAvailable {
-            StillwellDemo(referenceStation: station, selection: $selection, instant: scrubTime)
-                .id(record.id)
-                .onScrollVisibilityChange(threshold: 0.98) { pickerVisible = $0 }
-        }
-        #endif
-    }
+    private var record: CurrentStationRecord { station }
 
     @AppStorage(speedUnitKey, store: AppGroup.defaults) private var speedUnit = "kn"
     @AppStorage(AppGroup.slackWindowSpeedKey, store: AppGroup.defaults)
@@ -100,12 +88,6 @@ struct CurrentDetailView: View {
     /// discovery fallback when no curated `tideReference` pairs this station.
     /// Computed once on appear; the body re-evaluates on every scrub tick.
     @State private var nearbyTide: (item: StationItem, km: Double)?
-    private var activeStandings: CurrentStandingStore {
-        #if STILLWELL_COMPARISON
-        if experimental { return comparisonStandings }
-        #endif
-        return standings
-    }
     private var timeline: TimelineData? { store?.timeline }
 
     /// The gate identity behind a provisional fast answer — nil for a final
@@ -125,18 +107,22 @@ struct CurrentDetailView: View {
         #if STILLWELL_COMPARISON
         l.stillwellComparison = experimental
         l.showStationZone = comparisonAvailable
+        if comparisonAvailable, let pair = StillwellDemo.models {
+            l.drawer = StillwellDemo(referenceStation: station, pair: pair, comparing: $comparing,
+                                     unit: speedUnit, instant: scrubTime, primary: l.reading.value, spoken: l.reading.spoken, ink: ink)
+        }
         #endif
         // The tile ranks the maximum it prints, against its own direction's.
         l.standing = l.nextMaxEvent.flatMap {
-            activeStandings.standing(speed: $0.speed, time: $0.time, kind: $0.kind)
+            standings.standing(speed: $0.speed, time: $0.time, kind: $0.kind)
         }
         return l
     }
 
     private func detailSchedule(_ tl: TimelineData) -> [ScheduleEntry] {
         #if STILLWELL_COMPARISON
-        if let experiment {
-            return comparisonSchedule.entries(tl, record: experiment, unit: speedUnit)
+        if experimental {
+            return comparisonSchedule.entries(tl, record: station, unit: speedUnit)
         }
         #endif
         return scheduleEntries(tl, floodDeg: record.floodDirection,
@@ -163,7 +149,7 @@ struct CurrentDetailView: View {
                             printable: experimental ? nil : printable,
                             offersCalendar: !experimental,
                             allowsSharing: !experimental,
-                            above: { modelPicker },
+                            above: { EmptyView() },
                             card: { tl in
                                 CurrentScrubCard(lead: lead(tl, ink: sky.ink), data: tl,
                                                  speedUnit: speedUnit, now: live,
@@ -199,8 +185,7 @@ struct CurrentDetailView: View {
                                                  onJump: jump,
                                                  latitude: record.latitude, longitude: record.longitude)
                                         #if STILLWELL_COMPARISON
-                                        // Changing the fit invalidates the previous peak sheet.
-                                        .id(record.id)
+                                        .id(experimental)
                                         #endif
                                     StationLinksRow(stationId: station.itemId) {
                                         if let port = pairedTide {
@@ -237,23 +222,12 @@ struct CurrentDetailView: View {
             #if STILLWELL_COMPARISON
             .environment(\.showComparisonAfterDatePick, comparisonAvailable)
             .onChange(of: LinkedInstant.shared.request) { _, request in
-                if request?.station == station.itemId { selection = nil }
+                if request?.station == station.itemId { comparing = false }
             }
-            // Keep the source visible while the schedule is scrolled away from the picker.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let experiment, !pickerVisible {
-                    Text(verbatim: "Stillwell \(experiment.constituents.count) · " + ComparisonPeriod.warning)
-                        .font(.caption.bold())
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .foregroundStyle(.yellow)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .frame(maxWidth: .infinity)
-                        .background(.black)
-                        .accessibilityIdentifier("stillwell-pinned-warning")
-                }
+            .onChange(of: comparisonAvailable) { _, available in
+                if !available { comparing = false }
             }
+            .onChange(of: experimental) { _, _ in resetStore(focus: scrubTime) }
             #endif
             .onChange(of: scrubTime) { _, t in store?.focus(t, viewportPts: viewportPts) }
             .onChange(of: live) { _, now in store?.setNow(now) }
@@ -275,7 +249,6 @@ struct CurrentDetailView: View {
             .onChange(of: record) { _, r in
                 #if STILLWELL_COMPARISON
                 comparisonSchedule = ComparisonSchedule()
-                if experimental { comparisonStandings = CurrentStandingStore() }
                 #endif
                 resetStore(focus: scrubTime)
                 if r.isChs { chsModel = ChsModelStore.usableCurrent(r.id) }
@@ -285,13 +258,6 @@ struct CurrentDetailView: View {
             // caption and the sheet behind it, and the curve is what the
             // reader is waiting for.
             .task(id: record) {
-                #if STILLWELL_COMPARISON
-                // A month of measurements cannot establish seasonal patterns.
-                if experimental {
-                    await comparisonStandings.load(record: record, around: live)
-                    return
-                }
-                #endif
                 await standings.load(record: record, around: live)
                 // The year costs about a second and only the sheet shows it.
                 guard !Task.isCancelled else { return }
@@ -312,8 +278,7 @@ struct CurrentDetailView: View {
         DetailFooter(stationID: station.itemId, scrubTime: scrubTime, tz: tz, allowsReporting: !experimental) {
             #if STILLWELL_COMPARISON
             if experimental {
-                Text("Stillwell · NOAA CO-OPS · 2017 · " + ComparisonPeriod.warning + "\n" + ComparisonPeriod.axis)
-                    .font(.caption).foregroundStyle(.yellow)
+                Text(verbatim: "NOAA CO-OPS · Stillwell 23 & 25").font(.caption)
             } else {
                 standardProvenance
             }
@@ -369,7 +334,7 @@ struct CurrentDetailView: View {
             }
             #if STILLWELL_COMPARISON
             if experimental {
-                StationDetailRow(String(localized: "Predictions"), "Stillwell \(record.constituents.count)")
+                StationDetailRow(String(localized: "Predictions"), "NOAA + Stillwell 23 & 25")
             } else {
                 StationDetailRow("Prediction", record.detailsPrediction)
             }
@@ -411,20 +376,18 @@ struct CurrentDetailView: View {
         scrubTime = live
     }
 
-    /// One place the store is created from, so the record and the slack
-    /// threshold can never be applied by two different code paths. `focus`
     /// The Next max tile's sheet, where there is a fortnight to rank against.
     /// An online gate never has one, so its tile stays inert as before.
     private func maxDetail(_ tl: TimelineData, jump: @escaping (Date) -> Void) -> (() -> AnyView)? {
         let l = lead(tl)
         guard let standing = l.standing, let e = l.nextMaxEvent, let value = l.nextMax?.value
         else { return nil }
-        let place = record.name, months = activeStandings.months(e.kind), tz = tz, now = live
+        let place = record.name, months = standings.months(e.kind), tz = tz, now = live
         let speedUnit = speedUnit
         // Slack itself, which the sentence names and which survives the window being off.
         let slackRuns = tl.slackCores
         #if STILLWELL_COMPARISON
-        let selectedFit = experiment
+        let compare = experimental
         #endif
         let direction = e.kind == .maxFlood
             ? String(localized: "Flood", comment: "Current direction, used in a sentence.")
@@ -439,11 +402,12 @@ struct CurrentDetailView: View {
                                    slackRuns: slackRuns, maximumAt: e.time,
                                    speedUnit: speedUnit, tz: tz, now: now, onJump: jump)
             #if STILLWELL_COMPARISON
-            if let selectedFit {
-                let speed = ComparisonReading(selectedFit, at: e.time).map {
-                    formatSpeed($0.knots, unit: speedUnit) + " " + speedUnitLabel(speedUnit)
+            if compare, let pair = StillwellDemo.models {
+                sheet.comparison = [station, pair.month, pair.sidebands].map { model in
+                    ComparisonReading(model, at: e.time).map {
+                        formatSpeed($0.knots, unit: speedUnit) + " " + speedUnitLabel(speedUnit)
+                    } ?? String(localized: "Predictions unavailable")
                 }
-                sheet.comparison = (selectedFit.constituents.count, speed)
             }
             #endif
             return AnyView(sheet)
@@ -468,9 +432,16 @@ struct CurrentDetailView: View {
             entries: { scheduleEntries($0, floodDeg: flood, ebbDeg: ebb, speedUnit: speedUnit) })
     }
 
-    /// nil opens around now (the intro); a focus keeps a parked scrub parked.
+    /// Keep the cursor fixed when opening or closing the comparison.
     private func resetStore(focus: Date?) {
-        let s = TimelineWindowStore(source: currentDetailSource(record, experimental: experimental, windowSpeed: slackWindowSpeed))
+        var comparisons: [CurrentStationRecord] = []
+        #if STILLWELL_COMPARISON
+        if experimental, let models = StillwellDemo.models {
+            comparisons = [models.month, models.sidebands]
+        }
+        #endif
+        let source = currentDetailSource(record, experimental: experimental, windowSpeed: slackWindowSpeed)
+        let s = TimelineWindowStore(source: source, comparisons: comparisons)
         s.start(anchor: anchor, now: live, focus: focus)
         store = s
     }

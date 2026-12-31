@@ -25,6 +25,7 @@ struct CurrentLead: View {
     #if STILLWELL_COMPARISON
     var stillwellComparison = false
     var showStationZone = false
+    var drawer: StillwellDemo?
     #endif
     /// Where the next maximum stands among its own direction's maxima over the
     /// fortnight. Nil on an online gate, which has no fortnight to rank against.
@@ -123,7 +124,7 @@ struct CurrentLead: View {
     /// What the lead shows and says, apart from its clock and tilde.
     var reading: CurrentLeadReading {
         #if STILLWELL_COMPARISON
-        if stillwellComparison && point.magnitude > 0 && !ComparisonReading.showsSet(at: point.magnitude) {
+        if stillwellComparison && !isSlack && point.magnitude > 0 && !ComparisonReading.showsSet(at: point.magnitude) {
             let warning = String(localized: "Direction uncertain")
             let value = formatSpeed(point.magnitude, unit: speedUnit)
             return CurrentLeadReading(state: warning, value: value, setDegrees: nil, set: nil,
@@ -149,7 +150,7 @@ struct CurrentLead: View {
     var spoken: String {
         #if STILLWELL_COMPARISON
         if stillwellComparison {
-            return "\(reading.spoken). Stillwell. \(ComparisonPeriod.warning). \(ComparisonPeriod.depth)."
+            return "NOAA. \(reading.spoken). Stillwell. \(ComparisonPeriod.warning). \(ComparisonPeriod.depth)."
         }
         #endif
         return reading.spoken
@@ -165,7 +166,7 @@ struct CurrentLead: View {
     var body: some View {
         let reading = reading
         let tint = (provisional || bounded) ? SN.amber : reading.rotaryDirectionUnknown ? SN.foam : CurrentDetailView.phaseColor(reading.tint)
-        LeadCard(value: "\(tilde)\(reading.value)",
+        let card = LeadCard(value: "\(tilde)\(reading.value)",
                  unit: speedUnitLabel(speedUnit),
                  time: leadTime,
                  valueColor: readingColor,
@@ -184,6 +185,29 @@ struct CurrentLead: View {
             }
             .foregroundStyle(tint)
         }
+        #if STILLWELL_COMPARISON
+        if let drawer {
+            VStack(spacing: 1) {
+                HStack(spacing: 6) { card.eyebrow() }
+                    .font(.footnote.weight(.semibold))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .reservesPlanetSpace()
+                drawer
+                Text(leadTime).font(.caption.monospacedDigit())
+                    .foregroundStyle(ink)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .reservesPlanetSpace()
+            }
+            .tourAnchor(.read)
+            .id(TourStep.read)
+        } else {
+            card
+        }
+        #else
+        card
+        #endif
     }
 }
 
@@ -251,13 +275,23 @@ struct CurrentScrubCard: View {
         return shown
     }
 
+    #if STILLWELL_COMPARISON
+    @State private var drawerHeight: CGFloat = 0
+    #endif
+
     var body: some View {
         let lead = shownLead
+        #if STILLWELL_COMPARISON
+        // A wrapped comparison must clear the strip's glass controls.
+        let pad = lead.drawer == nil ? TimelineGeo.scaledPadTop : max(TimelineGeo.scaledPadTop, drawerHeight + 44)
+        #else
+        let pad = TimelineGeo.scaledPadTop
+        #endif
         // Asked once and captured: `nextSignificant` walks every window and
         // event, and the pill's label and its tap target must name the same
         // stop anyway.
         let next = lead.nextSignificant
-        TimelineScrubStrip(data: data, geo: TimelineGeo(data: data, scale: scale),
+        TimelineScrubStrip(data: data, geo: TimelineGeo(data: data, scale: scale, padTop: pad),
                            speedUnit: speedUnit, now: now,
                            chromeInk: sky.ink,
                            floodDeg: lead.stripBearing(floodDeg), ebbDeg: lead.stripBearing(ebbDeg),
@@ -268,6 +302,18 @@ struct CurrentScrubCard: View {
                            onCommentary: { if let next { scrubTime = next.time } },
                            scrollGate: scrollGate,
                            onViewportWidth: onViewportWidth)
-            .overlay(alignment: .top) { lead }
+            .overlay(alignment: .top) {
+                #if STILLWELL_COMPARISON
+                if lead.drawer != nil {
+                    lead.fixedSize(horizontal: false, vertical: true)
+                        .preference(key: DrawerExtraHeight.self, value: pad - TimelineGeo.scaledPadTop)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { drawerHeight = $0 }
+                } else {
+                    lead
+                }
+                #else
+                lead
+                #endif
+            }
     }
 }

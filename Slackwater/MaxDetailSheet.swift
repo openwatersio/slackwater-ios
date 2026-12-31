@@ -36,7 +36,7 @@ struct MaxDetailSheet: View {
     var onJump: ((Date) -> Void)? = nil
 
     #if STILLWELL_COMPARISON
-    var comparison: (terms: Int, speed: String?)?
+    var comparison: [String]?
     #endif
 
     @Environment(\.dismiss) private var dismiss
@@ -126,16 +126,17 @@ struct MaxDetailSheet: View {
                 .foregroundStyle(.white)
             #if STILLWELL_COMPARISON
             if let comparison {
-                Text(verbatim: "Stillwell \(comparison.terms) · " + ComparisonPeriod.warning)
-                    .font(.caption).foregroundStyle(.yellow)
+                Text(verbatim: "NOAA + Stillwell").font(.caption)
                     .accessibilityIdentifier("stillwell-peak-source")
                 Text(ComparisonPeriod.depth + "\n" + ComparisonPeriod.axis)
                     .accessibilityIdentifier("stillwell-peak-depth")
                     .font(.callout)
-                Text(comparison.speed.map { String(localized: "Full speed at this time: \($0)") } ?? String(localized: "Predictions unavailable"))
-                    .font(.callout)
-                    .monospacedDigit()
-                    .accessibilityIdentifier("stillwell-peak-speed")
+                ForEach(Array(zip(["NOAA", "Stillwell 23", "Stillwell 25"], comparison)), id: \.0) { name, speed in
+                    LabeledContent(name, value: String(localized: "Full speed at this time: \(speed)"))
+                        .font(.callout)
+                        .monospacedDigit()
+                        .accessibilityIdentifier("stillwell-peak-speed-" + name)
+                }
             } else {
                 explanation
             }
