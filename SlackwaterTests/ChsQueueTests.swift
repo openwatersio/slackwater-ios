@@ -4,6 +4,7 @@
 // failed station re-queues it.
 import XCTest
 import Combine
+import SlackwaterIWLS
 import SlackwaterKit
 @testable import Slackwater
 
@@ -332,6 +333,99 @@ final class ChsQueueTests: XCTestCase {
         defer { service.resetOnlineStateForTesting() }
         guard case .fitted = service.state(port.id) else { return XCTFail("cancelling must not hide a usable fit") }
         XCTAssertTrue(service.queue.job(port.id)?.outdated == false, "a cancelled download must not restart by itself")
+    }
+
+    /// The whole loop, over the real client and chunk cache. Every week but the
+    /// newest is already cached, so each run makes at most two paced requests.
+    @MainActor
+    func testARefitSurvivesInterruptionFailureAndAGapBeforeItLands() async throws {
+        let markers = savedDownloadMarkers()
+        let port = try XCTUnwrap(ChsStationInfo.all.first {
+            $0.stationCode != nil && ChsModelStore.load($0.id) == nil && ChsModelStore.loadTidePreview($0.id) == nil
+        })
+        let iwlsID = "refit-loop-test", cache = IwlsFetcher.chunkCache
+        try ChsModelStore.save(ChsModel(
+            stationID: port.id, iwlsID: iwlsID, iwlsName: "Test", fittedAt: t0, fitStartMs: 0, fitEndMs: 1,
+            recipe: "bb3c78ac6991", offset: 1, rms: 0.01, constituents: [Con(name: "M2", amplitude: 1, phase: 0)]))
+        defer {
+            restoreDownloadMarkers(markers)
+            RefitURLProtocol.answer = nil
+            cache.purge(iwlsID, includingEmpty: true)
+            try? FileManager.default.removeItem(at: ChsModelStore.url(port.id))
+        }
+        AppGroup.defaults.removeObject(forKey: AppGroup.cancelledDownloadsKey)
+        AppGroup.defaults.removeObject(forKey: AppGroup.requestedDownloadsKey)
+
+        let end = IwlsFetch.localMidnight(now: appNow(), timeZone: port.tz)
+        let plan = ChsFitService.chunkPlan(days: ChsFitService.tideFitDays, end: end)
+        let height: (Double) -> Double = { 3 + sin($0 / 7_115) }
+        func seed(gapIn gapped: Int?) async throws {
+            cache.purge(iwlsID, includingEmpty: true)
+            for (index, week) in plan.enumerated() where index > 0 {
+                let samples = samples(from: week.start, days: 7, without: index == gapped ? 2..<5 : 0..<0, value: height)
+                _ = try await cache.samples("wlp", stationID: iwlsID, chunk: week, grid: IwlsFetcher.grid(for: "wlp")) { samples }
+            }
+        }
+        let stations = try JSONEncoder().encode([IwlsStation(
+            id: iwlsID, officialName: "Test", latitude: port.latitude, longitude: port.longitude,
+            timeSeries: [.init(code: "wlp")], code: port.stationCode)])
+        let iso = ISO8601DateFormatter()
+        let newest = samples(from: plan[0].start, days: 7, value: height).filter { $0.t <= plan[0].end.timeIntervalSince1970 * 1000 }
+        let water = try JSONSerialization.data(withJSONObject: newest.map {
+            ["eventDate": iso.string(from: Date(timeIntervalSince1970: $0.t / 1000)), "value": $0.v]
+        })
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RefitURLProtocol.self]
+        let session = URLSession(configuration: config)
+
+        let service = ChsFitService()
+        defer { service.resetOnlineStateForTesting() }
+        var job: ChsJob? { service.queue.job(port.id) }
+        func assertKeepsItsFit(_ when: String) {
+            XCTAssertEqual(job?.status, .ready, when)
+            XCTAssertTrue(job?.outdated == true, when)
+            XCTAssertEqual(ChsModelStore.load(port.id)?.recipe, "bb3c78ac6991", when)
+        }
+
+        // An online gate's download starts while the port's first request is out.
+        try await seed(gapIn: 4)
+        let download = Task<ChsOnlineWindow, Error> { throw CancellationError() }
+        let asked = expectation(description: "the refit reached IWLS")
+        asked.assertForOverFulfill = false
+        let held = DispatchSemaphore(value: 0)
+        RefitURLProtocol.answer = { _ in
+            asked.fulfill()
+            held.wait()
+            held.signal()  // One release opens it for every later request.
+            return stations
+        }
+        let interrupted = Task { await service.run(testSession: session) }
+        await fulfillment(of: [asked], timeout: 30)
+        service.setOnlineFetch(download, for: "chs-test")
+        held.signal()
+        await interrupted.value
+        assertKeepsItsFit("a waiting download")
+        XCTAssertNil(job?.retryAfter, "an interruption is not a failure")
+        service.setOnlineFetch(nil, for: "chs-test")
+
+        RefitURLProtocol.answer = { _ in throw URLError(.secureConnectionFailed) }
+        await service.run(testSession: session)
+        assertKeepsItsFit("a failed request")
+        let backoff = try XCTUnwrap(job?.retryAfter).timeIntervalSince(appNow())
+        XCTAssertLessThanOrEqual(backoff, ChsQueue.backoff(attempts: 1))
+
+        service.retryNow()
+        RefitURLProtocol.answer = { $0.path.hasSuffix("/data") ? water : stations }
+        await service.run(testSession: session)
+        assertKeepsItsFit("a week with a gap")
+        XCTAssertNotNil(job?.retryAfter, "a refit that fell short is tried again")
+
+        service.retryNow()
+        try await seed(gapIn: nil)
+        await service.run(testSession: session)
+        XCTAssertEqual(job?.status, .ready)
+        XCTAssertTrue(job?.outdated == false, "a landed refit is done")
+        XCTAssertEqual(ChsModelStore.load(port.id)?.recipe, ChsModel.tideRecipe)
     }
 
     func testNewerCacheClearsStaleIncompleteCooldown() {
@@ -1841,4 +1935,27 @@ final class ChsQueueTests: XCTestCase {
         XCTAssertEqual([1, 2, 22].map { ordinal($0, locale: Locale(identifier: "fr_CA")) },
                        ["1er", "2e", "22e"])
     }
+}
+
+private final class RefitURLProtocol: URLProtocol, @unchecked Sendable {
+    // Written by the one test that uses it, between requests or before the refit that reads it starts.
+    nonisolated(unsafe) static var answer: (@Sendable (URL) throws -> Data)?
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url, let answer = Self.answer else { return }
+        do {
+            let body = try answer(url)
+            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: body)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
+        }
+    }
+
+    override func stopLoading() {}
 }

@@ -23,7 +23,8 @@ import SlackwaterKit
     private var loadedYear: CurrentStationRecord?
     /// The record last asked for. A refit replaces it, and the older fit's scan can finish last.
     private var wanted: CurrentStationRecord?
-    private var wantedYear: CurrentStationRecord?
+    /// The page asks for a record's year only after its fortnight, so `wanted` answers for both.
+    private func isLatest(_ record: CurrentStationRecord) -> Bool { wanted == nil || wanted == record }
 
     func load(record: CurrentStationRecord, around date: Date) async {
         wanted = record
@@ -43,14 +44,13 @@ import SlackwaterKit
     /// The year, scanned only when the sheet that shows it opens — the tile
     /// reads no months, and this is the most expensive thing here.
     func loadYear(record: CurrentStationRecord, around date: Date) async {
-        wantedYear = record
-        guard loadedYear != record else { return }
+        guard isLatest(record), loadedYear != record else { return }
         let w = TideStanding.yearWindow(around: date, tz: record.tz)
         let station = record.engineStation, tz = record.tz
         let events = await Task.detached(priority: .userInitiated) {
             station.events(from: w.start, to: w.end)
         }.value
-        guard wantedYear == record else { return }
+        guard isLatest(record) else { return }
         floodMonths = YearFigure.months(CurrentStanding.peaks(events, kind: .maxFlood), tz: tz, window: w)
         ebbMonths = YearFigure.months(CurrentStanding.peaks(events, kind: .maxEbb), tz: tz, window: w)
         loadedYear = record

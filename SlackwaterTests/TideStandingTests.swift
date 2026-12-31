@@ -131,6 +131,58 @@ import SlackwaterKit
         XCTAssertTrue(store.months.isEmpty, "the older record's year replaced the latest")
     }
 
+    /// The page asks for the year once its fortnight is in, so an older record's
+    /// year can be asked for after the latest record's.
+    func testAnOlderRecordAskingLateNeverReplacesTheLatestYear() async {
+        let s = station
+        let older = TideStationRecord(id: s.id, name: s.name, region: s.region, aliases: s.aliases,
+                                      latitude: s.latitude, longitude: s.longitude, timezone: s.timezone,
+                                      chartDatum: s.chartDatum, datumOffset: 0, constituents: [])
+        let store = TideStandingStore()
+        await store.load(record: older, around: at)
+        await store.load(record: s, around: at)
+        await store.loadYear(record: s, around: at)
+        await store.loadYear(record: older, around: at)
+        XCTAssertFalse(store.months.isEmpty, "the older record's year replaced the latest")
+    }
+
+    /// A refit's record can arrive during the older one's year scan, before its own year is asked for.
+    func testAYearScanAlreadyRunningIsDroppedWhenItsRecordIsReplaced() async {
+        let s = station
+        let latest = TideStationRecord(id: s.id, name: s.name, region: s.region, aliases: s.aliases,
+                                       latitude: s.latitude, longitude: s.longitude, timezone: s.timezone,
+                                       chartDatum: s.chartDatum, datumOffset: 0, constituents: [])
+        let store = TideStandingStore(), at = at
+        await store.load(record: s, around: at)
+        let olderYear = Task { await store.loadYear(record: s, around: at) }
+        await Task.yield()
+        await store.load(record: latest, around: at)
+        await olderYear.value
+        XCTAssertTrue(store.months.isEmpty, "the older record's year landed after the latest record")
+    }
+
+    func testACurrentsYearScanAlreadyRunningIsDroppedToo() async {
+        func gate(_ constituents: [Con]) -> CurrentStationRecord {
+            CurrentStationRecord(id: "noaa/standing-test", name: "Test", region: "Test", aliases: [],
+                                 latitude: 48, longitude: -123, timezone: "UTC",
+                                 floodDirection: 90, ebbDirection: 270, meanFlow: 0, tideReference: nil,
+                                 constituents: constituents)
+        }
+        let older = gate([Con(name: "M2", amplitude: 2, phase: 0)]), latest = gate([])
+        let whole = CurrentStandingStore()
+        await whole.load(record: older, around: at)
+        await whole.loadYear(record: older, around: at)
+        XCTAssertFalse(whole.floodMonths.isEmpty, "the older record has a year to publish")
+
+        let store = CurrentStandingStore(), at = at
+        await store.load(record: older, around: at)
+        let olderYear = Task { await store.loadYear(record: older, around: at) }
+        await Task.yield()
+        await store.load(record: latest, around: at)
+        await olderYear.value
+        XCTAssertTrue(store.floodMonths.isEmpty, "the older record's year landed after the latest record")
+    }
+
     // MARK: - The Range tile's caption
 
     /// Real standings rather than fixtures: the caption rule is only

@@ -23,7 +23,8 @@ import SlackwaterKit
     private var loaded: TideStationRecord?
     /// The record last asked for. A refit replaces it, and the older fit's scan can finish last.
     private var wanted: TideStationRecord?
-    private var wantedYear: TideStationRecord?
+    /// The page asks for a record's year only after its fortnight, so `wanted` answers for both.
+    private func isLatest(_ record: TideStationRecord) -> Bool { wanted == nil || wanted == record }
 
     func load(record: TideStationRecord, around date: Date) async {
         wanted = record
@@ -64,15 +65,15 @@ import SlackwaterKit
     /// across the year; Portland, which has them, varies 1.16×. The gate was
     /// hiding the stronger signal and showing the weaker one.
     func loadYear(record: TideStationRecord, around date: Date) async {
-        wantedYear = record
-        guard loadedYear != record else { return }
+        // The page asks once `load` returns, by when a refit's record can have replaced this one.
+        guard isLatest(record), loadedYear != record else { return }
         let w = TideStanding.yearWindow(around: date, tz: record.tz)
         let station = record.engineStation, tz = record.tz
         let scanned = await Task.detached(priority: .userInitiated) {
             YearFigure.months(station.extremes(from: w.start, to: w.end)
                 .map { Peak(time: $0.time, magnitude: $0.height) }, tz: tz, window: w)
         }.value
-        guard wantedYear == record else { return }
+        guard isLatest(record) else { return }
         months = scanned
         loadedYear = record
     }
