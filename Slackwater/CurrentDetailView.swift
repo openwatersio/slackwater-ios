@@ -57,23 +57,12 @@ struct CurrentDetailView: View {
 
     #if STILLWELL_COMPARISON
     @State private var comparing = false
-    @State private var headerVisible = false
     @State private var comparisonSchedule = ComparisonSchedule()
     private var experimental: Bool { comparisonAvailable && comparing }
     #else
     private var experimental: Bool { false }
     #endif
     private var record: CurrentStationRecord { station }
-
-    @ViewBuilder private var comparisonHeader: some View {
-        #if STILLWELL_COMPARISON
-        if comparisonAvailable, let models = StillwellDemo.models {
-            StillwellDemo(referenceStation: station, pair: models, comparing: $comparing,
-                          unit: speedUnit, instant: scrubTime)
-                .onScrollVisibilityChange(threshold: 0.85) { headerVisible = $0 }
-        }
-        #endif
-    }
 
     @AppStorage(speedUnitKey, store: AppGroup.defaults) private var speedUnit = "kn"
     @AppStorage(AppGroup.slackWindowSpeedKey, store: AppGroup.defaults)
@@ -118,6 +107,10 @@ struct CurrentDetailView: View {
         #if STILLWELL_COMPARISON
         l.stillwellComparison = experimental
         l.showStationZone = comparisonAvailable
+        if comparisonAvailable, let pair = StillwellDemo.models {
+            l.drawer = StillwellDemo(referenceStation: station, pair: pair, comparing: $comparing,
+                                     unit: speedUnit, instant: scrubTime, primary: l.reading.value, ink: ink)
+        }
         #endif
         // The tile ranks the maximum it prints, against its own direction's.
         l.standing = l.nextMaxEvent.flatMap {
@@ -156,7 +149,7 @@ struct CurrentDetailView: View {
                             printable: experimental ? nil : printable,
                             offersCalendar: !experimental,
                             allowsSharing: !experimental,
-                            above: { comparisonHeader },
+                            above: { EmptyView() },
                             card: { tl in
                                 CurrentScrubCard(lead: lead(tl, ink: sky.ink), data: tl,
                                                  speedUnit: speedUnit, now: live,
@@ -235,21 +228,6 @@ struct CurrentDetailView: View {
                 if !available { comparing = false }
             }
             .onChange(of: experimental) { _, _ in resetStore(focus: scrubTime) }
-            // Keep the source visible while the schedule is scrolled away from the picker.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if experimental, !headerVisible {
-                    Text(verbatim: "NOAA + Stillwell · " + ComparisonPeriod.warning)
-                        .font(.caption.bold())
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .foregroundStyle(.yellow)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .frame(maxWidth: .infinity)
-                        .background(.black)
-                        .accessibilityIdentifier("stillwell-pinned-warning")
-                }
-            }
             #endif
             .onChange(of: scrubTime) { _, t in store?.focus(t, viewportPts: viewportPts) }
             .onChange(of: live) { _, now in store?.setNow(now) }
@@ -300,8 +278,7 @@ struct CurrentDetailView: View {
         DetailFooter(stationID: station.itemId, scrubTime: scrubTime, tz: tz, allowsReporting: !experimental) {
             #if STILLWELL_COMPARISON
             if experimental {
-                Text("Stillwell · NOAA CO-OPS · 2017 · " + ComparisonPeriod.warning + "\n" + ComparisonPeriod.axis)
-                    .font(.caption).foregroundStyle(.yellow)
+                Text(verbatim: "NOAA CO-OPS · Stillwell 23 & 25").font(.caption)
             } else {
                 standardProvenance
             }

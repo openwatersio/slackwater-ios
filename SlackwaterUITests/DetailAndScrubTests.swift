@@ -27,24 +27,33 @@ final class DetailAndScrubTests: ScreenshotTestCase {
         openDeepLink(link)
         let compare = app.buttons["compare-predictions"]
         let warning = app.staticTexts["stillwell-warning"]
+        let info = app.buttons["stillwell-fit-period"]
         XCTAssertTrue(compare.appears(within: 20))
         settleScrub(app)
         let original = leadReading(app).label
+        let anchor = leadReading(app).frame
         let clock = scrubClock(app)
         XCTAssertFalse(warning.exists)
         save(app, "comparison-closed.png")
         compare.tap()
-        XCTAssertTrue(warning.appears(within: 5))
+        XCTAssertTrue(info.appears(within: 5))
         settleScrub(app)
         XCTAssertEqual(scrubClock(app), clock)
-        XCTAssertTrue(app.staticTexts["stillwell-windows-hidden"].exists)
+        XCTAssertFalse(warning.exists)
+        XCTAssertFalse(app.staticTexts["stillwell-windows-hidden"].exists)
+        XCTAssertEqual(leadReading(app).frame.midX, anchor.midX, accuracy: 1)
+        XCTAssertEqual(leadReading(app).frame.midY, anchor.midY, accuracy: 1)
+        XCTAssertEqual(leadReading(app).label, original)
         XCTAssertFalse(app.buttons["detail-share"].exists)
         for id in ["alert-line", "add-to-calendar-row", "printable-tables-row", "detail-report"] {
             XCTAssertFalse(app.descendants(matching: .any)[id].firstMatch.exists, id)
         }
         for name in ["NOAA", "Stillwell 23", "Stillwell 25"] {
             let row = app.descendants(matching: .any)["comparison-" + name].firstMatch
-            XCTAssertTrue(row.label.contains("kn"), row.label)
+            if name != "NOAA" {
+                XCTAssertTrue(row.label.contains("kn"), row.label)
+                XCTAssertEqual(row.frame.midX < anchor.midX, name == "Stillwell 23")
+            }
             XCTAssertFalse(row.label.contains("…"), row.label)
         }
         save(app, "comparison-open.png")
@@ -65,6 +74,13 @@ final class DetailAndScrubTests: ScreenshotTestCase {
             }
             XCTAssertTrue(hasError(), expected)
         }
+        for _ in 0..<5 {
+            if app.staticTexts["stillwell-windows-hidden"].isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(warning.exists)
+        XCTAssertTrue(app.staticTexts["stillwell-windows-hidden"].exists)
+        save(app, "comparison-notes.png")
         app.buttons["Done"].firstMatch.tap()
         compare.tap()
         settleScrub(app)
@@ -74,14 +90,15 @@ final class DetailAndScrubTests: ScreenshotTestCase {
         XCTAssertTrue(app.buttons["detail-share"].exists)
 
         compare.tap()
-        XCTAssertTrue(warning.appears(within: 5))
+        XCTAssertTrue(info.appears(within: 5))
         let row = app.descendants(matching: .any)["comparison-Stillwell 25"].firstMatch
         let before = row.label
         scrubStrip(app)
         settleScrub(app)
         XCTAssertNotEqual(scrubClock(app), clock)
         XCTAssertNotEqual(row.label, before)
-        XCTAssertTrue(warning.exists)
+        XCTAssertTrue(info.exists)
+        XCTAssertFalse(warning.exists)
         save(app, "comparison-moved.png")
         openDeepLink(link)
         XCTAssertTrue(app.buttons["detail-share"].appears(within: 10))

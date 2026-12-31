@@ -126,8 +126,7 @@ struct MaxDetailSheet: View {
                 .foregroundStyle(.white)
             #if STILLWELL_COMPARISON
             if let comparison {
-                Text(verbatim: "NOAA + Stillwell · " + ComparisonPeriod.warning)
-                    .font(.caption).foregroundStyle(.yellow)
+                Text(verbatim: "NOAA + Stillwell").font(.caption)
                     .accessibilityIdentifier("stillwell-peak-source")
                 Text(ComparisonPeriod.depth + "\n" + ComparisonPeriod.axis)
                     .accessibilityIdentifier("stillwell-peak-depth")

@@ -25,6 +25,7 @@ struct CurrentLead: View {
     #if STILLWELL_COMPARISON
     var stillwellComparison = false
     var showStationZone = false
+    var drawer: StillwellDemo?
     #endif
     /// Where the next maximum stands among its own direction's maxima over the
     /// fortnight. Nil on an online gate, which has no fortnight to rank against.
@@ -165,7 +166,7 @@ struct CurrentLead: View {
     var body: some View {
         let reading = reading
         let tint = (provisional || bounded) ? SN.amber : reading.rotaryDirectionUnknown ? SN.foam : CurrentDetailView.phaseColor(reading.tint)
-        LeadCard(value: "\(tilde)\(reading.value)",
+        let card = LeadCard(value: "\(tilde)\(reading.value)",
                  unit: speedUnitLabel(speedUnit),
                  time: leadTime,
                  valueColor: readingColor,
@@ -184,6 +185,24 @@ struct CurrentLead: View {
             }
             .foregroundStyle(tint)
         }
+        #if STILLWELL_COMPARISON
+        if let drawer {
+            VStack(spacing: 1) {
+                HStack(spacing: 6) { card.eyebrow() }
+                    .font(.footnote.weight(.semibold))
+                    .allowsHitTesting(false)
+                drawer
+                Text(leadTime).font(.caption.monospacedDigit())
+                    .foregroundStyle(ink)
+                    .allowsHitTesting(false)
+            }
+            .reservesPlanetSpace()
+        } else {
+            card
+        }
+        #else
+        card
+        #endif
     }
 }
 

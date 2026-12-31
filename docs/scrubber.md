@@ -34,7 +34,7 @@ This specification covers their selection handoff to the scrubber. Date taps ope
 
 ### Deception Pass comparison
 
-In a [comparison build](detail.md#offline-deception-pass-comparison), Premium readers at Deception Pass can add two Stillwell lines to the NOAA strip. Keep the instant and NOAA events fixed. Project both vectors onto NOAA’s channel axis on the same ten-minute grid. Use one y-scale spanning all three curves. NOAA stays solid, Stillwell 23 uses long dashes and Stillwell 25 uses dots. Show full current speeds at the cursor and include the station time zone. Below or at 0.5 kn suppress bearings and mark uncertain nonzero directions. Omit fixed flood and ebb arrows, slack windows and alerts while comparing. Keep the experimental warning visible.
+In a [comparison build](detail.md#offline-deception-pass-comparison), Premium readers at Deception Pass can add two Stillwell lines to the NOAA strip. Keep the instant and NOAA events fixed. Project both vectors onto NOAA’s channel axis on the same ten-minute grid. Use one y-scale spanning all three curves. NOAA stays solid, Stillwell 23 uses long dashes and Stillwell 25 uses dots. Show full current speeds at the cursor and include the station time zone. Below or at 0.5 kn suppress bearings and mark uncertain nonzero directions. Omit fixed flood and ebb arrows, slack windows and alerts while comparing. Keep the primary speed centred. The glass chevron beside it opens the comparison drawer and adds the other two curves without moving the timeline. The information button in the drawer opens a sheet with limitations at the bottom.
 
 ## 2. Product idea
 
