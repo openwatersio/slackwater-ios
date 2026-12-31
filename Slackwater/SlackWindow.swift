@@ -39,11 +39,20 @@ func normalizedSlackThresholdKn(_ value: Double) -> Double {
 /// The person has turned the slack window off.
 func slackWindowIsOff(_ threshold: Double) -> Bool { threshold <= 0 }
 
-/// The speed a measured current's threshold pair draws at (current-charts §7.2), or nil for the
-/// zero line: with the window off there is no pair, and a rotary station's curve is a projection
-/// that may never cross the axis the pair would bound (scrubber §12.3).
-func slackThresholdPairKn(_ threshold: Double, rotary: Bool) -> Double? {
-    slackWindowIsOff(threshold) || rotary ? nil : threshold
+/// The dotted lines a measured current draws behind its curve (scrubber §12.3).
+enum SlackLines: Equatable {
+    /// The reader's slack-window speed, in knots, above and below zero.
+    case pair(Double)
+    /// Zero, for a reader who turned the slack window off.
+    case zero
+    /// The curve leaves out cross-flow, so it can sit inside the pair with the water over the speed.
+    case hidden
+
+    init(threshold: Double, crossFlow: Bool) {
+        self = slackWindowIsOff(threshold) ? .zero : crossFlow ? .hidden : .pair(threshold)
+    }
+
+    var pairKn: Double? { if case .pair(let speed) = self { speed } else { nil } }
 }
 
 var slackThresholdKn: Double {

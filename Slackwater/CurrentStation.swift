@@ -154,6 +154,11 @@ struct CurrentStationRecord: Decodable, Identifiable, Hashable, StationIdentity 
     /// Whether the chart should draw this station's water as a hodograph
     /// rather than a major-axis strip (#971). The app classes nothing itself.
     var isRotary: Bool { rotary == true }
+    /// Whether the full speed differs from the major-axis speed the strip draws: any nonzero minor
+    /// constituent or mean, as SlackwaterKit decides whether a station has a minor axis.
+    var hasCrossFlow: Bool {
+        (minorConstituents ?? []).contains { $0.amplitude != 0 } || (minorMeanFlow ?? 0) != 0
+    }
     var referenceRecord: CurrentStationRecord? { reference.flatMap { CurrentStationRecord.record(id: $0) } }
 
     var engineStation: any CurrentPredicting {

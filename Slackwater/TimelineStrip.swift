@@ -288,8 +288,8 @@ struct TimelineData {
 
     /// True when `currentPoints` is a normalized phase shape, not measured speed.
     var speedsAreSchematic = false
-    /// A rotary station keeps the zero line in place of the threshold pair.
-    var currentIsRotary = false
+    /// The curve leaves out the station's cross-flow, so it draws no threshold pair.
+    var currentHasCrossFlow = false
 
     /// The `snapTimes` that are a sunrise or sunset and nothing else, so hiding the sun marks keeps
     /// a turn, slack or eclipse that falls on the same instant.
@@ -297,11 +297,10 @@ struct TimelineData {
 
     var hasTide: Bool { !tidePoints.isEmpty }
     var hasCurrent: Bool { !currentPoints.isEmpty }
-    /// The speed the threshold pair draws at (current-charts §7.2): a measured
-    /// current with the slack window on. A schematic shape has no speed, and
-    /// with the window off the zero line draws instead.
-    var thresholdPairKn: Double? {
-        hasCurrent && !speedsAreSchematic ? slackThresholdPairKn(slackThreshold, rotary: currentIsRotary) : nil
+    /// A measured current's dotted lines (current-charts §7.2). A schematic
+    /// shape has no speed to mark.
+    var slackLines: SlackLines {
+        hasCurrent && !speedsAreSchematic ? SlackLines(threshold: slackThreshold, crossFlow: currentHasCrossFlow) : .hidden
     }
     var totalWidth: CGFloat { x(end) }
 
@@ -719,7 +718,7 @@ struct TimelineData {
                             slackCores: cores,
                             slackThreshold: threshold,
                             speedsAreSchematic: gate != nil,
-                            currentIsRotary: current?.isRotary == true,
+                            currentHasCrossFlow: current?.hasCrossFlow == true,
                             sunOnlyStops: Set(sunTimes).subtracting(others))
     }
 }
@@ -1443,10 +1442,7 @@ struct TimelineCanvas: View {
             nightShade(ctx, under: part, from: xa, to: xb, t0, t1)
         }
 
-        if !data.speedsAreSchematic {
-            CurveDrawing.slackLines(ctx, pair: data.thresholdPairKn.map { (geo.curY($0), geo.curY(-$0)) },
-                                    zeroY: geo.zeroY, width: data.totalWidth)
-        }
+        CurveDrawing.slackLines(ctx, data.slackLines, width: data.totalWidth, y: geo.curY)
 
         // Comparison mode reserves solid blue for NOAA to match its legend.
         if data.speedsAreSchematic || !data.comparisonLines.isEmpty {

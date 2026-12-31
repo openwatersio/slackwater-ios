@@ -122,11 +122,8 @@ nonisolated struct StationCardGraph: View {
     var slacks: [Date] = []
     /// A normalized phase shape, never a speed measurement.
     var speedsAreSchematic = false
-    /// The speed of the threshold pair drawn in place of the zero line
-    /// (current-charts §7.2–§7.4), from `slackThresholdPairKn`; nil keeps the
-    /// zero line.
-    var thresholdPairKn: Double? = nil
-    private var thresholdPair: Double? { includesZero && !speedsAreSchematic ? thresholdPairKn : nil }
+    /// A measured current's dotted lines (current-charts §7.2–§7.4).
+    var slackLines: SlackLines = .zero
     /// A tide curve's rate of rise (m/hr), index-aligned with `points`, for
     /// the line's rate colour. Empty on a current curve, and the preview
     /// sines — the line is then plain blue.
@@ -193,8 +190,8 @@ nonisolated struct StationCardGraph: View {
             var hi = visible.max() ?? 1
             if includesZero { lo = min(lo, 0); hi = max(hi, 0) }
             // The pair needs a signed curve to bound: a span of unknown-axis samples draws none.
-            let pair = visible.isEmpty ? nil : thresholdPair
-            if let pair { lo = min(lo, -pair); hi = max(hi, pair) }
+            let lines: SlackLines = visible.isEmpty && slackLines.pairKn != nil ? .hidden : slackLines
+            if includesZero, !speedsAreSchematic, let pair = lines.pairKn { lo = min(lo, -pair); hi = max(hi, pair) }
             let lowest = lo
             let pad = max((hi - lo) * Self.domainPadFraction, 0.001)
             lo -= pad; hi += pad
@@ -270,8 +267,7 @@ nonisolated struct StationCardGraph: View {
             if includesZero {
                 CurveDrawing.zeroFill(context, area, plotTop: 0, plotBottom: plotHeight, zeroY: y(0))
                 if !speedsAreSchematic {
-                    CurveDrawing.slackLines(context, pair: pair.map { (y($0), y(-$0)) },
-                                            zeroY: y(0), width: size.width)
+                    CurveDrawing.slackLines(context, lines, width: size.width, y: y)
                     CurveDrawing.currentLine(context, line,
                                              slackRuns: segs + coreSegs,
                                              samples: points.map { (x: x($0.time), speedKn: $0.value) },
@@ -531,7 +527,7 @@ extension CurrentStationRecord {
             windows: cardWindows(points: raw, slacks: slackTimes, events: events, threshold: threshold),
             cores: cardCores(points: raw, slacks: slackTimes, threshold: threshold),
             slacks: slackTimes,
-            thresholdPairKn: slackThresholdPairKn(threshold, rotary: isRotary))
+            slackLines: SlackLines(threshold: threshold, crossFlow: hasCrossFlow))
     }
 }
 
@@ -563,6 +559,6 @@ extension ChsOnlineWindow {
             windows: cardWindows(points: raw, slacks: slackTimes, events: events, threshold: threshold),
             cores: cardCores(points: raw, slacks: slackTimes, threshold: threshold),
             slacks: slackTimes,
-            thresholdPairKn: slackThresholdPairKn(threshold, rotary: false))
+            slackLines: SlackLines(threshold: threshold, crossFlow: false))
     }
 }
