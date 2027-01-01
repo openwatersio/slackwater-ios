@@ -33,6 +33,33 @@ struct SunDayFacts: Sendable {
             .sorted { (time($0) ?? interval.end) < (time($1) ?? interval.end) }
     }
 
+    enum Row: Hashable {
+        case event(SunMoment)
+        case now
+    }
+
+    // Compare the minutes shown by chartTime, including both ten-minute boundaries.
+    private func minute(_ date: Date) -> Int {
+        Int(floor(date.timeIntervalSince1970 / 60))
+    }
+
+    func rows(at now: Date) -> [Row] {
+        let moments = ordered
+        var rows = moments.map(Row.event)
+        guard interval.start <= now, now < interval.end else { return rows }
+        let next = moments.firstIndex { moment in
+            guard let date = time(moment) else { return true }
+            return minute(date) > minute(now)
+        }
+        rows.insert(.now, at: next ?? rows.endIndex)
+        return rows
+    }
+
+    func isNear(_ moment: SunMoment, now: Date) -> Bool {
+        guard interval.start <= now, now < interval.end, let date = time(moment) else { return false }
+        return abs(minute(date) - minute(now)) <= 10
+    }
+
     var daylight: TimeInterval? {
         guard let rise = time(.rise), let set = time(.set) else { return nil }
         let duration = set.timeIntervalSince(rise)
@@ -60,42 +87,48 @@ struct SunDetailSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text(monthDayYear(at, tz))
-                        .font(.headline)
-                    if let facts {
-                        let navigation = SunSummaryState(days: days, at: at, tz: tz)
-                        if navigation.previous != nil || navigation.next != nil {
-                            let layout = dynamicTypeSize.isAccessibilitySize
-                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-                                : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-                            layout {
-                                if let previous = navigation.previous { eventLink(previous, previous: true) }
-                                if let next = navigation.next { eventLink(next, previous: false) }
-                            }
-                        }
-                        if let orbit {
-                            SunDistanceView(facts: orbit, tz: tz) { time in
-                                onJump(time)
-                                dismiss()
-                            }
-                        }
-                        table(facts)
-                    } else if failed {
-                        Text("Sun times unavailable.")
-                    } else {
-                        ProgressView().frame(maxWidth: .infinity)
-                    }
-                }
-                .padding(20)
+            TimelineView(.everyMinute) { _ in
+                content(now: appNow())
             }
-            .background(CanvasBackground())
-            .navigationTitle("Sun activity")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
-        .task {
+    }
+
+    private func content(now: Date) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Text(monthDayYear(at, tz))
+                    .font(.headline)
+                if let facts, facts.interval.start == dayLocal(at, tz) {
+                    let navigation = SunSummaryState(days: days, at: at, tz: tz)
+                    if navigation.previous != nil || navigation.next != nil {
+                        let layout = dynamicTypeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+                        layout {
+                            if let previous = navigation.previous { eventLink(previous, previous: true, now: now) }
+                            if let next = navigation.next { eventLink(next, previous: false, now: now) }
+                        }
+                    }
+                    if let orbit {
+                        SunDistanceView(facts: orbit, tz: tz) { time in
+                            onJump(time)
+                            dismiss()
+                        }
+                    }
+                    table(facts, now: now)
+                } else if failed {
+                    Text("Sun times unavailable.")
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+            }
+            .padding(20)
+        }
+        .background(CanvasBackground())
+        .navigationTitle("Sun activity")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+        .task(id: dayLocal(at, tz)) {
             facts = nil
             orbit = nil
             failed = false
@@ -111,10 +144,28 @@ struct SunDetailSheet: View {
     }
 
 
-    private func table(_ facts: SunDayFacts) -> some View {
+    private func table(_ facts: SunDayFacts, now: Date) -> some View {
         VStack(spacing: 18) {
-            ForEach(facts.ordered, id: \.rawValue) { moment in
-                eventRow(moment, facts.time(moment))
+            ForEach(facts.rows(at: now), id: \.self) { row in
+                switch row {
+                case .event(let moment):
+                    let near = facts.isNear(moment, now: now)
+                    eventRow(moment, facts.time(moment))
+                        .bold(near)
+                        .accessibilityCustomContent(AccessibilityCustomContentKey("Now"), near ? Text(chartTime(now, tz)) : nil, importance: .high)
+                case .now:
+                    HStack(spacing: 8) {
+                        Rectangle().frame(height: 1).accessibilityHidden(true)
+                        Text(chartTime(now, tz)).layoutPriority(1)
+                        Rectangle().frame(width: 18, height: 1).accessibilityHidden(true)
+                    }
+                    .font(.caption.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(SN.sunNow)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Now")
+                    .accessibilityValue(Text(chartTime(now, tz)))
+                    .accessibilityIdentifier("sun-now")
+                }
             }
             Divider()
             LabeledContent("Daylight", value: facts.daylight.map {
@@ -235,7 +286,7 @@ struct SunDetailSheet: View {
         }
     }
 
-    private func eventLink(_ event: SunSummaryState.Event, previous: Bool) -> some View {
+    private func eventLink(_ event: SunSummaryState.Event, previous: Bool, now: Date) -> some View {
         let direction: LocalizedStringKey = previous ? "Previous event" : "Next event"
         let name: LocalizedStringKey = event.isRise ? "Sunrise" : "Sunset"
         return VStack(alignment: .leading, spacing: 5) {
@@ -250,7 +301,7 @@ struct SunDetailSheet: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(SN.sunrise)
             VStack(alignment: .leading, spacing: 2) {
-                Text(relativeDayLabel(dayLocal(event.time, tz), tz, today: todayLocal(tz)))
+                Text(relativeDayLabel(dayLocal(event.time, tz), tz, today: dayLocal(now, tz)))
                 Text(chartTime(event.time, tz))
             }
             .font(.caption.monospacedDigit())

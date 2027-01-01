@@ -217,6 +217,9 @@ final class DetailAndScrubTests: ScreenshotTestCase {
         openSunDetails()
         let next = app.buttons["sun-next-event"]
         XCTAssertTrue(next.appears(within: 5))
+        let marker = app.descendants(matching: .any)["sun-now"].firstMatch
+        XCTAssertTrue(marker.appears(within: 5))
+        XCTAssertEqual(marker.label, "Now")
         let initialPrevious = app.buttons["sun-previous-event"]
         XCTAssertTrue(initialPrevious.label.contains("Sunset"), initialPrevious.label)
         XCTAssertTrue(initialPrevious.label.contains("Yesterday"), initialPrevious.label)
