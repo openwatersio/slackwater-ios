@@ -498,24 +498,64 @@ import SlackwaterKit
 
     // MARK: - Threshold pair
 
-    /// The builders carry the station's class into the pair: a rotary station keeps the zero
-    /// line, a reversing one draws the pair at the reader's threshold, and Off draws none.
-    @MainActor func testTheBuildersCarryTheThresholdPairRule() throws {
+    /// The builders carry the station's cross-flow into the dotted lines: a station with any draws
+    /// none whether or not it is rotary, one without draws the pair at the reader's threshold, and
+    /// Off draws the zero line at both.
+    @MainActor func testTheBuildersCarryTheSlackLinesRule() throws {
         let anchor = vancouverMidnight(2026, 8, 11)
         let now = anchor.addingTimeInterval(15 * 3600)
-        let rotary = try XCTUnwrap(CurrentStationRecord.record(id: "noaa/BOS1130"))
-        let narrows = try XCTUnwrap(CurrentStationRecord.record(id: "noaa/PUG1527"))
-        XCTAssertNil(TimelineData.build(tide: nil, current: rotary, now: now, anchor: anchor, threshold: 0.5).thresholdPairKn)
-        XCTAssertEqual(TimelineData.build(tide: nil, current: narrows, now: now, anchor: anchor, threshold: 0.5).thresholdPairKn, 0.5)
-        XCTAssertNil(TimelineData.build(tide: nil, current: narrows, now: now, anchor: anchor, threshold: 0).thresholdPairKn)
+        func assertLines(_ id: String, _ expected: SlackLines, threshold: Double, line: UInt = #line) throws {
+            let station = try XCTUnwrap(CurrentStationRecord.record(id: id))
+            XCTAssertEqual(TimelineData.build(tide: nil, current: station, now: now, anchor: anchor, threshold: threshold).slackLines,
+                           expected, "\(id) strip", line: line)
+            XCTAssertEqual(station.cardGraph(at: now, unit: "kn", threshold: threshold).slackLines, expected, "\(id) card", line: line)
+            let chunked = TimelineWindowStore(source: .current(station, threshold: threshold))
+            chunked.start(anchor: anchor, now: now)
+            XCTAssertEqual(chunked.timeline?.slackLines, expected, "\(id) chunked strip", line: line)
+        }
+        // Rotary, reversing with a strong cross-flow, and reversing with a weak one.
+        for id in ["noaa/BOS1130", "noaa/PUG1717", "noaa/PUG1527"] {
+            try assertLines(id, .hidden, threshold: 0.5)
+            try assertLines(id, .zero, threshold: 0)
+        }
+        XCTAssertNil(CurrentStationRecord.record(id: "noaa/ACT1616")?.minorConstituents, "the fixture is one-axis")
+        try assertLines("noaa/ACT1616", .pair(0.5), threshold: 0.5)
+        try assertLines("noaa/ACT1616", .zero, threshold: 0)
+    }
 
-        let chunked = TimelineWindowStore(source: .current(rotary, threshold: 0.5))
-        chunked.start(anchor: anchor, now: now)
-        XCTAssertEqual(chunked.timeline?.currentIsRotary, true, "the chunked strip lost the rotary class")
-        XCTAssertNil(chunked.timeline?.thresholdPairKn)
+    /// A subordinate keeps the pair even where its reference has cross-flow: it reduces from the
+    /// reference's major-axis events, so its curve is its full speed.
+    func testASubordinateOfAStationWithCrossFlowKeepsThePair() throws {
+        let station = try XCTUnwrap(CurrentStationRecord.all.first { $0.referenceRecord?.hasCrossFlow == true })
+        let now = vancouverMidnight(2026, 8, 11)
+        XCTAssertEqual(station.cardGraph(at: now, unit: "kn", threshold: 0.5).slackLines, .pair(0.5))
+        for point in station.engineStation.speeds(from: now, to: now.addingTimeInterval(86_400), step: 600) {
+            XCTAssertEqual(point.magnitude, abs(point.speed), accuracy: 1e-9)
+        }
+    }
 
-        XCTAssertNil(rotary.cardGraph(at: now, unit: "kn", threshold: 0.5).thresholdPairKn)
-        XCTAssertEqual(narrows.cardGraph(at: now, unit: "kn", threshold: 0.5).thresholdPairKn, 0.5)
+    /// An online gate has no model and keeps the pair on its projection.
+    func testAnOnlineGateKeepsThePair() {
+        let start = vancouverMidnight(2026, 8, 11)
+        let times = (0...192).map { start.timeIntervalSince1970 + Double($0) * 900 }
+        let window = ChsOnlineWindow(stationID: "test", iwlsName: "Test", timezone: "America/Vancouver", fetchedAt: start,
+                                     start: start, end: start.addingTimeInterval(192 * 900),
+                                     floodDirection: 0, ebbDirection: 180, times: times,
+                                     speeds: times.map { _ in 1 }, magnitudes: times.map { _ in 2 }, directions: times.map { _ in 60 })
+        let now = start.addingTimeInterval(86_400)
+        XCTAssertEqual(window.cardGraph(at: now, unit: "kn", threshold: 0.5).slackLines, .pair(0.5))
+        XCTAssertEqual(TimelineData.build(onlinePoints: window.points, tz: .gmt, lat: 49, lon: -123,
+                                          now: now, anchor: start, threshold: 0.5).slackLines, .pair(0.5))
+    }
+
+    /// The reason for the rule (current-charts §10): at Turn Point the curve can sit inside a 2 kn
+    /// pair for over an hour with the water over 2 kn.
+    func testTheCurveAtTurnPointHidesWaterOverTheThreshold() throws {
+        let station = try XCTUnwrap(CurrentStationRecord.record(id: "noaa/PUG1717"))
+        let start = vancouverMidnight(2027, 1, 2)
+        let hidden = station.engineStation.speeds(from: start, to: start.addingTimeInterval(86_400), step: 600)
+            .filter { abs($0.speed) < 2 && $0.magnitude > 2 }
+        XCTAssertGreaterThan(hidden.count, 6)
     }
 
     /// The fit holds the pair while scrubbing, not only at opening: a threshold above the day's
@@ -523,8 +563,8 @@ import SlackwaterKit
     @MainActor func testScrubbingKeepsTheThresholdPairInsideTheFit() throws {
         let anchor = vancouverMidnight(2026, 8, 11)
         let now = anchor.addingTimeInterval(15 * 3600)
-        let narrows = try XCTUnwrap(CurrentStationRecord.record(id: "noaa/PUG1527"))
-        let store = TimelineWindowStore(source: .current(narrows, threshold: 10))
+        let oneAxis = try XCTUnwrap(CurrentStationRecord.record(id: "noaa/ACT1616"))
+        let store = TimelineWindowStore(source: .current(oneAxis, threshold: 10))
         store.start(anchor: anchor, now: now)
         store.focus(now, viewportPts: 400)
         // A rescale glides in over display-link frames; give one time to land.

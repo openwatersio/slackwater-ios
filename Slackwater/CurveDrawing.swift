@@ -80,14 +80,17 @@ enum CurveDrawing {
                    style: StrokeStyle(lineWidth: 1, dash: CurveStyle.referenceLineDash))
     }
 
-    /// A measured current's slack threshold pair, in the zero line's ink, at
-    /// `upperY` and `lowerY`; the pair's centre is zero, so no zero line draws
-    /// with it (current-charts §7.4). With no pair, the zero line at `zeroY`.
-    static func slackLines(_ ctx: GraphicsContext, pair: (upperY: CGFloat, lowerY: CGFloat)?,
-                           zeroY: CGFloat, width: CGFloat) {
-        guard let pair else { return referenceLine(ctx, at: zeroY, width: width) }
-        referenceLine(ctx, at: pair.upperY, width: width)
-        referenceLine(ctx, at: pair.lowerY, width: width)
+    /// A measured current's slack threshold pair or zero line, in one
+    /// ink; the pair's centre is zero, so no zero line draws
+    /// with it (current-charts §7.4). `y` places a speed in knots.
+    static func slackLines(_ ctx: GraphicsContext, _ lines: SlackLines, width: CGFloat, y: (Double) -> CGFloat) {
+        switch lines {
+        case .pair(let speed):
+            referenceLine(ctx, at: y(speed), width: width)
+            referenceLine(ctx, at: y(-speed), width: width)
+        case .zero: referenceLine(ctx, at: y(0), width: width)
+        case .hidden: break
+        }
     }
 
     // MARK: Fills

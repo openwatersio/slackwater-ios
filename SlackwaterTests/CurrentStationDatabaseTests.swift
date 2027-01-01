@@ -60,6 +60,27 @@ final class CurrentStationDatabaseTests: XCTestCase {
         XCTAssertFalse(CurrentStationRecord.all.contains { $0.isRotary && $0.isSubordinate })
     }
 
+    /// `hasCrossFlow` and the engine agree on every bundled station, and on the shapes none has.
+    func testCrossFlowMatchesTheEngine() throws {
+        func engineHasCrossFlow(_ station: CurrentStationRecord) -> Bool {
+            let start = Date(timeIntervalSince1970: 1_784_000_000)
+            return station.engineStation.speeds(from: start, to: start.addingTimeInterval(4 * 3600), step: 3600)
+                .contains { $0.magnitude > abs($0.speed) }
+        }
+        for station in CurrentStationRecord.all where !station.isSubordinate {
+            XCTAssertEqual(station.hasCrossFlow, engineHasCrossFlow(station), station.id)
+        }
+        var station = try XCTUnwrap(CurrentStationRecord.all.first { !$0.isSubordinate && $0.minorConstituents == nil })
+        station.azimuth = station.floodDirection
+        station.minorConstituents = [.init(name: "M2", amplitude: 0, phase: 0)]
+        XCTAssertFalse(station.hasCrossFlow)
+        XCTAssertFalse(engineHasCrossFlow(station))
+        station.minorConstituents = []
+        station.minorMeanFlow = 0.2
+        XCTAssertTrue(station.hasCrossFlow)
+        XCTAssertTrue(engineHasCrossFlow(station))
+    }
+
     /// Every 20th station, which reaches harmonic, two-axis and subordinate
     /// stations, over one day of speeds and events.
     func testPredictionsMatchTheGeneratedJSON() {

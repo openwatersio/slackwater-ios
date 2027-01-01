@@ -26,7 +26,7 @@ The reading is decided once per station from the station's model, never from the
 
 Favorable is not something the chart can know. Whether an ebb helps depends on the route, the wind, the sea state and the reader's own judgment, so the chart states magnitude and direction and leaves the valence to the reader (§6.5). Our judgment lives in words and defaults, in the readout and the threshold, where the reader can disagree with it (§4.2, §4.3). The table under every chart holds the plain prediction they fall back to (§13).
 
-This inverts figure and ground at a narrows. On a tide track the curve is the subject and the axis is reference. On a current track at a narrows **the band around zero is the subject** and the curve is what intrudes into it. At a reach the curve is the subject again, and the band is reference. The threshold lines still draw where the reader's number puts them (§7.3). It is the reader's threshold, not the make-way anchor, that sets their position, so only a day whose peak stays inside that threshold pins them near the plot edges; at a 2 kn reach with the default threshold they sit well inside, and that is a true reading of the reader's own limit.
+This inverts figure and ground at a narrows. On a tide track the curve is the subject and the axis is reference. On a current track at a narrows **the band around zero is the subject** and the curve is what intrudes into it. At a reach the curve is the subject again, and the band is reference. The threshold lines, at a station that has them (§7.4), still draw where the reader's number puts them (§7.3). It is the reader's threshold, not the make-way anchor, that sets their position, so only a day whose peak stays inside that threshold pins them near the plot edges; at a 2 kn reach with the default threshold they sit well inside, and that is a true reading of the reader's own limit.
 
 Everything below follows. It is also the standing review question: **any rule
 that arrived from the tide track is suspect until re-argued here.** The two
@@ -177,7 +177,8 @@ mark entirely.
 
 This is the argument for threshold lines over a filled region (§7.2), and
 against any mark that resolves the threshold to a yes/no without also showing
-the margin.
+the margin. At a station with cross-flow, which has no lines (§10), the lead's
+full speed is what shows the margin.
 
 ### 4.4 Direction within the window
 
@@ -205,7 +206,7 @@ State the bearing; do not mime it (§6.4).
 
 At a narrows:
 
-1. **The window** — the run, and the threshold lines that give it scale
+1. **The window** — the run, and the threshold lines that give it scale where they draw (§7.4)
 2. **The peaks** — context: what you are avoiding
 3. **Everything else**
 
@@ -219,7 +220,9 @@ The make-way anchor picks the order (§1). A mark that inverts the narrows order
 ### 5.2 The window gets two marks, because it makes two claims
 
 - **The threshold lines** — the limit made visible everywhere at once, so the
-  reader can check any moment against it. They claim nothing about time.
+  reader can check any moment against it. They claim nothing about time. They
+  do not draw at a station with cross-flow, where the curve cannot be checked
+  against them (§10).
 - **The inked run** — when it is actually happening: the curve itself,
   overdrawn in blue between the crossings, and in the go colour across the
   slack inside it. Outside every window the line is the ramp's yellow floor,
@@ -378,7 +381,7 @@ inside a dark fill just as a violent one puts one inside a bright fill.
 
 **No contrast floor is applied to the fill itself.** WCAG 1.4.11 governs
 graphics *required* to understand the content: the shape is carried by the curve
-stroke and the threshold or zero lines, and the magnitude redundantly by the printed numbers.
+stroke, the flood-side fill and any threshold or zero lines, and the magnitude redundantly by the printed numbers.
 The fill is the enhancement, not the requirement — a near-invisible low end
 correctly reads as "almost nothing is happening."
 
@@ -392,8 +395,8 @@ Symmetric about zero; the zero line is the vertical centre of the plot. Symmetry
 is not cosmetic — an asymmetric fit makes flood and ebb look like different sizes
 when they are not.
 
-The axis stays signed, so the zero line reads as the slack boundary and the
-`+`/`−` are load-bearing. Ticks are symmetric and speak the reader's selected
+The axis stays signed, so zero divides flood from ebb and the `+`/`−` are
+load-bearing. At a station with cross-flow, crossing zero is not slack (§10). Ticks are symmetric and speak the reader's selected
 unit while the curve keeps its physics in knots. Where a surface draws axis
 ticks, the ±threshold value is labelled as its own pair and excluded from the
 round ticks so it never prints twice. The detail strip has no axis labels and
@@ -424,13 +427,19 @@ lines' position encodes the day's magnitude in geometry:
 - lines pinched toward the centre — the window is a knife edge
 
 This recovers in position what the auto-fit gave up, in a channel that costs
-nothing and works in greyscale.
+nothing and works in greyscale. A station with cross-flow goes without it (§7.4):
+its peak labels carry the day's magnitude.
 
 ### 7.4 Drop the zero stroke when the threshold lines are drawn
 
 At a violent station the threshold lines land within a few points of zero. Three
-near-coincident strokes are a smear, and the pair's centre *is* zero. Draw the
-zero line only when no threshold lines are present.
+near-coincident strokes are a smear, and the pair's centre *is* zero. The zero
+line draws only for a reader who turned the slack window off.
+
+The threshold lines need a curve that is the water's full speed. A station whose
+model has cross-flow draws neither them nor the zero line, whatever its rotary
+class (§10): a dotted line then always means the reader's limit, unless they
+turned the limit off.
 
 ### 7.5 Labels and edges
 
@@ -457,7 +466,8 @@ Each of these is a real reading.
 **8.1 The whole day inside the limit.** No excursion anywhere. The tide-chart
 instinct handles this worst, because there is no "event" — and it is arguably
 the most useful thing a current chart can say. The lines pin near the plot edges
-and say it geometrically (§7.3); the readout says it in words (§4.1). Watch for
+and say it geometrically (§7.3), except at a station with cross-flow, which has
+no lines and says it by drawing blue all day; the readout says it in words (§4.1). Watch for
 threshold-derived marks escaping the plot: a threshold above the fitted maximum
 can pin to the plot edge, reading as a boundary that is not one, or render
 off-canvas and make dependent geometry — clip regions, gradient endpoints —
@@ -548,9 +558,9 @@ A station whose rotary ratio is 0.55 or more is rotary. Across the bundled NOAA 
 
 The ratio measures cross-flow across the published azimuth, the axis the strip draws, so it asks how much of the water the strip leaves out rather than whether the water turns. A current that reverses along a straight line set off that azimuth scores high without turning, and its hodograph is a line. Measured against each station's own principal axis in a single-year 2026 check, the stations named above keep their class, but six stations near the cutoff change it, Cape Ikolik in Shelikof Strait (`noaa/KOD0921`) most of all, from 0.49 to 0.65. The azimuth form stays the rule because it is the strip's own measure.
 
-At a reversing station with a small cross-flow the strip's curve is still a projection, and its threshold lines (scrubber §12.3) are drawn against that projection while the windows are measured on the full speed. The window stroke is the window; the lines say how far the along-axis flow is from the limit, and the two can differ by at most the cross-flow at that instant, which near slack can be most of a 0.5 kn threshold even at a reversing channel. That is the honest reading of a reversing channel; the ratio above bounds the cross-flow's share of the day, not its share at any one instant.
+The rotary class does not decide the threshold lines (scrubber §12.3). At any station with cross-flow the strip's curve is a projection while the windows are measured on the full speed, so the curve can sit inside a pair of lines while the water is over the limit. The ratio cannot rule that out: it compares two yearly maxima that can fall months apart, so it does not bound the cross-flow's share at any one instant. Turn Point in Boundary Pass, at 0.45, can run over a 2 kn limit for hours with its curve well inside the lines: up to 3.2 hours at a time in the bundled model's 2027. A test against the reader's threshold would fail at almost every station with cross-flow at 0.5 kn, mostly for minutes near slack (#1089 has the figures), and its answer would change with the setting. So a station whose model has any cross-flow draws no pair, and the window stroke alone marks the window. It draws no zero line in the pair's place either: the same dotted ink would mean the limit at one station and zero at the next, and the curve can cross zero there with the water still moving. With the slack window off the zero line draws at every station, by the reader's choice. The pair draws where the curve is all the speed the model has: a one-axis harmonic station, a subordinate, and a CHS fitted gate, which is fitted to the along-axis flow alone. An online gate keeps the pair as an exception. Its curve is the official speed projected on the flood axis, and leaves out little: in official predictions for 1–12 January 2027, the projection fell short of the full speed by at most 0.53 kn at any online gate, and the longest stretch with the curve inside the pair and the water over the limit was 1.1 hours, at Juan de Fuca East at 1 kn. Most gates had none.
 
-Everyone gets the correct reading and the strip. The strip stays rectilinear on the major axis, and the readings carry the vector: the lead, the card, the table and the schedule show the full speed and direction from the kit's minor-axis prediction. At a major-axis crossing with nonzero cross-flow the lead keeps the water's speed and direction without calling it slack, and the strip draws no slack mark there. Slack on a rotary station is the full vector at zero, which the cycle may never reach. The strip's threshold lines do not draw at a rotary station (scrubber §12.3): there the curve is a projection of water that may never cross the axis, and a pair on it would claim a boundary the curve cannot show.
+Everyone gets the correct reading and the strip. The strip stays rectilinear on the major axis, and the readings carry the vector: the lead, the card, the table and the schedule show the full speed and direction from the kit's minor-axis prediction. At a major-axis crossing with nonzero cross-flow the lead keeps the water's speed and direction without calling it slack, and the strip draws no slack mark there. Slack on a rotary station is the full vector at zero, which the cycle may never reach. A rotary station has cross-flow, so its strip draws no threshold lines.
 
 Premium adds the **hodograph** as a second view of the same water, because it is a chart control, not a correction: the readings are already right everywhere, and the default chart gets no worse ([premium](premium.md)). On a rotary station's detail the person switches between the curve and the hodograph. The choice is one preference for every rotary station, stored and synced like the reading preferences in Settings, and it stays stored when Premium lapses while the strip shows. A build without Premium has no switch. The hodograph is the tip of the current vector traced over the cycle on a compass frame, north up:
 
@@ -654,7 +664,7 @@ every mark that only earns its place at scale. The card and the widget are
   blue, with the slack inside it in the go colour and the line outside every
   window in the ramp's yellow floor (§5.2), from
   the SHARED window predicate (§6.1). The threshold lines draw as on the detail
-  (scrubber §12.3): the dotted pair in the zero line's ink, in place of the zero line, and
+  (scrubber §12.3), at the same stations: the dotted pair in the zero line's ink, in place of the zero line, and
   inside the card's fit, so the card and the page it opens into mark the reader's limit the same way.
 - **No dots on a measured current.** The window is marked by the run on the line and the
   slack by its short green stroke (#821); the window's edges get no dots. Only a derived gate's
@@ -733,7 +743,7 @@ derived gate, which has no curve, keeps a *Slack · time* line.
 ### 15.6 Lock-screen widgets
 
 The circular and rectangular lock-screen widgets draw `StationCardGraph`,
-with its now dot, dimmed past, slack-window strokes and threshold pair (§15.1). The circular
+with its now dot, dimmed past, slack-window strokes and, where it draws, threshold pair (§15.1). The circular
 widget shows three hours on either side of now above the next-event time,
 without curve labels. The rectangle shows the place and current height or speed
 above the small widget's curve span, keeping axis times but omitting
@@ -768,8 +778,7 @@ scrubber §18 holds the detail strip's own list. Fixing one should remove it her
   §10), which §4.2 keeps.
 - **No hodograph** (§10). A rotary station has only the major-axis strip, and the detail offers
   no view switch. The bundle carries slackwater-database's class as `rotary` and
-  `CurrentStationRecord.isRotary` reads it only to keep the zero line in place of the threshold
-  lines; no view draws the hodograph yet (#971).
+  `CurrentStationRecord.isRotary` reads it, but no view uses it until the hodograph is drawn (#971).
 - **"Set" still reaches people** (§10, detail §8.6 and §10.1, list §6.2). The printed current
   table's column, the Station details rows and provenance footers, and the spoken card reading
   still say set; the documents say direction.
