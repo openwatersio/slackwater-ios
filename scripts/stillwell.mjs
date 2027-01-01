@@ -14,7 +14,10 @@ if (action === 'verify-tests') {
     ...Array.from(readFileSync('SlackwaterTests/StillwellDemoTests.swift', 'utf8').matchAll(/func (test\w+)\(/g),
       ([, name]) => `StillwellDemoTests/${name}()`),
     'DetailLeadTests/testStillwellWeakDirectionUsesFullSpeedAndHidesSet()',
-    'DetailAndScrubTests/testStillwellOfflineSwitch()',
+    'StillwellDrawerTests/testFreeReading()',
+    'StillwellDrawerTests/testDrawer()',
+    'StillwellDrawerTests/testEvidence()',
+    'StillwellDrawerTests/testScrubAndLink()',
   ])
   function check(nodes) {
     for (const node of nodes) {

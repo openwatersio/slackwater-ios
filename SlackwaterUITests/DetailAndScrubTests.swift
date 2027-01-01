@@ -6,30 +6,37 @@
 import UIKit
 import XCTest
 
-final class DetailAndScrubTests: ScreenshotTestCase {
-    #if STILLWELL_COMPARISON
-    func testStillwellOfflineSwitch() {
-        let args = ["-locDenied", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+#if STILLWELL_COMPARISON
+// Hosted simulators have a ten-minute XCTest limit per method.
+final class StillwellDrawerTests: ScreenshotTestCase {
+    private let link = URL(string: "slackwater://station/current%3Anoaa%2FPUG1701")!
+
+    private func openPass(premium: Bool) -> XCUIApplication {
+        var args = ["-locDenied", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                     "-nowEpoch", "1790812800", "-scrubInstant", "2026-10-01T00:00:00Z"]
-        let link = URL(string: "slackwater://station/current%3Anoaa%2FPUG1701")!
-        let free = launch(args)
+        if premium { args.append("-seedPremium") }
+        let app = launch(args)
         openDeepLink(link)
-        XCTAssertTrue(free.buttons["detail-share"].appears(within: 20))
-        settleScrub(free)
-        XCTAssertFalse(free.buttons["compare-predictions"].exists)
+        let control = app.buttons[premium ? "compare-predictions" : "detail-share"]
+        XCTAssertTrue(control.appears(within: 20))
+        settleScrub(app)
         // The unit-test host can leave a permission prompt on this simulator.
         let deny = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Don’t Allow"].firstMatch
         if deny.exists { deny.tap() }
-        save(free, "comparison-free.png")
-        free.terminate()
+        return app
+    }
 
-        let app = launch(args + ["-seedPremium"])
-        openDeepLink(link)
+    func testFreeReading() {
+        let free = openPass(premium: false)
+        XCTAssertFalse(free.buttons["compare-predictions"].exists)
+        save(free, "comparison-free.png")
+    }
+
+    func testDrawer() {
+        let app = openPass(premium: true)
         let compare = app.buttons["compare-predictions"]
         let warning = app.staticTexts["stillwell-warning"]
         let info = app.buttons["stillwell-fit-period"]
-        XCTAssertTrue(compare.appears(within: 20))
-        settleScrub(app)
         let original = leadReading(app).label
         let anchor = leadReading(app).frame
         let clock = scrubClock(app)
@@ -57,6 +64,20 @@ final class DetailAndScrubTests: ScreenshotTestCase {
             XCTAssertFalse(row.label.contains("…"), row.label)
         }
         save(app, "comparison-open.png")
+        compare.tap()
+        settleScrub(app)
+        XCTAssertEqual(scrubClock(app), clock)
+        XCTAssertEqual(leadReading(app).label, original)
+        XCTAssertFalse(warning.exists)
+        XCTAssertTrue(app.buttons["detail-share"].exists)
+    }
+
+    func testEvidence() {
+        let app = openPass(premium: true)
+        let warning = app.staticTexts["stillwell-warning"]
+        app.buttons["compare-predictions"].tap()
+        XCTAssertTrue(app.buttons["stillwell-fit-period"].appears(within: 5))
+        settleScrub(app)
         app.buttons["stillwell-fit-period"].tap()
         let count = app.staticTexts["stillwell-observation-count"].firstMatch
         XCTAssertTrue(count.waitForExistence(timeout: 5))
@@ -83,15 +104,19 @@ final class DetailAndScrubTests: ScreenshotTestCase {
         XCTAssertTrue(app.staticTexts["stillwell-windows-hidden"].exists)
         save(app, "comparison-notes.png")
         app.buttons["Done"].firstMatch.tap()
-        compare.tap()
-        settleScrub(app)
-        XCTAssertEqual(scrubClock(app), clock)
-        XCTAssertEqual(leadReading(app).label, original)
-        XCTAssertFalse(warning.exists)
-        XCTAssertTrue(app.buttons["detail-share"].exists)
+        XCTAssertTrue(app.buttons["stillwell-fit-period"].isHittable)
+    }
 
+    func testScrubAndLink() {
+        let app = openPass(premium: true)
+        let compare = app.buttons["compare-predictions"]
+        let warning = app.staticTexts["stillwell-warning"]
+        let info = app.buttons["stillwell-fit-period"]
+        let count = app.staticTexts["stillwell-observation-count"].firstMatch
+        let clock = scrubClock(app)
         compare.tap()
         XCTAssertTrue(info.appears(within: 5))
+        settleScrub(app)
         let row = app.descendants(matching: .any)["comparison-Stillwell 25"].firstMatch
         let before = row.label
         scrubStrip(app)
@@ -111,8 +136,10 @@ final class DetailAndScrubTests: ScreenshotTestCase {
         XCTAssertTrue(app.buttons["detail-share"].appears(within: 10))
         XCTAssertFalse(warning.exists)
     }
-    #endif
+}
+#endif
 
+final class DetailAndScrubTests: ScreenshotTestCase {
     func testVenusIsNamedInTheDawnSkyWhenSkyObjectsAreOn() {
         let dawn = ["-locDenied", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                     "-scrubInstant", "2026-12-04T15:30:00Z"]
