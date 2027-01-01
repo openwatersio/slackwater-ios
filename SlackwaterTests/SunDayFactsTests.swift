@@ -3,6 +3,29 @@ import XCTest
 @testable import Slackwater
 
 final class SunDayFactsTests: XCTestCase {
+    func testNowTracksStationDayAndDisplayedMinutes() throws {
+        let tz = TimeZone(identifier: "America/Vancouver")!
+        let facts = try SunDayFacts(at: Date(timeIntervalSince1970: 1_800_000_000),
+                                    tz: tz, latitude: 49.28, longitude: -123.12)
+        let rise = try XCTUnwrap(facts.time(.rise))
+        XCTAssertEqual(facts.rows(at: facts.interval.start).first, .now)
+        XCTAssertEqual(facts.rows(at: facts.interval.end.addingTimeInterval(-1)).last, .now)
+        XCTAssertFalse(facts.rows(at: facts.interval.end).contains(.now))
+        XCTAssertFalse(facts.rows(at: facts.interval.start.addingTimeInterval(-1)).contains(.now))
+        let tomorrow = try SunDayFacts(at: facts.interval.end, tz: tz, latitude: 49.28, longitude: -123.12)
+        XCTAssertEqual(tomorrow.rows(at: facts.interval.end).first, .now)
+        let minute = try XCTUnwrap(Calendar.current.dateInterval(of: .minute, for: rise)?.start)
+        XCTAssertTrue(facts.isNear(.rise, now: minute.addingTimeInterval(-600)))
+        XCTAssertTrue(facts.isNear(.rise, now: minute.addingTimeInterval(659)))
+        XCTAssertFalse(facts.isNear(.rise, now: minute.addingTimeInterval(-601)))
+        let rows = facts.rows(at: minute)
+        XCTAssertEqual(rows.firstIndex(of: .now), try XCTUnwrap(rows.firstIndex(of: .event(.rise))) + 1)
+        for offset in [-11, -10, 0, 10, 11] {
+            let now = rise.addingTimeInterval(Double(offset * 60))
+            XCTAssertEqual(facts.isNear(.rise, now: now), abs(offset) <= 10)
+        }
+    }
+
     func testSunNavigationCrossesDaysAndSkipsTheSelectedEvent() throws {
         let tz = TimeZone(identifier: "America/Los_Angeles")!
         var cal = Calendar(identifier: .gregorian)
@@ -136,6 +159,9 @@ final class SunDayFactsTests: XCTestCase {
         XCTAssertEqual(facts.ordered.first, .transit)
         // The Sun never drops below +13°: no golden or blue edge, so no row for one.
         XCTAssertEqual(facts.ordered.count, 9)
+        XCTAssertEqual(Array(facts.rows(at: facts.interval.end.addingTimeInterval(-1)).prefix(2)),
+                       [.event(.transit), .now])
+        XCTAssertFalse(facts.isNear(.rise, now: date))
         XCTAssertThrowsError(try SunDayFacts(at: date, tz: .gmt, latitude: 100, longitude: -123))
     }
 

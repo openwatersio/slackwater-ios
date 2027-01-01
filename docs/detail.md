@@ -273,7 +273,9 @@ Between the previous/next event cards and the event table, “Distance from Eart
 
 The golden and blue hours sit among those events in time order, one row per edge. Golden hour is the Sun's center between the horizon and +6°: the morning row “Golden hour ends” (+6° rising) follows Sunrise, and the evening row “Golden hour begins” (+6° falling) precedes Sunset. Blue hour is the Sun's center between −4° and −8°: “Blue hour begins” and “Blue hour ends” at −8° then −4° rising in the morning, and at −4° then −8° falling in the evening. A golden- or blue-hour edge the day does not reach, as at high latitude, has no row. `sunWindowEdges` (`SunWindows.swift`) supplies these edges, and `sunWindowSpans` pairs the same edges into spans.
 
-Every row with a time is a button: tapping it moves the timeline to that time and closes the sheet.
+On today's date at the station, a thin mint line shows the current local time. It follows events in the same minute and precedes later events and rows without times. Events within ten minutes on either side appear in bold, counting the displayed minutes and including both endpoints. The marker and relative day labels refresh each minute. The marker has no tap action.
+
+Every event row with a time is a button: tapping it moves the timeline to that time and closes the sheet.
 
 Daylight duration totals the elapsed time above the horizon between that day’s rise/set crossings at the bottom of the table; it displays “—” when either crossing is absent. Almanac supplies sea-level times for an unobstructed horizon. Calculations run off the main actor; failures show an unavailable message rather than missing-event dashes.
 

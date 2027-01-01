@@ -554,6 +554,7 @@ These sRGB values are the portable reference palette:
 | Go | `#88B868` | A measured-current zero instant and a derived gate's known slack instant |
 | Beyond window | `#F5C96B` | A measured current's curve outside its slack windows; the magnitude ramp's first stop |
 | Neutral unknown | `#5888A8` | Unknown or unavailable state: map pin, unavailable-station card and page, Unfavorite swipe action |
+| Sun activity clock | `#63E6BE` | Current time and line in the Sun activity sheet |
 | Sun | `#F0C860` | Sun disc |
 | Sunrise label | `#F0D890` | Every sunrise and sunset time, on the strip, in schedule day headers, and in the sun sheet, which also uses it for dawn and dusk; the symbol, not the colour, tells sunrise from sunset |
 | Night | `#00101F` | Night shading beneath the curve (70%) |
